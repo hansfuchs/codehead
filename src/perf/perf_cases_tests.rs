@@ -574,3 +574,6 @@ fn sequences_canvas_key_to_frame_200x60() {
         terminal.draw(|frame| tab.draw(frame, frame.area(), true)).unwrap();
     });
 }
+
+#[path = "perf_terminals_tests.rs"]
+mod terminals;

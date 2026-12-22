@@ -25,6 +25,8 @@ pub(crate) enum Action {
     /// Menu stays open.
     None,
     Close,
+    /// One level up: the small menu this one was opened from.
+    Up,
     /// The start screen as it was (home).
     Back,
     Home(Home),
@@ -48,6 +50,9 @@ pub(crate) struct Menu {
     /// The list's 1st line in view.
     qoffset: usize,
     layout: MenuLayout,
+    title: &'static str,
+    /// Opened from a smaller menu: esc and ← go back to it.
+    child: bool,
 }
 
 /// Quick ids of the menu's own commands.
@@ -122,6 +127,17 @@ impl Menu {
                 rows: Vec::new(),
                 frame: Rect::default(),
             },
+            title: "quick",
+            child: false,
+        }
+    }
+
+    /// Opened from a smaller menu, under TITLE.
+    pub(crate) fn child(items: Vec<Item>, title: &'static str) -> Menu {
+        Menu {
+            title,
+            child: true,
+            ..Menu::new(items)
         }
     }
 

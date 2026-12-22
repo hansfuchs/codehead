@@ -97,6 +97,9 @@ fn drop_own(
 ) -> Result<Option<String>, String> {
     let path = Path::new(dir);
 
+    // a dev server in a terminal holds the folder and its port
+    crate::domain::terminals::end_in(path);
+
     if let Some((label, ok, _)) = crate::infra::worktree_setup::run_teardown(thread) {
         done.push(format!("{label}: {}", if ok { "ran" } else { "failed" }));
     }

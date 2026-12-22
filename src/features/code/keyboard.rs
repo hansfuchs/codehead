@@ -19,7 +19,7 @@ use ratatui::layout::{Position, Rect, Size};
 
 use super::guard::{Guard, Input};
 use super::private_keys::MARK;
-use super::session::Listener;
+use crate::infra::pty::Listener;
 
 /// How long Neovim's screen takes after its answer.
 pub(super) const DRAWN: Duration = Duration::from_millis(40);
@@ -51,7 +51,7 @@ pub(super) struct Veil {
 impl Veil {
     /// TERM's screen into AREA of BUF, an answer to codehead in its bottom row left out.
     fn draw_bare(&self, term: &Term<Listener>, buf: &mut Buffer, area: Rect) -> Option<Position> {
-        let cursor = super::grid_draw::draw_grid(term, buf, area);
+        let cursor = crate::ui::terminal_grid::draw_grid(term, buf, area);
 
         if bottom_row(term).starts_with(MARK) {
             let row = area.y + area.height.saturating_sub(1);
@@ -130,7 +130,7 @@ impl Keyboard {
     pub(super) fn press(&self, key: KeyEvent) {
         let mode = *self.term.lock().mode();
 
-        self.write(super::key_bytes::key_bytes(key, mode).unwrap_or_default());
+        self.write(crate::infra::pty::key_bytes(key, mode).unwrap_or_default());
     }
 
     /// The first READY of the screen; None: 0 within LIMIT.
@@ -241,7 +241,7 @@ impl Keyboard {
             return;
         }
 
-        let row = super::grid_draw::row_cells(&term, term.screen_lines() - 1, columns);
+        let row = crate::ui::terminal_grid::row_cells(&term, term.screen_lines() - 1, columns);
 
         drop(term);
         self.veil().bottom = row;

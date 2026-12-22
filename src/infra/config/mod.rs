@@ -43,6 +43,12 @@ pub(crate) struct File {
     pub editor: Option<String>,
     /// The editor of the code tab: `auto` (default: hx, then nvim), `off`, `hx`, `nvim` or a command line.
     pub code_editor: Option<String>,
+    /// The code tab's terminals: `right` of the editor (default) or `bottom`.
+    pub terminals: Option<String>,
+    /// Columns they are wider than the smallest column.
+    pub terminals_width: Option<String>,
+    /// Rows they are higher (below 0: lower) than a third of the tab.
+    pub terminals_height: Option<String>,
     /// Dev server ports: `auto` (default: portless when on PATH), `portless`, `block`.
     pub ports: Option<String>,
     /// Files view image + pdf previews: `auto` (default: from the terminal's env), `kitty`, `iterm2`, `sixel` or `off`.
@@ -75,6 +81,8 @@ pub(crate) struct File {
     pub command_key: Option<String>,
     /// `[keys] notifications`: the notifications list (ctrl+n, outside the code tab's editor).
     pub notifications_key: Option<String>,
+    /// `[keys] terminal`: from the code tab's editor to its terminal and back (ctrl+t).
+    pub terminal_key: Option<String>,
     /// `[colors] scheme`: a preset (`palette::PRESETS`).
     pub scheme: Option<String>,
     /// `[colors]` overrides: color name (`theme::NAMES`, or an old name of `theme::ALIASES`) → `#RRGGBB`.
@@ -174,7 +182,7 @@ fn get() -> File {
 }
 
 /// The plain keys of a settings file (the tables: colors, aliases, harness).
-const PLAIN_KEYS: [&str; 39] = [
+const PLAIN_KEYS: [&str; 43] = [
     "notes",
     "home",
     "device",
@@ -197,6 +205,9 @@ const PLAIN_KEYS: [&str; 39] = [
     "endpoints",
     "editor",
     "code_editor",
+    "terminals",
+    "terminals_width",
+    "terminals_height",
     "ports",
     "previews",
     "motion",
@@ -213,6 +224,7 @@ const PLAIN_KEYS: [&str; 39] = [
     "keys.quick",
     "keys.command",
     "keys.notifications",
+    "keys.terminal",
     "colors.scheme",
 ];
 
@@ -237,6 +249,18 @@ fn code_check(key: &str, trimmed: &str) -> Result<(), String> {
     }
 }
 
+fn terminals_check(key: &str, trimmed: &str) -> Result<(), String> {
+    match key {
+        "terminals" if !matches!(trimmed, "right" | "bottom") => {
+            Err(format!("terminals: right or bottom, not {trimmed}"))
+        }
+        "terminals_width" | "terminals_height" if trimmed.parse::<i16>().is_err() => {
+            Err(format!("{key}: a number, not {trimmed}"))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Value V of setting KEY (a settings field: `messages`, `keys.sidebar`, `colors.accent` …): Err(why).
 pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
     let trimmed = value.trim();
@@ -255,7 +279,8 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
         "network" if !matches!(trimmed, "on" | "allow") => Err(format!("network: on or allow, not {trimmed}")),
         "sandbox_access" if crate::domain::sandbox_access::Template::parse(trimmed).is_none() => Err(format!("sandbox_access: open, read or private, not {trimmed}")),
         "keys.notifications" if trimmed == NOTIFICATIONS_KEY => Ok(()),
-        "keys.sidebar" | "keys.quick" | "keys.notifications" => key_bind(trimmed).map(|_| ()).ok_or_else(|| format!("{key}: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l …), not {trimmed}")),
+        "terminals" | "terminals_width" | "terminals_height" => terminals_check(key, trimmed),
+        "keys.sidebar" | "keys.quick" | "keys.notifications" | "keys.terminal" => key_bind(trimmed).map(|_| ()).ok_or_else(|| format!("{key}: F7-F12, ctrl+<letter> or alt+<letter> codehead binds to nothing else (free: ctrl+l …), not {trimmed}")),
         "keys.command" => command_char(trimmed).map(|_| ()).ok_or_else(|| format!("keys.command: 1 symbol (not a letter, digit, space, @ ! # / ~), not {trimmed}")),
         "colors.scheme" if crate::domain::palette::Palette::preset(trimmed).is_none() => {
             Err(format!("colors.scheme: {}, not {trimmed}", crate::domain::palette::PRESETS.iter().map(|preset| preset.0).collect::<Vec<_>>().join(" or ")))
@@ -289,91 +314,6 @@ pub(crate) fn validate(key: &str, value: &str) -> Result<(), String> {
     }
 }
 
-/// A key of the keyboard as a setting: `F2`, `ctrl+p`, `alt+m`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Bind {
-    pub code: ratatui::crossterm::event::KeyCode,
-    pub mods: ratatui::crossterm::event::KeyModifiers,
-    /// As the hints show it.
-    pub label: String,
-}
-
-impl Bind {
-    pub(crate) fn parse(text: &str) -> Option<Bind> {
-        use ratatui::crossterm::event::{KeyCode, KeyModifiers};
-        let trimmed = text.trim();
-        let lower = trimmed.to_ascii_lowercase();
-        if let Some(number) = lower
-            .strip_prefix('f')
-            .and_then(|number_text| number_text.parse::<u8>().ok())
-            .filter(|number| (1..=12).contains(number))
-        {
-            return Some(Bind {
-                code: KeyCode::F(number),
-                mods: KeyModifiers::NONE,
-                label: format!("F{number}"),
-            });
-        }
-
-        let (mods, rest, name) = if let Some(after_ctrl) = lower.strip_prefix("ctrl+") {
-            (KeyModifiers::CONTROL, after_ctrl, "ctrl")
-        } else {
-            (KeyModifiers::ALT, lower.strip_prefix("alt+")?, "alt")
-        };
-
-        let mut chars = rest.chars();
-        let character = chars.next().filter(char::is_ascii_lowercase)?;
-
-        chars.next().is_none().then(|| Bind {
-            code: KeyCode::Char(character),
-            mods,
-            label: format!("{name}+{character}"),
-        })
-    }
-
-    /// K is this key.
-    pub(crate) fn matches(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
-        use ratatui::crossterm::event::{KeyCode, KeyModifiers};
-        let core = KeyModifiers::CONTROL | KeyModifiers::ALT;
-
-        // ⌘ (kitty protocol: super) = ctrl: cmd+p as ctrl+p
-        let mut mods = key.modifiers;
-
-        if mods.contains(KeyModifiers::SUPER) {
-            mods.insert(KeyModifiers::CONTROL);
-        }
-
-        match (self.code, key.code) {
-            (KeyCode::Char(agent), KeyCode::Char(bytes)) => {
-                agent == bytes.to_ascii_lowercase() && mods.intersection(core) == self.mods
-            }
-            (bound, pressed) => bound == pressed && mods.intersection(core) == self.mods,
-        }
-    }
-}
-
-/// The command trigger: 1 symbol that is not a trigger of its own (@ agents, ! shell, # shortcuts, / ~ paths).
-fn command_char(text: &str) -> Option<char> {
-    let mut character = text.trim().chars();
-    let ch = character.next()?;
-
-    (character.next().is_none() && !ch.is_alphanumeric() && !ch.is_whitespace() && !"@!#/~".contains(ch)).then_some(ch)
-}
-
-/// Keys codehead binds itself: a sidebar / quick key on 1 of them never fires or hides a built-in.
-const TAKEN: [&str; 28] = [
-    "ctrl+a", "ctrl+b", "ctrl+c", "ctrl+d", "ctrl+e", "ctrl+f", "ctrl+g", "ctrl+k", "ctrl+m", "ctrl+n", "ctrl+o",
-    "ctrl+q", "ctrl+r", "ctrl+s", "ctrl+t", "ctrl+u", "ctrl+v", "ctrl+w", "ctrl+x", "ctrl+y", "ctrl+z", "ctrl+.", "F1",
-    "F2", "F3", "F4", "F5", "F6",
-];
-
-/// A sidebar / quick key of S: a valid key codehead binds to nothing else (alt+b/d/f: word keys too).
-fn key_bind(text: &str) -> Option<Bind> {
-    Bind::parse(text).filter(|candidate| {
-        !TAKEN.contains(&candidate.label.as_str()) && !matches!(candidate.label.as_str(), "alt+b" | "alt+d" | "alt+f")
-    })
-}
-
 pub(crate) fn validate_alias(name: &str, target: &str) -> Result<(), String> {
     if name.is_empty()
         || !name
@@ -391,41 +331,6 @@ pub(crate) fn validate_alias(name: &str, target: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A key codehead keeps from every field and from the code tab's editor.
-struct HostKey {
-    /// Its variable, then the name it had in older versions (the sidebar's key opened the menu).
-    vars: &'static [&'static str],
-    field: fn(&File) -> &Option<String>,
-    default: &'static str,
-    /// The default of older versions: an alias; in the editor only the sidebar's.
-    older: &'static str,
-}
-
-impl HostKey {
-    /// The variable that is set, its value.
-    fn env_override(&self) -> Option<(&'static str, String)> {
-        self.vars.iter().find_map(|var| Some((*var, env(var)?)))
-    }
-}
-
-/// The sidebar's key, the quick modal's.
-const HOST_KEYS: [HostKey; 2] = [
-    HostKey {
-        vars: &["CODEHEAD_SIDEBAR_KEY", "CODEHEAD_MENU_KEY"],
-        field: |file| &file.sidebar_key,
-        default: "alt+t",
-        older: "ctrl+p",
-    },
-    HostKey {
-        vars: &["CODEHEAD_QUICK_KEY"],
-        field: |file| &file.quick_key,
-        default: "alt+m",
-        older: "ctrl+i",
-    },
-];
-const SIDEBAR: usize = 0;
-const QUICK: usize = 1;
-
 /// The settings, read in place: 0 clone of the file per key press and frame. Tests: None, never the machine's config.
 fn owner_file() -> Option<std::sync::RwLockReadGuard<'static, File>> {
     if cfg!(test) {
@@ -439,107 +344,9 @@ fn owner_file() -> Option<std::sync::RwLockReadGuard<'static, File>> {
     CFG.get()?.read().ok()
 }
 
-/// The 2 keys as the owner set them.
-fn set_keys() -> [Option<Bind>; 2] {
-    let Some(file) = owner_file() else {
-        return [None, None];
-    };
-
-    HOST_KEYS.map(|key| {
-        key.env_override()
-            .map(|(_, text)| text)
-            .or_else(|| (key.field)(&file).clone())
-            .and_then(|text| key_bind(&text))
-    })
-}
-
-/// The 2 keys, a default for each one not set, never both the same. Both set to 1 key: the quick modal gets a default.
-fn host_keys([sidebar, quick]: [Option<Bind>; 2]) -> [Bind; 2] {
-    let taken = |key: Option<&Bind>, label: &str| key.is_some_and(|bind| bind.label == label);
-    let quick = quick.filter(|bind| !taken(sidebar.as_ref(), &bind.label));
-
-    let free = |own: usize, other: Option<&Bind>| {
-        let swap = taken(other, HOST_KEYS[own].default);
-        let key = &HOST_KEYS[if swap { 1 - own } else { own }];
-
-        Bind::parse(key.default).expect("default key parses")
-    };
-
-    [
-        sidebar.clone().unwrap_or_else(|| free(SIDEBAR, quick.as_ref())),
-        quick.unwrap_or_else(|| free(QUICK, sidebar.as_ref())),
-    ]
-}
-
-/// KEY is key OWN of SET, or its older one while the owner set none.
-fn pressed(set: [Option<Bind>; 2], own: usize, key: &ratatui::crossterm::event::KeyEvent) -> bool {
-    let alias = set[own].is_none();
-    let binds = host_keys(set);
-
-    binds[own].matches(key)
-        || (alias
-            && Bind::parse(HOST_KEYS[own].older).is_some_and(|older| older.matches(key))
-            && !binds[1 - own].matches(key))
-}
-
-/// The sidebar's key: $`CODEHEAD_SIDEBAR_KEY`, else `[keys] sidebar`, else alt+t.
-pub(crate) fn sidebar_key() -> Bind {
-    let [sidebar, _] = host_keys(set_keys());
-
-    sidebar
-}
-
-/// The quick modal's key: $`CODEHEAD_QUICK_KEY`, else `[keys] quick`, else alt+m.
-pub(crate) fn quick_key() -> Bind {
-    let [_, quick] = host_keys(set_keys());
-
-    quick
-}
-
-/// The labels of the sidebar's key and the quick modal's.
-pub(crate) fn host_key_labels() -> [String; 2] {
-    host_keys(set_keys()).map(|bind| bind.label)
-}
-
-/// KEY is the sidebar's: ctrl+p too while `sidebar` is not set.
-pub(crate) fn is_sidebar_key(key: &ratatui::crossterm::event::KeyEvent) -> bool {
-    pressed(set_keys(), SIDEBAR, key)
-}
-
-/// KEY is the quick modal's outside an editor: ctrl+i too while `quick` is not set.
-pub(crate) fn is_quick_key(key: &ratatui::crossterm::event::KeyEvent) -> bool {
-    pressed(set_keys(), QUICK, key)
-}
-
-const NOTIFICATIONS_KEY: &str = "ctrl+n";
-
-/// The key of the notifications list, else ctrl+n: also when the sidebar or the quick modal has that key.
-pub(crate) fn notifications_key() -> Bind {
-    owner_file()
-        .and_then(|file| file.notifications_key.as_deref().and_then(key_bind))
-        .filter(|bind| !host_key_labels().contains(&bind.label))
-        .unwrap_or_else(|| Bind::parse(NOTIFICATIONS_KEY).expect("default key parses"))
-}
-
-/// Why a key of the environment does not count (a settings file with one does not load).
-pub(crate) fn refused_key() -> Option<String> {
-    ["keys.sidebar", "keys.quick"]
-        .iter()
-        .zip(&HOST_KEYS)
-        .find_map(|(name, key)| {
-            let (var, value) = key.env_override()?;
-
-            validate(name, &value).err().map(|error| format!("${var}: {error}"))
-        })
-}
-
 /// The command trigger: $`CODEHEAD_COMMAND_KEY`, else `[keys] command`, else `>`.
 pub(crate) fn command_key() -> char {
-    let set = if cfg!(test) {
-        None
-    } else {
-        env("CODEHEAD_COMMAND_KEY").or_else(|| load().ok()?.command_key)
-    };
+    let set = env("CODEHEAD_COMMAND_KEY").or_else(|| owner_file()?.command_key.clone());
 
     set.and_then(|key| command_char(&key)).unwrap_or('>')
 }
@@ -548,6 +355,12 @@ pub(crate) fn command_key() -> char {
 #[path = "config_tests.rs"]
 mod tests;
 
+mod host_keys;
+use host_keys::{NOTIFICATIONS_KEY, command_char, key_bind, key_clash};
+pub(crate) use host_keys::{
+    host_key_labels, is_quick_key, is_sidebar_key, is_terminal_key, notifications_key, quick_key, refused_key,
+    sidebar_key, terminal_key,
+};
 mod parse;
 use parse::parse;
 mod layers;
@@ -561,11 +374,13 @@ use values::env;
 pub(crate) use values::{
     Sandbox, apply, code_editor, comments, container_image, default_repo, defaults, density, editor, edits, endpoints,
     expand_aliases, home_repo, lean_code, messages, models, models_override, notes, ports, prefix, previews,
-    prompt_rows, repaint, resolve_alias, sandbox, sandbox_tier, side_job, styles, thoughts,
+    prompt_rows, repaint, resolve_alias, sandbox, sandbox_tier, save_plain, side_job, styles, terminals, thoughts,
 };
 
 #[cfg(test)]
 use document::document;
+#[cfg(test)]
+use host_keys::{SIDEBAR, host_keys, pressed};
 #[cfg(test)]
 use layers::{Scope, host_device, overlay, scope, slug, split};
 #[cfg(test)]

@@ -5,7 +5,7 @@ description: Write in Helix or Neovim, hand the rest to an agent, and watch its 
 
 The code tab (`F1`, `alt+1`) is [Helix](https://helix-editor.com) or Neovim inside codehead. On the
 start screen it is open on your checkout: write there, and hand a part to an agent without leaving the
-file. In a thread it is on the files its agents work on; the chat opens beside it when you ask.
+file. In a thread it is on the files its agents work on; the chat and [terminals](#terminals) open beside it when you ask.
 
 <figure class="shot">
 <video src="/demo/handoff-code.mp4" poster="/demo/handoff-code.png" width="1920" height="1080" controls muted playsinline preload="none" aria-label="The owner writes code in Helix, selects a function and hands it to EVA in the form beside the editor. They go on in their own file while EVA works, then watch its edits appear line by line and open the finished file."></video>
@@ -15,8 +15,8 @@ file. In a thread it is on the files its agents work on; the chat opens beside i
 
 - `e` in the changes view (`F2`): the file at the line under the cursor.
 - `e` in the files view (`F5`): the file at its first changed line.
-- `F1` / `alt+1` in a thread: the editor at the worktree's first change. In the editor: the chat opens beside
-  it; `alt+1` again, `esc` or a click in the editor closes it.
+- `F1` / `alt+1` in a thread: the editor at the worktree's first change. `alt+m` `c` shows
+  the chat beside it; `esc` or a click in the editor gives the editor the keys, `alt+m` `c` in the chat hides it.
 
 `e` on another file opens it in the editor that already runs.
 
@@ -27,12 +27,12 @@ file. In a thread it is on the files its agents work on; the chat opens beside i
 ## Hand off the rest
 
 1. Select the lines you don't want to write (or just leave the cursor there).
-2. `alt+1` opens the new-thread form beside the editor. The file, the line and the selected text go
+2. `alt+m` `c` opens the new-thread form beside the editor. The file, the line and the selected text go
    along; `ctrl+enter` starts.
 3. The form closes, your cursor is where it was. The agent works in the background.
 
 The form is the [new tab](/docs/concepts/tasks/) in fewer rows: same draft, same fields. `alt+2` takes
-the draft to the full form, `esc` or `alt+1` goes back to the editor and keeps it. The agent works on
+the draft to the full form, `esc` or `alt+1` goes back to the editor; the form stays with your draft. The agent works on
 your checkout; pick a new or existing worktree in the branch row if it should not.
 
 Files with unsaved edits: codehead asks first. Save them and start, or go back; nothing starts on a
@@ -83,6 +83,54 @@ a Helix on a repo's own `.helix/config.toml`.
 `> undo` in the thread takes back the agents' last turn, and keeps your own lines. See
 [undo a turn](/docs/dx/review/#undo-a-turn).
 
+## Terminals
+
+`ctrl+t` opens a shell beside the editor, in the checkout's top folder, and goes back to your file. It is
+your `$SHELL` with your own config. The terminals belong to the checkout: a thread with its own worktree
+has its own, threads on the same checkout share them.
+
+- `alt+m` lists them: a number goes there, `+` starts one, `/` tiles one next to it, `x` ends it, `t` hides them all.
+- Two rows below: its text into the chat as a draft, all its output in the editor.
+- `alt+m` `p` moves them from the right to the bottom of the screen. Under 98 columns they are at the bottom.
+- The top bar counts them. `✕ 1 failed` there: a command failed while you did not see it; a click goes to it.
+
+9 per checkout, 10,000 lines each. They end when you quit codehead; the quit line names what still runs.
+[All keys](/docs/reference/keys/#terminals).
+
+### Exit codes in bash and zsh
+
+fish 4 reports how a command ended by itself. bash and zsh need these lines, else codehead shows only
+what runs:
+
+```bash
+# end of ~/.bashrc
+codehead_end() { local code=$?; printf '\e]133;D;%s\a' "$code"; return "$code"; }
+PROMPT_COMMAND="codehead_end${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+PS0='\e]133;C\a'"$PS0"
+```
+
+```zsh
+# end of ~/.zshrc
+codehead_start() { printf '\e]133;C\a' }
+codehead_end() { printf '\e]133;D;%s\a' $? }
+preexec_functions+=(codehead_start)
+precmd_functions=(codehead_end $precmd_functions)
+```
+
+### Keys that clash
+
+In the code tab codehead takes `ctrl+t`. Neovim goes back from a tag with it (insert mode: indents), `fzf`
+finds files with it in bash and zsh, zellij opens its tab mode. To keep it for them, set another key:
+
+```toml
+# ~/.config/codehead.toml
+[keys]
+terminal = "F7"
+```
+
+A `git push` here waits for an agent's push in the same checkout, because codehead puts its own `git` first
+in `PATH`. A shell config that puts another folder with `git` in front turns that off.
+
 ## Pick the editor
 
 ```toml
@@ -101,7 +149,7 @@ With `off`, or with neither of them installed, `e` opens [your IDE](/docs/guides
 ## Keys
 
 The editor gets every key except codehead's own few: the tabs (`F1`-`F4`, `alt+1`-`alt+4`, as on every
-other tab), the threads, the quick commands.
+other tab), the terminal (`ctrl+t`), the threads, the quick commands.
 [The list](/docs/reference/keys/#code-tab).
 
 ## What the agent hears

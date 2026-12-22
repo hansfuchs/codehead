@@ -220,13 +220,12 @@ fn tab_moves_between_the_view_and_the_prompt_ctrl_i_is_quick() {
 
     assert!(view.menu.is_none());
 
-    press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
+    // the code tab: its small menu, the whole one, closed
+    for (small, whole) in [(true, false), (false, true), (false, false)] {
+        press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
 
-    assert!(view.menu.is_some());
-
-    press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
-
-    assert!(view.menu.is_none(), "alt+m again: closed");
+        assert_eq!((view.panes.code.side.menu_open(), view.menu.is_some()), (small, whole));
+    }
 
     // the changes view with the keys: alt+m opens the quick modal there too
     press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);

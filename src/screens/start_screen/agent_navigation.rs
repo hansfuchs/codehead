@@ -71,7 +71,7 @@ impl App {
     /// The prompt has the keys: the @ dropdown can be up.
     pub(super) fn mention_on(&self) -> bool {
         self.overlays.modal.is_none()
-            && (self.compose.screen == Screen::Compose || self.form_shown())
+            && (self.compose.screen == Screen::Compose || self.form_keys())
             && !self.tabs_focus
             && self.compose.field == Field::Prompt
     }

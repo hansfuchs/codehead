@@ -74,6 +74,7 @@ impl App {
                 crate::domain::search::jump_to(&card.id, ts);
                 self.outcome = Some(Outcome::Resume(Box::new(worktree_of(&card))));
             }
+            Action::Up => self.code_tab.side.reopen_menu(),
             Action::Close | Action::Back | Action::Command(_) => {}
         }
 

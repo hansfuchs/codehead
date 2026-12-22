@@ -81,8 +81,8 @@ pub(super) fn layouts(view: &mut View, area: Rect) -> (PromptLayout, ActivityLay
     let activity = ActivityLayout::new(view, &prompt);
 
     if view.panes.pane == Pane::Code {
-        prompt.footer.x = 0;
-        prompt.footer.width = view.layout.columns;
+        // under every pane, not only the chat
+        prompt.footer = Rect::new(0, view.layout.screen_rows.saturating_sub(1), view.layout.columns, 1);
     }
 
     (prompt, activity)

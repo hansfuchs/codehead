@@ -28,6 +28,7 @@ impl View {
         };
 
         fill_chat_column(frame, chat, changes_left.is_some());
+        self.draw_code_floats(frame);
         self.draw_overlays(frame, area, cwd, commands.as_deref());
         theme::backdrop(frame.buffer_mut());
         self.selection.last_frame.clone_from(frame.buffer_mut());

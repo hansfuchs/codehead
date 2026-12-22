@@ -51,14 +51,16 @@ fn the_code_tab_starts_its_editor_and_hands_it_the_keys() {
     assert!(typed.contains("typed:hi"), "{typed}");
     assert_eq!(app.tab, Tab::Code);
 
-    // alt+1: the keys to the new-thread form beside it, alt+1 again: back to the editor
+    // alt+1 has the editor already: a line on the form's new key. From the form: back to the editor
+    key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
+    let told = drawn(&mut app, 120, 30);
+
+    assert!(app.editor_keys() && told.contains("alt+m c"), "{told}");
+
+    app.open_code_form();
     key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
 
-    assert!(app.form_keys() && !app.editor_keys());
-
-    key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
-
-    assert!(app.editor_keys());
+    assert!(app.editor_keys() && app.form_shown());
 
     // F3: the merge tab, as from every other tab
     key(&mut app, KeyCode::F(3), KeyModifiers::NONE);
@@ -96,7 +98,7 @@ fn the_threads_key_opens_and_closes_them_over_the_editor() {
     assert!(app.editor_keys() && !app.threads_popup_open());
 
     // from the form: back to the form
-    key(&mut app, KeyCode::F(1), KeyModifiers::NONE);
+    app.open_code_form();
     key(&mut app, KeyCode::Char('t'), KeyModifiers::ALT);
 
     assert!(app.threads_popup_open());
@@ -181,7 +183,7 @@ fn a_toast_leaves_the_way_out_of_the_editor() {
 
         assert!(app.editor_keys(), "{width}");
         assert!(
-            [" EDITOR ", "alt+1 / F1: hand off", "the threads"]
+            [" EDITOR ", "ctrl+t: terminal", "the threads"]
                 .iter()
                 .all(|part| footer.contains(part)),
             "{width}: {footer}"
@@ -191,9 +193,9 @@ fn a_toast_leaves_the_way_out_of_the_editor() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The quick modal over the editor: its row opens the form beside it, 0 row starts one.
+/// The small menu over the editor shows, focuses and hides the form; alt+m again is the whole menu.
 #[test]
-fn the_quick_modal_over_the_editor_offers_the_hand_off() {
+fn the_small_menu_over_the_editor_has_the_form() {
     let mut app = test_app();
     let dir = crate::infra::fixture::temp_dir("start-quick");
 
@@ -205,17 +207,28 @@ fn the_quick_modal_over_the_editor_offers_the_hand_off() {
     key(&mut app, KeyCode::Char('m'), KeyModifiers::ALT);
     let menu = drawn(&mut app, 120, 40);
 
-    assert!(menu.contains("hand off: a new thread beside the editor"), "{menu}");
-    assert!(!menu.contains("start it"), "{menu}");
+    assert!(menu.contains("show the new-thread form"), "{menu}");
 
-    key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('c'), KeyModifiers::NONE);
 
-    assert!(app.overlays.menu.is_none() && app.form_keys() && !app.editor_keys());
+    assert!(app.form_keys() && !app.editor_keys());
 
     key(&mut app, KeyCode::Char('m'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('m'), KeyModifiers::ALT);
+    let whole = drawn(&mut app, 120, 40);
+
+    assert!(whole.contains("all commands"), "{whole}");
+    assert!(!whole.contains("start it"), "{whole}");
+
     key(&mut app, KeyCode::F(1), KeyModifiers::NONE);
 
-    assert!(app.editor_keys(), "and back");
+    assert!(app.overlays.menu.is_none() && app.editor_keys(), "and back");
+
+    app.open_code_form();
+    key(&mut app, KeyCode::Char('m'), KeyModifiers::ALT);
+    key(&mut app, KeyCode::Char('c'), KeyModifiers::ALT);
+
+    assert!(!app.form_shown() && app.editor_keys(), "from the form it hides it");
 
     let _ = std::fs::remove_dir_all(dir);
 }

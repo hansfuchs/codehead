@@ -113,7 +113,7 @@ keys:    1 key, 1 meaning: a letter key never acts with ctrl / alt / ⌘ held (a
          focus, beside it. alt+t: opens, closes the threads. alt+m: quick. e: the IDE / editor at the thing. d d: delete. r: read again.
 tabs:    start screen: F1-F4 (alt+1-4): code, new, merge, settings (word jumps: ctrl / alt+←→);
          alt+t: opens, closes the threads popup over them, as in a thread. the code tab: see
-         \"editor\" below; alt+1 there: the new-thread form beside it and back. tab / shift+tab: the
+         \"editor\" below; alt+m c there: the new-thread form beside it. tab / shift+tab: the
          tabs row ↔ the tab's content (settings: its sub-tabs too). ←→ on a row of tabs: the next /
          previous tab; ↑↓: the fields.
 quit:    ctrl+c 2× within 1 s (selected text: copied; the prompt keeps its text);
@@ -205,15 +205,21 @@ engine:  codehead runs the agents itself. 1 host process per thread (codehead ho
          events.jsonl; $CODEHEAD_HOME). agents: ~/.config/codehead/agents/<name>.toml.
          sockets: $XDG_RUNTIME_DIR/codehead. logs: ~/.local/share/codehead/logs.
          codehead ctl <thread> '<json>': 1 command to a thread's host (scripts).
-editor:  alt+1 (F1) on every tab: the code tab, the keys in its editor; alt+1 there: the chat
-         beside it (start screen: the new-thread form, with the file and the selected lines), again or
-         esc: the editor alone. esc esc in a thread: the start screen. the editor
-         gets every key but alt+1-5, F1, alt+m and the sidebar's (alt+t, ctrl+p): F2-F5, esc and tab
+editor:  alt+1 (F1) on every tab: the code tab, the keys in its editor. alt+m there: its menu:
+         c the chat beside it (start screen: the new-thread form, with the file and the selected lines),
+         t the terminals (below), alt+m again the whole menu. esc in the chat: the
+         editor, the chat stays. esc esc in a thread: the start screen. the editor
+         gets every key but alt+1-5, F1, ctrl+t, alt+m and the sidebar's (alt+t, ctrl+p): F2-F5, esc and tab
          are the editor's. ctrl+p for the editor too: set keys.sidebar (\"alt+t\" will do).
          a terminal that keeps alt+digit for itself (its tabs): F1.
          an agent's edit locks that file here until the agent is done with it, 2 min at most;
          a command over 3 s or 30 s without an edit opens it. ctrl+enter: take it back, or save it
          when an agent asks. alt+w: watch the edits live (esc: stop the agents).
+terminals: ctrl+t in the code tab (setting keys.terminal): from the editor to its terminal and back,
+         the 1st press starts your $SHELL in the checkout. alt+m there lists them: 1-9 or enter go,
+         + new, / a tile, x end, p at the right / at the bottom, 2 rows: its text as a draft in the
+         chat, its output in the editor. the size: drag the edge. shift+pgup, shift+pgdn: scroll.
+         every other key is the shell's. 9 per checkout; they end with codehead.
 threads: alt+t on every screen (setting keys.sidebar; ctrl+p, the older key, too while it is not
          set): opens the threads popup over the view. esc, alt+t or a click beside it closes it.
          quick → b: the same key.

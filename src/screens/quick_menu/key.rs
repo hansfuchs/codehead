@@ -6,6 +6,7 @@ impl Menu {
         let count = self.items.len();
 
         match key.code {
+            KeyCode::Esc | KeyCode::Left if self.child => return Action::Up,
             KeyCode::Esc | KeyCode::Tab | KeyCode::BackTab => return Action::Close,
             _ if crate::infra::config::is_quick_key(&key) => return Action::Close,
             KeyCode::Up | KeyCode::Char('k') => self.qcursor = self.qcursor.saturating_sub(1),
@@ -20,12 +21,17 @@ impl Menu {
             _ if crate::features::code::tab_key(&key, 1).is_some() => return self.run_key("alt+1"),
             // a row's letter (its key column): that row
             KeyCode::Char(letter) if key.modifiers.difference(KeyModifiers::SHIFT).is_empty() => {
-                return self.run_key(&letter.to_string());
+                return self.letter(letter);
             }
             _ => {}
         }
 
         Action::None
+    }
+
+    /// The row of LETTER runs.
+    pub(crate) fn letter(&mut self, letter: char) -> Action {
+        self.run_key(&letter.to_string())
     }
 
     /// The quick row whose key is NAME runs (0 such row: 0 action).

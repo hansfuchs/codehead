@@ -41,11 +41,12 @@ fn parse_keys(file: &mut File, value: &toml::Value) -> Result<(), String> {
             "quick" => file.quick_key = Some(value),
             "command" => file.command_key = Some(value),
             "notifications" => file.notifications_key = Some(value),
+            "terminal" => file.terminal_key = Some(value),
             _ => return Err(format!("unknown key keys.{name}")),
         }
     }
 
-    Ok(())
+    super::key_clash(file).map_or(Ok(()), Err)
 }
 
 fn parse_colors(file: &mut File, value: &toml::Value) -> Result<(), String> {
@@ -127,6 +128,9 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
             | "sandbox"
             | "network"
             | "sandbox_access"
+            | "terminals"
+            | "terminals_width"
+            | "terminals_height"
     ) {
         validate(key, &value)?;
     }
@@ -135,7 +139,8 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
         "notes" | "home" | "device" | "repo" | "styles" | "prefix" | "models" | "thoughts" | "messages" | "edits"
         | "editor" | "code_editor" | "previews" | "motion" | "ports" | "rank" | "classify" | "review" | "commit"
         | "handoff" | "workers" | "endpoints" | "sandbox" | "network" | "network_allow" | "sandbox_access"
-        | "sandbox_write" | "sandbox_read" | "sandbox_deny" | "setup_read" | "container_image" => {
+        | "sandbox_write" | "sandbox_read" | "sandbox_deny" | "setup_read" | "container_image" | "terminals"
+        | "terminals_width" | "terminals_height" => {
             file.set(key, Some(value));
         }
         _ => return Err(format!("unknown key {key}")),

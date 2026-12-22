@@ -210,6 +210,10 @@ pub(crate) const SCHEME: Kind = Kind::Choice(&[
     ("amber", "yellow"),
     ("paper", "light: ink on warm paper"),
 ]);
+pub(crate) const TERMINALS: Kind = Kind::Choice(&[
+    ("right", "a column beside the editor"),
+    ("bottom", "under it, full width: long lines stay whole"),
+]);
 pub(crate) const EFFORT: Kind = Kind::Choice(&[("low", ""), ("medium", ""), ("high", ""), ("xhigh", ""), ("max", "")]);
 pub(crate) const SANDBOX: Kind = Kind::Pick {
     options: sandboxes,

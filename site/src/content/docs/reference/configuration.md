@@ -29,6 +29,9 @@ workers = ""                          # $CODEHEAD_WORKERS
 endpoints = ""                        # $CODEHEAD_ENDPOINTS: name=url, … (OpenAI-compatible servers)
 editor = "auto"                      # $CODEHEAD_EDITOR
 code_editor = "auto"                 # $CODEHEAD_CODE_EDITOR
+terminals = "right"
+terminals_width = 0
+terminals_height = 0
 motion = "on"                        # $CODEHEAD_MOTION
 sandbox = "os"                       # $CODEHEAD_SANDBOX
 network = "on"                       # $CODEHEAD_NETWORK
@@ -38,6 +41,7 @@ sidebar = "alt+t"                     # $CODEHEAD_SIDEBAR_KEY
 quick   = "alt+m"                     # $CODEHEAD_QUICK_KEY
 command = ">"                         # $CODEHEAD_COMMAND_KEY
 notifications = "ctrl+n"              # config file only
+terminal = "ctrl+t"
 
 [colors]
 scheme = "ember"                      # $CODEHEAD_SCHEME
@@ -83,6 +87,9 @@ output = 10.0
 | `previews` | `auto` | Files view: images and a pdf's page 1 drawn as images. `auto`: the protocol from the terminal's `TERM` / `TERM_PROGRAM` (Ghostty, kitty: kitty; Rio, iTerm2, WezTerm: iterm2; foot, mlterm, contour: sixel; 0 in tmux, zellij, screen). `kitty`, `iterm2`, `sixel`: that protocol. `off`: text previews only. pdf: `pdftoppm` (poppler), else `sips` (macOS). Applies at once |
 | `editor` | `auto` | The IDE of `e` (changes, files view) and menu → IDE when the code tab has no editor (`code_editor = "off"`, or 0 Helix and 0 Neovim), and for a file in another checkout: `auto` (VS Code, VSCodium, Cursor, Zed, JetBrains: the 1st found), a command (`code`, `cursor`, `zed`, `idea` …), a path, or `terminal` ($VISUAL / $EDITOR full screen in codehead's terminal, at the line). Trust codehead's worktrees dir once in the IDE: every worktree under it is trusted |
 | `code_editor` | `auto` | The editor of the [code tab](/docs/dx/code-tab/): `auto` (Helix, else Neovim), `hx`, `nvim`, a command line, or `off`. `codehead` opens the thread you opened last; with 0 such thread, the code tab (an editor and 1+ threads), else the new-thread form |
+| `terminals` | `right` | Where the terminals open: `right`, a column beside the editor, or `bottom`. In the app: `alt+m p`. |
+| `terminals_width` | `0` | Columns the right column has more (or fewer) than its own width. In the app: drag its edge. |
+| `terminals_height` | `0` | Rows the bottom panel has more (or fewer) than its own height. In the app: drag its edge. |
 | `motion` | `on` | Animations (avatars, waves, spinners, morphs): `on` or `off` (every figure stands still). Applies at once |
 | `sandbox` | `os` | The agents' sandbox: `os` (every harness process in bubblewrap on Linux, Seatbelt on macOS; see [Agents → Sandbox](/docs/concepts/agents/#sandbox)) or `off` (0 sandbox; every agent card shows `⚠ unsandboxed`). Applies to the next session |
 | `network` | `on` | Sandboxed agents' network, always through codehead's proxy: `on` (every public host; localhost and private addresses only when `network_allow` names them) or `allow` (only the hosts of `network_allow` and the harnesses' own APIs). Linux: the sandbox has 0 other network |
@@ -97,6 +104,7 @@ output = 10.0
 | `[keys] quick` | `alt+m` | the quick commands, the same rules |
 | `[keys] command` | `>` | the char that opens the command dropdown in a prompt: 1 symbol |
 | `[keys] notifications` | `ctrl+n` | the notifications list (outside the code tab's editor), the same rules as `sidebar` |
+| `[keys] terminal` | `ctrl+t` | Between the editor and the terminal. The 1st press opens one. |
 | `[colors] scheme` | `ember`; a terminal with a light background: `paper` | color preset: `ember` (dark brown, burnt orange accent), `lavender` (violet grays, pastel lavender accent), `coral` (cool grays, coral accent), `amber` (warm paper, amber accent) or `paper` (light background). Helix in the code tab [follows it](/docs/dx/code-tab/#colors) |
 | `[colors] <name>` | the scheme's | `#RRGGBB` for 1 slot (base16 / catppuccin model): `base`, `surface0`-`surface2`, `overlay0`, `subtext0`, `text`, `accent`, `on_accent`, `red`, `peach`, `yellow`, `green`, `teal`, `sky`, `mauve`. Old names still work: `panel` → `surface0`, `hover` → `surface1`, `muted` → `subtext0`, `line` → `overlay0`, `ok` → `green`, `danger` → `red`, `warn` → `yellow` |
 | `[aliases]` | none | short names for directories, see [aliases](/docs/dx/notes/#path-aliases) |

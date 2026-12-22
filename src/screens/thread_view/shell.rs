@@ -14,6 +14,8 @@ impl View {
             Some(("sections", false))
         } else if self.editor_keys() {
             Some(("editor", false))
+        } else if self.region() == super::Region::Terminal {
+            Some(("terminal", false))
         } else if self.find.open && self.find.focus {
             Some(("search", false))
         } else if self.panes.pane == Pane::Changes

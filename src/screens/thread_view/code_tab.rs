@@ -2,6 +2,7 @@ use super::{
     Frame, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind, Pane, Path, PathBuf, Rect, Region, View,
 };
 use crate::features::code;
+use crate::screens::code_panes::CodePanes;
 use ratatui::layout::Margin;
 use ratatui::widgets::{Paragraph, Wrap};
 
@@ -14,6 +15,10 @@ pub(super) struct CodeTab {
     pub(super) dir: PathBuf,
     /// Starts at the next draw: only there is its size known.
     pending: Option<code::Editor>,
+    /// The host still makes the thread's worktree: `dir` is not the thread's yet.
+    pub(super) waiting: bool,
+    /// The chat and the terminals beside the editor.
+    pub(super) side: CodePanes,
     /// Its editor waits for the owner's yes to the repo's config: the tab shows the question.
     pub(super) blocked: Option<Box<code::Blocked>>,
     /// The tab starts its editor once it shows; off after that try, so an editor the owner quit stays quit.
@@ -21,16 +26,22 @@ pub(super) struct CodeTab {
     /// The setting's editor (tests: 0 editor, 0 real program spawned).
     pub(super) resolve: Resolve,
     /// The cursor shape (DECSCUSR) the editor asks for in this frame, while it has the keys.
-    shape: Option<u8>,
+    pub(super) shape: Option<u8>,
     /// The cursor shape last sent to the terminal (0: its own).
     sent: u8,
 }
 
+fn worktree_pending(thread: Option<&crate::engine::store::Thread>) -> bool {
+    thread.is_some_and(|thread| thread.worktree_pending.is_some())
+}
+
 impl CodeTab {
-    pub(super) fn new(cwd: &Path) -> Self {
+    pub(super) fn new(id: &str, cwd: &Path) -> Self {
         Self {
             dir: super::workspot::top(cwd),
             pending: None,
+            waiting: worktree_pending(crate::engine::store::load(id).as_ref()),
+            side: CodePanes::default(),
             blocked: None,
             auto: true,
             resolve: code::configured,
@@ -53,6 +64,11 @@ impl View {
 
     /// The code tab without the chat beside its editor: 0 prompt on the screen.
     pub(super) fn code_alone(&self) -> bool {
+        self.panes.pane == Pane::Code && self.panes.code.side.layout.chat.is_empty()
+    }
+
+    /// The code tab with the keys in its editor or a terminal: nothing is written into the prompt.
+    pub(super) fn chat_idle(&self) -> bool {
         self.panes.pane == Pane::Code && !self.panes.prompt_focus
     }
 
@@ -73,13 +89,8 @@ impl View {
 
     /// The editor gets every key but codehead's (`host_key`). 0 editor: the hidden prompt still gets 0 text.
     pub(super) fn key_editor(&mut self, key: KeyEvent) -> Option<bool> {
-        if !self.code_alone() || self.overlay_open() {
+        if !self.chat_idle() || self.overlay_open() {
             return None;
-        }
-
-        if self.code_shown() && code::tab_key(&key, Pane::ALL.len()) == Some(1) {
-            self.set_region(Region::Prompt);
-            return Some(false);
         }
 
         if code::host_key(&key, Pane::ALL.len()) {
@@ -145,12 +156,16 @@ impl View {
 
     /// Starts the editor of a code tab without one, on the worktree (once the host made it), at the first change.
     pub(super) fn auto_code(&mut self) {
-        if self.panes.pane != Pane::Code || !self.panes.code.auto || self.code_shown() {
+        let shown = self.code_shown() && !self.panes.code.waiting;
+        if self.panes.pane != Pane::Code || !self.panes.code.auto || shown {
             return;
         }
 
         let thread = crate::engine::store::load(&self.id);
-        if thread.as_ref().is_some_and(|thread| thread.worktree_pending.is_some()) {
+
+        self.panes.code.waiting = worktree_pending(thread.as_ref());
+
+        if self.panes.code.waiting {
             return;
         }
 
@@ -165,6 +180,11 @@ impl View {
         let base = thread.and_then(|thread| thread.base_commit);
 
         self.panes.code.auto = false;
+
+        if self.code_shown() {
+            return;
+        }
+
         self.panes.code.pending = self.first_editor(base.as_deref().unwrap_or("HEAD"));
     }
 
@@ -201,28 +221,39 @@ impl View {
     /// EDITOR in the code tab, started at the next draw; the keys in it.
     pub(super) fn start_editor(&mut self, editor: code::Editor) {
         self.panes.code.auto = false;
+        self.panes.code.waiting = false;
         self.panes.code.pending = Some(editor);
         self.set_pane(Pane::Code);
         self.set_region(Region::View);
     }
 
-    /// The editor beside the chat (LEFT), else alone in AREA; 0 editor: what starts it.
-    pub(super) fn draw_code_pane(&mut self, frame: &mut Frame, area: Rect, left: Option<Rect>) {
-        let area = if let Some(left) = left {
-            self.draw_stream(frame, area);
-            left
-        } else {
+    /// The chat in CHAT if it shows, the editor and the terminals in their places.
+    pub(super) fn draw_code_pane(&mut self, frame: &mut Frame, chat: Rect) {
+        if self.code_alone() {
             self.layout.stream_rect = Rect::default();
-            area
-        };
+        } else {
+            self.draw_stream(frame, chat);
+        }
 
+        let area = self.panes.code.side.layout.editor;
+
+        self.layout.view_rect = area;
+
+        // a full-screen pane covers it: it keeps its size
+        if !area.is_empty() {
+            self.draw_editor(frame, area);
+        }
+
+        self.draw_terminals(frame);
+    }
+
+    /// The editor in AREA; 0 editor: what starts it.
+    fn draw_editor(&mut self, frame: &mut Frame, area: Rect) {
         if !self.code_shown() {
-            self.layout.view_rect = area;
             self.draw_no_editor(frame, area);
             return;
         }
 
-        self.layout.view_rect = area;
         let dir = self.panes.code.dir.clone();
 
         if let Some(editor) = self.panes.code.pending.take()
@@ -248,7 +279,7 @@ impl View {
         };
 
         // a menu over the editor keeps the terminal's cursor
-        if let Some(cursor) = cursor.filter(|_| focused && !self.overlay_open()) {
+        if let Some(cursor) = cursor.filter(|_| focused && !self.code_covered()) {
             frame.set_cursor_position(cursor);
             self.panes.code.shape = code::with(&dir, |session| session.cursor_shape());
         }
@@ -338,8 +369,21 @@ impl View {
         code::with(&self.panes.code.dir, |session| session.mouse(event, area));
     }
 
-    /// TEXT pasted into the editor when it has the keys; false: it has not.
-    pub(super) fn paste_editor(&mut self, text: &str) -> bool {
+    /// TEXT pasted into the terminal or the editor that has the keys; false: neither.
+    pub(super) fn paste_code(&mut self, text: &str) -> bool {
+        if self.panes.pane != Pane::Code {
+            return false;
+        }
+
+        self.panes.code.side.menu_open()
+            || self
+                .panes
+                .code
+                .with_panes(|panes, place| panes.terminals.paste(text, place))
+            || self.paste_editor(text)
+    }
+
+    pub(super) fn paste_editor(&self, text: &str) -> bool {
         self.editor_keys() && code::with(&self.panes.code.dir, |session| session.paste(text)).is_some()
     }
 
@@ -357,7 +401,7 @@ impl View {
             self.toast(format!("code tab: {error}"));
         }
 
-        !ended.is_empty() || failure.is_some()
+        crate::domain::terminals::reap() || !ended.is_empty() || failure.is_some()
     }
 
     /// FILE at LINE into the code tab's editor. False: 0 editor runs there (the IDE opens it).

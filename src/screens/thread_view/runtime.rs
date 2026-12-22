@@ -211,7 +211,7 @@ impl Runtime {
         crate::ui::thread_card::mark_seen_now(&self.id);
 
         // the editor stays up for the next visit, and hears it lost the keys (autosave on blur)
-        crate::features::code::with(&self.view.panes.code.dir, |session| session.focus(false));
+        self.view.leave_code();
         self.view.send_cursor_shape();
         to_main(std::mem::replace(&mut self.view.exit, Exit::Back), self.main.as_deref())
     }

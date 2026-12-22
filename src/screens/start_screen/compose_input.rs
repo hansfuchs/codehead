@@ -3,7 +3,7 @@ use super::{Act, App, Field, Input, KeyCode, KeyEvent, KeyModifiers};
 impl App {
     /// The task's fields top to bottom. First run: only prompt, works in, agents.
     pub(super) fn fields(&self) -> Vec<Field> {
-        if self.code_form.open {
+        if self.form_shown() {
             let space = self.space_row_shown().then_some(Field::Space);
             let place = (!self.repository.wheres.is_empty()).then_some(Field::Where);
 
@@ -65,7 +65,7 @@ impl App {
         let at = fields.iter().position(|x| *x == self.compose.field).unwrap_or(0) as isize + delta;
 
         if at < 0 {
-            self.tabs_focus = !self.code_form.open;
+            self.tabs_focus = !self.form_shown();
         } else if let Some(&x) = fields.get(at as usize) {
             enter_field(self, delta, x);
         } else if self.compose.simple {

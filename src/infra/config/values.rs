@@ -46,6 +46,9 @@ plain_keys! {
     "endpoints" => endpoints,
     "editor" => editor,
     "code_editor" => code_editor,
+    "terminals" => terminals,
+    "terminals_width" => terminals_width,
+    "terminals_height" => terminals_height,
     "ports" => ports,
     "previews" => previews,
     "motion" => motion,
@@ -62,6 +65,7 @@ plain_keys! {
     "keys.quick" => quick_key,
     "keys.command" => command_key,
     "keys.notifications" => notifications_key,
+    "keys.terminal" => terminal_key,
     "colors.scheme" => scheme,
 }
 
@@ -398,6 +402,41 @@ pub(crate) fn code_editor() -> String {
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "auto".into())
+}
+
+/// Where the code tab's terminals are: (at the bottom, columns wider, rows higher).
+pub(crate) fn terminals() -> (bool, i16, i16) {
+    let Some(file) = super::owner_file() else {
+        return (false, 0, 0);
+    };
+
+    let number = |value: &Option<String>| value.as_deref().and_then(|text| text.trim().parse().ok()).unwrap_or(0);
+
+    (
+        file.terminals.as_deref().is_some_and(|place| place.trim() == "bottom"),
+        number(&file.terminals_width),
+        number(&file.terminals_height),
+    )
+}
+
+/// Saves plain settings, each (key, value), over what the files hold now, and applies them.
+pub(crate) fn save_plain(pairs: &[(&str, String)]) -> Result<(), String> {
+    if super::owner_file().is_none() {
+        return Err("The settings are not readable: this holds until you leave.".to_string());
+    }
+
+    let layers = super::read_layers(&super::path())?;
+    let mut file = layers.merged();
+
+    for (key, value) in pairs {
+        super::validate(key, value)?;
+        file.set(key, Some(value.clone()));
+    }
+
+    super::save_layers(&layers, &file)?;
+    apply(file);
+
+    Ok(())
 }
 
 /// OpenAI-compatible servers besides the presets: $`CODEHEAD_ENDPOINTS`, else `endpoints`.

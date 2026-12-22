@@ -51,11 +51,13 @@ impl App {
             self.compose_files_release(at);
         }
 
-        if self.code_form_mouse(event, at, down) {
+        // what floats is over the form too
+        let side = &self.code_tab.side;
+        if (side.menu_open() || side.terminals.floats()) && self.code_panes_mouse(event) {
             return;
         }
 
-        if self.code_mouse(event) {
+        if self.code_form_mouse(event, at, down) || self.code_panes_mouse(event) || self.code_mouse(event) {
             return;
         }
 
@@ -101,6 +103,12 @@ fn mouse_context(app: &mut App, event: MouseEvent, at: Position) {
         return;
     }
 
+    // the terminals have their keys on the screen, the small menu is one already
+    let side = &app.code_tab.side;
+    if app.code_open() && (side.menu_open() || side.layout.panel.contains(at)) {
+        return;
+    }
+
     // the popup's host rows (worktrees, claude) have this screen's menu
     let list = &app.thread_list.tlist;
     let host_row = !list.view.cards() && !list.modal() && list.list.contains(at);
@@ -118,6 +126,10 @@ fn mouse_context(app: &mut App, event: MouseEvent, at: Position) {
 pub(super) fn mouse_navigation(app: &mut App, event: MouseEvent, at: Position, down: bool) -> bool {
     if down && app.preview.regions.badge.contains(at) {
         app.open_notifications();
+        return true;
+    }
+
+    if down && app.click_code_chip(at) {
         return true;
     }
 

@@ -16,7 +16,7 @@ impl App {
             _ if self.threads_popup_open() => commands_threads(),
             (Screen::Compose, _) => commands_compose(),
             (Screen::Pick, Tab::Notes) => commands_notes(),
-            (Screen::Pick, Tab::Code) => commands_code(self.editor_keys()),
+            (Screen::Pick, Tab::Code) => commands_code(crate::features::code::live(&self.code_tab.dir)),
             (Screen::Pick, Tab::Agents | Tab::New) => commands_agents(),
             (Screen::Pick, Tab::Merge) => commands_merge(),
             (Screen::Pick, Tab::Sequences) => commands_sequences(),
@@ -108,6 +108,11 @@ impl App {
     }
 
     pub(super) fn open_menu(&mut self) {
+        self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(self.menu_items()));
+    }
+
+    /// The rows of the quick menu here; `menu_cmds` holds what they run.
+    pub(super) fn menu_items(&mut self) -> Vec<crate::screens::quick_menu::Item> {
         let (mut cmds, help) = self.commands();
 
         cmds.extend([
@@ -135,8 +140,9 @@ impl App {
             "the threads popup",
             "keys",
         ));
-        self.overlays.menu = Some(crate::screens::quick_menu::Menu::new(items));
         self.overlays.menu_cmds = cmds;
+
+        items
     }
 }
 
@@ -269,7 +275,7 @@ fn commands_code(in_editor: bool) -> (Vec<Cmd>, Vec<(&'static str, &'static str)
     if in_editor {
         return (
             vec![
-                Cmd::new("alt+1", "hand off: a new thread beside the editor", Act::HandOff),
+                Cmd::new("alt+1", "editor: the keys in it", Act::Editor),
                 Cmd::new("menu", "quit codehead", Act::Quit),
             ],
             vec![

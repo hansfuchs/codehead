@@ -80,5 +80,5 @@ fn alternate_scroll(kind: MouseEventKind, mode: TermMode) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-#[path = "code_mouse_bytes_tests.rs"]
+#[path = "pty_mouse_bytes_tests.rs"]
 mod tests;

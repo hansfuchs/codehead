@@ -28,7 +28,7 @@ Rules on every screen:
 | --- | --- |
 | `alt+t` | the threads: `↑↓` a thread, `enter` opens it, letters filter (on the start screen `ctrl+f` does, letters run the actions), `ctrl+.` has its actions. A popup over every tab, in a thread and on the start screen: `↑` from the 1st thread goes to its filters (repo, show, space, status), `←→` switch the repo; `esc` or `alt+t` closes it, the keys go back where they were (the editor, the prompt, the view); `alt+m` switches to the quick commands |
 | `alt+m` | the quick commands: each with its letter (`n` new thread, `h` home, `,` settings, `u` notifications, `b` the threads popup; in a thread: `e` IDE, `i` interrupt, `y` yazi, `w` sandbox access, `a` agents box), then the keys of the part of the screen that has the keys now. `↑↓` `enter` or a letter runs, `esc` / `alt+m` closes |
-| `alt+1` / `F1` | the code tab, the keys in its editor. In the editor: the chat beside it (start screen: the new-thread form) |
+| `alt+1` / `F1` | the code tab, the keys in its editor |
 | `ctrl+n` (setting `[keys] notifications`) | notifications, from everywhere; in the editor only as an `alt` key, e.g. `notifications = "alt+n"` (`ctrl+n` is the editor's: there `alt+m` → `u`, or a click on the counts in the header): questions, blocked agents, sequence gates, errors, usage limits, PR conflicts / failed checks / comments, `@owner` mentions, context ≥ 90 %, threads done, `system` (a missing tool: `enter` copies the command that fixes it) (`↑↓` move, `enter` jump to the event, `x` mark seen, `esc` close). The header shows the counts; a note goes once its event was on screen for 1 s |
 | `tab` / `shift+tab` | the next / previous region: the focus key. Start screen: the tabs row ↔ the tab's content (settings: its sub-tabs too; the merge tab: the list → the open PR → its prompt). Thread view, as they lie on screen: the agents box (chat tab) → the view (changes: the source control panel → the repo tabs → the review) → an open question → the chat's rows → the prompt → the 1st again. The menu: its tab bar → tab groups → list. A dropdown of the prompt and shell mode keep `tab` (it completes). `↑` `↓` walk the fields |
 | `ctrl+.` | the context menu: the actions of the thing in focus (a line, a comment, a file, a commit, a PR stop, an agent, a card, the prompt), each with its letter (the letter runs the row; the actions with 0 key of their own live only here); beside / above / below the thing, never over it (the panel's: right of the panel). `↑↓` `enter`, `1`-`9`, a row's key; an outward row: `enter enter`. `shift+F10` and the menu key: the same, in any terminal (`ctrl+.` needs the kitty keyboard protocol) |
@@ -45,12 +45,13 @@ too. codehead keeps only:
 
 | Key | Action |
 | --- | --- |
-| `alt+1` / `F1` | the chat beside the editor; again, `esc` or a click in the editor: the editor alone. Start screen: the new-thread form beside the editor, with the file and the selected lines; `esc` or `alt+1`: back, the draft stays; `alt+2`: the draft in the full form |
+| `alt+1` / `F1` | the keys back to the editor; the chat and the terminals stay beside it |
+| `ctrl+t` (setting `[keys] terminal`) | from the editor to its [terminal](/docs/dx/code-tab/#terminals) and back. The 1st press starts one |
+| `alt+m` | the menu: `c` the chat (start screen: the new-thread form, with the file and the selected lines), `t` the terminals, each: show, go to, hide; the [terminals](#terminals); `m` or `alt+m` again: the quick commands. Another letter runs its row of the quick commands. `alt` may still be down: `alt+t` in the menu is `t`. The quick commands on `c` and `t`: `alt+m` `m`, then the letter |
 | `alt+w` | while an agent edits on this checkout: watch its edits live, again: back to your line. In the live view: `esc` stops the agents, `enter` stays in this file, typing goes back to your line |
 | `ctrl+enter` | the bottom row asks for a file: save it, the agent goes on. In a [locked file](/docs/dx/code-tab/#locked-files): take it back |
 | `alt+2`-`alt+5`, `F2`-`F5` | another tab, as everywhere (start screen: `alt+2`-`alt+4`, `F2`-`F4`) |
 | `alt+t`, `ctrl+p` | the threads popup (`esc`: back to the editor). `ctrl+p` goes to the editor once `[keys] sidebar` is set, also to `"alt+t"` |
-| `alt+m` | the quick commands |
 | `esc esc` (within 0.5 s) | in a thread: back to the start screen. The editor gets both `esc` and keeps running |
 
 In the editor `esc` and `tab` are its own. The bottom row names who has the keys (`EDITOR`,
@@ -63,6 +64,23 @@ In the editor `esc` and `tab` are its own. The bottom row names who has the keys
 - `ctrl+z` in Helix does nothing: codehead brings it back at once.
 - A repo with its own `.helix/` config: the tab asks before Helix starts, `alt+1` (start screen:
   `enter`) allows it. See [a repo's own config](/docs/dx/code-tab/#a-repos-own-config).
+
+### Terminals
+
+In a terminal every key goes to the shell, `esc`, `tab` and `ctrl+c` too, except the ones above and:
+
+| Key | Action |
+| --- | --- |
+| `shift+pgup` `shift+pgdn` | scroll; typing goes back to the end |
+| `alt+m`, then `1`-`9`, or `↑` `↓` `enter` | go to a terminal. If the terminals are shown, each one shows on the way; `esc` leaves all as it was |
+| `alt+m` `+` / `/` | a new one / a new one as a tile next to this one |
+| `alt+m` `x` | end the one under the cursor (asks if something runs in it). Cursor elsewhere: the 1st `x` puts it on the current one |
+| `alt+m` `p` | at the right / at the bottom |
+| `alt+m` `t` | hide the terminals; what runs in them goes on |
+| `alt+m`, row "text to the chat" | its selection, else the lines on screen, as a draft in the chat or the form. Never sent |
+| `alt+m`, row "output in the editor" | its whole output as a file in the editor |
+
+Drag to select: copied on release. Drag the panel's edge: its size.
 
 ## Start screen
 

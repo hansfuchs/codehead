@@ -94,6 +94,8 @@ fn context_items(view: &mut View) -> Option<(String, Vec<crate::ui::context_menu
         Region::Sections => Some(view.section_context()),
         Region::Ask => Some((String::new(), Vec::new())),
         Region::View | Region::Panel => Some(pane_context(view)),
+        // the terminal's program has the keys and the mouse
+        Region::Terminal => None,
     }
 }
 

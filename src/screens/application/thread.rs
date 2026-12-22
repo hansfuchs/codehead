@@ -51,6 +51,7 @@ pub(super) fn open_view(
 
         match crate::screens::thread_view::run(&mut session.term, &id, &cwd, &title, note.as_deref(), &first) {
             Ok(crate::screens::thread_view::Exit::Quit) => {
+                crate::domain::terminals::forget_output();
                 session.tty.leave(&mut session.out);
                 std::process::exit(0)
             }

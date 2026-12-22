@@ -302,7 +302,7 @@ impl View {
         }
 
         // 0 editor runs, the prompt is hidden: the text goes nowhere
-        if self.paste_editor(text) || self.code_alone() {
+        if self.paste_code(text) || self.chat_idle() {
             return;
         }
 

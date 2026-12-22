@@ -48,8 +48,8 @@ impl View {
             let _ = write!(keys, "{escape} · ");
         }
 
-        if self.panes.pane == Pane::Code {
-            keys.push_str("alt+1 / F1: editor · ");
+        if self.panes.pane == Pane::Code && !self.escape_interrupts() {
+            keys.push_str("esc: editor · ");
         }
 
         let _ = write!(
@@ -68,6 +68,7 @@ impl View {
     /// Where esc brings the keys back to.
     fn agents_back(&self) -> &'static str {
         match self.agents.before {
+            Some(Region::Terminal) => "terminal",
             Some(Region::View) if self.panes.pane == Pane::Code => "editor",
             Some(Region::View | Region::Panel | Region::Repos) => "view",
             Some(Region::Ask) => "question",
@@ -79,7 +80,6 @@ impl View {
     /// The keys of the part that takes the keys now, as a hint line: a side view's footer, the quick modal.
     pub(super) fn pane_keys(&self) -> String {
         let side = !self.panes.prompt_focus;
-        let [sidebar, quick] = crate::infra::config::host_key_labels();
 
         if self.agents.agents_focus.is_some() {
             let back = self.agents_back();
@@ -98,10 +98,8 @@ impl View {
             Pane::Changes if side => self.panes.changes.hints().into(),
             Pane::Merge if side => self.merge_state.merge.hints(),
             Pane::Files if side => "j k: move · ctrl+f: search · e: IDE · S S: share · ctrl+.: actions".into(),
-            Pane::Code if side && self.code_shown() => {
-                format!(
-                    "alt+1 / F1: chat · {sidebar}: threads · {quick}: quick · alt+2-5 / F2-F5: tabs · esc esc: codehead"
-                )
+            Pane::Code if self.region() == Region::Terminal || (side && self.code_shown()) => {
+                self.panes.code.side.hints(self.code_keys(), "alt+2-5 / F2-F5: tabs")
             }
             Pane::Code => "alt+1 / F1: editor · tab: chat · esc: interrupt · esc esc: codehead".into(),
             Pane::Chat => "tab / shift+tab: panes · F1-F5: views · esc: interrupt · esc esc: codehead".into(),

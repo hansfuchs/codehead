@@ -10,12 +10,6 @@ impl View {
 
     /// The quick commands of the menu. Also sets `menu_agents`, the agents the per-agent ids point to.
     pub(super) fn menu_items(&mut self) -> Vec<crate::screens::quick_menu::Item> {
-        let swap = if self.editor_keys() {
-            "chat: beside the editor"
-        } else {
-            "editor: the code tab, the keys in it"
-        };
-
         let mut items = vec![
             menu_item(
                 format!(
@@ -28,7 +22,7 @@ impl View {
             ),
             menu_item("threads: open another one", "b", 25, "codehead"),
             menu_item("IDE on the repo root (several repos: pick 1)", "e", 2, "thread"),
-            menu_item(swap, "alt+1", 23, "thread"),
+            menu_item("editor: the code tab, the keys in it", "alt+1", 23, "thread"),
             menu_item("interrupt the agents", "i", 12, "thread"),
             menu_item("yazi on the worktree (its pick: into the prompt)", "y", 14, "thread"),
             menu_item("sandbox access: what the agents read and write", "w", 19, "thread"),
@@ -80,6 +74,7 @@ impl View {
         match action {
             Action::None => return false,
             Action::Close => {}
+            Action::Up => self.panes.code.side.reopen_menu(),
             Action::Back => {
                 self.exit = Exit::Back;
                 return true;
@@ -197,7 +192,6 @@ fn menu_command(view: &mut View, id: usize) -> bool {
         16 => return view.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL)),
         17 => view.focus_agents(None),
         19 => view.open_access(),
-        23 if view.editor_keys() => view.set_region(super::Region::Prompt),
         23 => view.open_code(),
         24 => view.open_notes_panel(),
         25 => view.open_threads_overlay(),
@@ -221,7 +215,7 @@ fn menu_command(view: &mut View, id: usize) -> bool {
 }
 
 fn menu_insert(view: &mut View, id: usize) {
-    if view.code_alone() {
+    if view.chat_idle() {
         view.set_region(super::Region::Prompt);
     }
 

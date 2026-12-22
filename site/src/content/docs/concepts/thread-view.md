@@ -19,8 +19,8 @@ The thread view has these parts:
   the repo. A typed filter searches every repo. `↑` `↓` move, `enter` or a click switches, letters filter, `space` (empty filter)
   selects several threads, `ctrl+.` runs an action on them (archive, mark shipped, …), `esc` clears
   the selection, then closes the popup.
-- **Code** (`alt+1`): Helix or Neovim on the thread's worktree, at its first change, and nothing else;
-  `alt+1` again opens the chat beside it. The editor gets
+- **Code** (`alt+1`): Helix or Neovim on the thread's worktree, at its first change.
+  `alt+m` `c` shows the chat beside it, `ctrl+t` a [terminal](/docs/dx/code-tab/#terminals). The editor gets
   every key except codehead's own few; a file an agent edits is locked for that moment. See [the code tab](/docs/dx/code-tab/).
 - **Stream**: every message, tool run and question of the thread. Agent text streams in as
   the harness writes it (Claude Code's partial messages, ACP chunks). It renders
@@ -123,7 +123,7 @@ so a branch switch by an agent shows within 3 s.
 - `esc esc`: back to the start screen. The thread keeps running.
 - `alt+t`: the threads popup. `enter` opens a thread, `esc` or `alt+t` goes back where you were.
 - `alt+m` (every screen): the quick commands, `n` in them: a new thread.
-- `alt+1`: the editor of the code tab, `alt+1` again: the chat beside it. See [keys](/docs/reference/keys/#code-tab).
+- `alt+1`: the editor of the code tab; there `alt+m` `c`: the chat beside it, `ctrl+t`: a terminal. See [keys](/docs/reference/keys/#code-tab).
 - `>` **branch**: a copy of the thread, see [threads](/docs/concepts/threads/#branching).
 
 ## Notes in the stream

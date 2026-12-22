@@ -280,6 +280,7 @@ mod agents_space;
 mod app_state;
 mod code_form;
 mod code_form_draw;
+mod code_panes;
 mod code_tab;
 mod code_unsaved;
 mod commands;

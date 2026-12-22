@@ -78,28 +78,6 @@ impl View {
 
         (top, area, changes_left)
     }
-
-    /// The code tab in AREA: the editor alone, or (the chat with the footer's row, the editor).
-    fn code_bounds(&mut self, area: Rect) -> (Rect, Option<Rect>) {
-        self.layout.wide_split = !self.code_alone();
-
-        if self.code_alone() {
-            return (area, None);
-        }
-
-        let body = Rect {
-            height: area.height.saturating_sub(1),
-            ..area
-        };
-        let (editor, chat) = crate::features::code::beside(body, area.width);
-
-        let chat = Rect {
-            height: area.bottom() - chat.y,
-            ..chat
-        };
-
-        (chat, Some(editor))
-    }
 }
 
 /// The columns of AREA the view left of the chat gets at most: 3/5.

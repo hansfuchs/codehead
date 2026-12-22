@@ -1,6 +1,5 @@
 //! The code tab's terminal editors, 1 per checkout: sessions live for the process, so a thread switch keeps them.
 
-mod beside;
 mod claims;
 #[cfg(test)]
 mod code_real_editor_tests;
@@ -8,15 +7,12 @@ mod code_real_editor_tests;
 mod code_trial_tests;
 mod context;
 mod editors;
-mod grid_draw;
 mod guard;
 mod helix;
 mod helix_theme;
-mod key_bytes;
 mod keyboard;
 mod locks;
 mod marks;
-mod mouse_bytes;
 mod neovim;
 mod overlay;
 mod private_keys;
@@ -32,7 +28,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub(crate) use beside::{SHEET_ROWS, beside};
 pub(crate) use claims::{read_again, typed_beside};
 pub(crate) use context::{Known, Place};
 pub(crate) use editors::{Editor, Open, configured, no_remote};
@@ -248,11 +243,21 @@ pub(crate) fn count() -> usize {
     sessions().len()
 }
 
-/// The 1st ctrl+c's toast: it warns while an editor with the owner's work in it runs.
-pub(crate) fn quit_toast() -> &'static str {
-    if sessions().iter().any(|session| session.touched) {
-        "ctrl+c again: quit · the code tab's editor closes too (save first)"
+/// The 1st ctrl+c's toast: it warns while an editor with the owner's work in it runs, or a command in a terminal.
+pub(crate) fn quit_toast() -> String {
+    let editor = if sessions().iter().any(|session| session.touched) {
+        " · the code tab's editor closes too (save first)"
     } else {
-        "ctrl+c again: quit"
-    }
+        ""
+    };
+
+    let commands = crate::domain::terminals::commands();
+
+    let ends = match commands.len() {
+        0 => String::new(),
+        1 => format!(" · {} ends too", commands[0]),
+        _ => format!(" · {} end too", commands.join(", ")),
+    };
+
+    format!("ctrl+c again: quit{editor}{ends}")
 }

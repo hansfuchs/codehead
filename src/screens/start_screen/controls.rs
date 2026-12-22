@@ -210,7 +210,6 @@ pub(super) enum Act {
     /// The threads popup opened / closed.
     Threads,
     /// The keys out of the code tab's editor.
-    HandOff,
     /// The keys into it.
     Editor,
     Notifications,

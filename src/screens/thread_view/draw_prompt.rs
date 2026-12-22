@@ -9,7 +9,9 @@ impl View {
         search: Rect,
     ) -> Option<Vec<String>> {
         // the prompt's title: the accent while the prompt takes the keys, the shell color in shell mode
-        let keys = self.prompt_keys() && self.menu.is_none();
+        let side = &self.panes.code.side;
+        let menu_open = self.menu.is_some() || side.menu_open() || side.terminals.floats();
+        let keys = self.prompt_keys() && !menu_open;
 
         let edge = if self.shell_mode() {
             theme::fg(theme::shell())
@@ -27,7 +29,6 @@ impl View {
         self.draw_ask_hint(frame, bubble);
 
         self.layout.input_rect = input;
-        let menu_open = self.menu.is_some();
 
         // an open ask with the focus: 0 cursor in the prompt (its keys go to the ask)
         let ask_keys = !self.thread.asks.is_empty() && self.ask.focus && !self.ask.sent;

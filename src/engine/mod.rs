@@ -52,6 +52,11 @@ use std::path::{Path, PathBuf};
 #[cfg(test)]
 pub(crate) static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// The output of terminals the owner opened in the editor: agents never read it.
+pub(crate) fn terminal_output_dir() -> PathBuf {
+    data_dir().join("terminals")
+}
+
 /// Data dir: $`CODEHEAD_HOME`, else $`XDG_DATA_HOME/codehead`, else ~/.local/share/codehead.
 pub(crate) fn data_dir() -> PathBuf {
     let own = std::env::var_os("CODEHEAD_HOME")

@@ -79,7 +79,7 @@ fn each_width_shows_the_prompt_the_agents_the_branch_and_the_start() {
 }
 
 #[test]
-fn alt_2_takes_the_draft_to_the_full_form_and_alt_1_brings_it_back() {
+fn alt_2_takes_the_draft_to_the_full_form_and_alt_1_leaves_it_beside_the_editor() {
     let (mut app, dir) = form("code-form-tabs");
 
     type_text(&mut app, "merge the loops");
@@ -95,12 +95,17 @@ fn alt_2_takes_the_draft_to_the_full_form_and_alt_1_brings_it_back() {
 
     key(&mut app, KeyCode::Char('1'), KeyModifiers::ALT);
 
-    assert!(app.form_keys() && app.compose.prompt.text() == "merge the loops");
+    assert!(
+        app.form_shown() && !app.form_keys(),
+        "the form stays, the editor has the keys"
+    );
+    assert_eq!(app.compose.prompt.text(), "merge the loops");
     assert_eq!(app.code_form.place, Some(place()));
 
+    app.open_code_form();
     plain(&mut app, KeyCode::Esc);
 
-    assert!(!app.form_shown() && app.tab == Tab::Code);
+    assert!(app.form_shown() && !app.form_keys(), "esc: the keys only");
 
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -301,7 +306,7 @@ fn a_repo_in_0_space_asks_for_1_in_the_form() {
     };
 
     sh(&dir, "git init -q");
-    app.close_code_form();
+    app.leave_code_form();
     app.open_code_form();
     app.task_space.dir.clone_from(&dir);
     app.task_space.set_spaces(vec![space("personal"), space("work")]);

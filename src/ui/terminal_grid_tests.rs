@@ -1,4 +1,7 @@
 use alacritty_terminal::event::VoidListener;
+use alacritty_terminal::grid::Scroll;
+use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::Config;
 use alacritty_terminal::vte::ansi::Processor;
 
@@ -22,10 +25,17 @@ impl Dimensions for Size {
 
 /// A 10x3 terminal fed BYTES, drawn into a buffer at (2, 1).
 fn drawn(bytes: &[u8]) -> (Buffer, Option<Position>) {
+    drawn_after(bytes, |_| {})
+}
+
+/// The same, with CHANGE made to the terminal before it is drawn.
+fn drawn_after(bytes: &[u8], change: impl FnOnce(&mut Term<VoidListener>)) -> (Buffer, Option<Position>) {
     let mut term = Term::new(Config::default(), &Size(10, 3), VoidListener);
     let mut parser: Processor = Processor::new();
 
     parser.advance(&mut term, bytes);
+    change(&mut term);
+
     let mut buf = Buffer::empty(Rect::new(0, 0, 14, 5));
     let cursor = draw_grid(&term, &mut buf, Rect::new(2, 1, 10, 3));
 
@@ -72,4 +82,30 @@ fn a_wide_char_takes_2_cells() {
 
     assert_eq!(buf[(2, 1)].symbol(), "日");
     assert_eq!(buf[(4, 1)].symbol(), "x");
+}
+
+#[test]
+fn a_scrolled_terminal_shows_the_older_lines_and_no_cursor() {
+    let (buf, cursor) = drawn_after(b"one\r\ntwo\r\nthree\r\nfour\r\nfive", |term| {
+        term.scroll_display(Scroll::Delta(2));
+    });
+
+    assert_eq!(row(&buf, 1), "  one         ");
+    assert_eq!(row(&buf, 3), "  three       ");
+    assert_eq!(cursor, None);
+}
+
+#[test]
+fn selected_text_is_marked_and_the_rest_is_not() {
+    let (buf, _) = drawn_after(b"fn main", |term| {
+        let start = Point::new(Line(0), Column(3));
+        let mut selection = Selection::new(SelectionType::Simple, start, Side::Left);
+
+        selection.update(Point::new(Line(0), Column(6)), Side::Right);
+        term.selection = Some(selection);
+    });
+
+    assert_ne!(buf[(5, 1)].style(), buf[(2, 1)].style());
+    assert_eq!(buf[(5, 1)].style(), buf[(8, 1)].style());
+    assert_eq!(buf[(9, 1)].style(), buf[(2, 1)].style());
 }

@@ -151,5 +151,5 @@ fn tilde_key(code: KeyCode) -> Option<u8> {
 }
 
 #[cfg(test)]
-#[path = "code_key_bytes_tests.rs"]
+#[path = "pty_key_bytes_tests.rs"]
 mod tests;

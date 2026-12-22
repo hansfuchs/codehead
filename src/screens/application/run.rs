@@ -32,6 +32,7 @@ fn run_application(application: &mut Application) {
 fn next_home(outcome: Outcome, application: &mut Application) -> Option<ReturnTarget> {
     match outcome {
         Outcome::Quit => {
+            crate::domain::terminals::forget_output();
             application.session.tty.leave(&mut application.session.out);
             None
         }
@@ -196,6 +197,7 @@ fn after_start(
 
     let title = thread.title.clone();
 
+    application.app.leave_code();
     open_view(
         &mut application.session,
         &thread.id,
@@ -253,6 +255,8 @@ fn resume(worktree: &crate::domain::threads::Worktree, application: &mut Applica
     }
 
     wake(&thread.id);
+    application.app.leave_code();
+
     Some(open_view(
         &mut application.session,
         &thread.id,

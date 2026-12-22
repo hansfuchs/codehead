@@ -1,4 +1,4 @@
-use super::{DOUBLE_ESC, Exit, Instant, KeyCode, KeyEvent, Pane, View};
+use super::{DOUBLE_ESC, Exit, Instant, KeyCode, KeyEvent, Pane, Region, View};
 
 impl View {
     pub(super) fn key_escape(&mut self, key: KeyEvent) -> Option<bool> {
@@ -9,10 +9,7 @@ impl View {
                 self.cost_box.toggle();
                 return Some(false);
             }
-            KeyCode::Esc if self.escape_leaves_prompt() => {
-                self.panes.prompt_focus = false;
-                return Some(self.panes.pane == Pane::Code && self.escaped_twice());
-            }
+            KeyCode::Esc if self.escape_leaves_prompt() => return Some(self.leave_prompt()),
             KeyCode::Esc => {
                 return Some(press_escape(self));
             }
@@ -21,6 +18,18 @@ impl View {
         }
 
         None
+    }
+
+    /// True: the view ends.
+    fn leave_prompt(&mut self) -> bool {
+        if self.panes.pane == Pane::Code {
+            self.set_region(Region::View);
+            return self.escaped_twice();
+        }
+
+        self.panes.prompt_focus = false;
+
+        false
     }
 
     /// An esc was pressed. True: the 2nd within `DOUBLE_ESC`, the view ends.
@@ -43,9 +52,12 @@ impl View {
 
     /// Esc in the prompt brings the keys back to the side view.
     fn escape_leaves_prompt(&self) -> bool {
-        self.side_view()
-            && self.panes.prompt_focus
-            && !(self.layout.wide_split && (self.turn_open() || self.stream.back > 0))
+        self.side_view() && self.panes.prompt_focus && !self.escape_interrupts()
+    }
+
+    /// Beside a view, esc is the chat's first: back to its end, an interrupt.
+    pub(super) fn escape_interrupts(&self) -> bool {
+        self.layout.wide_split && (self.turn_open() || self.stream.back > 0)
     }
 
     /// What esc in the prompt does now, where the owner would not guess it (the footer).

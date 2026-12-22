@@ -1,4 +1,4 @@
-//! Draws the editor's grid into ratatui's buffer; the 16 named colors stay indexed: the terminal's palette.
+//! Draws a terminal's grid into ratatui's buffer; the 16 named colors stay indexed: the terminal's palette.
 
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::Dimensions;
@@ -10,7 +10,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 
-/// TERM's screen into AREA of BUF; the cursor's position when it shows.
+/// TERM's screen (scrolled back: those lines) into AREA of BUF; the cursor's position when it shows.
 pub(crate) fn draw_grid<T: alacritty_terminal::event::EventListener>(
     term: &Term<T>,
     buf: &mut Buffer,
@@ -21,6 +21,9 @@ pub(crate) fn draw_grid<T: alacritty_terminal::event::EventListener>(
     let rows = grid.screen_lines().min(usize::from(area.height));
     let columns = grid.columns().min(usize::from(area.width));
 
+    let content = term.renderable_content();
+    let offset = content.display_offset as i32;
+
     let cells = (0..rows).flat_map(|row| (0..columns).map(move |column| (row, column)));
 
     for (row, column) in cells {
@@ -28,19 +31,24 @@ pub(crate) fn draw_grid<T: alacritty_terminal::event::EventListener>(
             continue;
         };
 
-        paint(target, &grid[Line(row as i32)][Column(column)], colors);
+        let at = Point::new(Line(row as i32 - offset), Column(column));
+
+        paint(target, &grid[at], colors);
+
+        if content.selection.is_some_and(|range| range.contains(at)) {
+            target.modifier.toggle(Modifier::REVERSED);
+        }
     }
 
-    let content = term.renderable_content();
     let Point { line, column } = content.cursor.point;
-    let shown = content.cursor.shape != CursorShape::Hidden && content.display_offset == 0;
+    let shown = content.cursor.shape != CursorShape::Hidden && offset == 0;
 
     (shown && (line.0 as usize) < rows && column.0 < columns)
         .then(|| Position::new(area.x + column.0 as u16, area.y + line.0 as u16))
 }
 
 /// The first COLUMNS cells of ROW of TERM's screen.
-pub(super) fn row_cells<T>(term: &Term<T>, row: usize, columns: u16) -> Vec<ratatui::buffer::Cell> {
+pub(crate) fn row_cells<T>(term: &Term<T>, row: usize, columns: u16) -> Vec<ratatui::buffer::Cell> {
     let line = &term.grid()[Line(row as i32)];
 
     (0..usize::from(columns))
@@ -120,5 +128,5 @@ fn named_color(named: NamedColor) -> Color {
 }
 
 #[cfg(test)]
-#[path = "code_grid_draw_tests.rs"]
+#[path = "terminal_grid_tests.rs"]
 mod tests;

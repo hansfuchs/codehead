@@ -19,7 +19,7 @@ const fn color(key: &'static str, label: &'static str, help: &'static str) -> Sp
     spec(key, label, help).kind(Kind::Color)
 }
 
-pub(super) const SPECS: [Spec; 53] = [
+pub(super) const SPECS: [Spec; 57] = [
     spec("notes", "notes", "Directory of the Markdown notes. ~ is the home directory.")
         .env("CODEHEAD_NOTES")
         .kind(Kind::Path),
@@ -92,10 +92,28 @@ pub(super) const SPECS: [Spec; 53] = [
     spec(
         "code_editor",
         "code tab editor",
-        "The code tab: alt+1 starts it, again: the chat beside it. Other: a command line.",
+        "The code tab's editor: alt+1 starts it. Other: a command line.",
     )
     .env("CODEHEAD_CODE_EDITOR")
     .kind(kinds::CODE_EDITOR),
+    spec(
+        "terminals",
+        "terminals",
+        "Where the code tab's terminals are. p in the code tab's menu switches it too.",
+    )
+    .kind(kinds::TERMINALS),
+    spec(
+        "terminals_width",
+        "terminals width",
+        "Right of the editor: columns more than the new-thread pane has. A drag of the edge sets it.",
+    )
+    .unset("0"),
+    spec(
+        "terminals_height",
+        "terminals height",
+        "At the bottom: rows more (or, below 0, less) than a third of the tab. A drag of the title sets it.",
+    )
+    .unset("0"),
     spec(
         "previews",
         "previews",
@@ -215,6 +233,12 @@ pub(super) const SPECS: [Spec; 53] = [
     )
     .kind(Kind::Key),
     spec(
+        "keys.terminal",
+        "terminal",
+        "In the code tab: from the editor to its terminal and back. Press the key: F7 to F12, ctrl + a letter, alt + a letter (1 codehead binds to nothing else).",
+    )
+    .kind(Kind::Key),
+    spec(
         "colors.scheme",
         "scheme",
         "The preset. A color below overrides 1 of its colors.",
@@ -281,16 +305,16 @@ pub(super) const SECTIONS: [Section; 8] = [
         "How a chat looks, your edits, the IDE, previews, motion.",
     ),
     section(
-        17,
+        20,
         "side jobs",
         "Who runs codehead's own model calls: a harness, or an OpenAI-compatible server (llama.cpp, Ollama …).",
     ),
-    section(23, "sandbox", "Where agents run, what they reach."),
+    section(26, "sandbox", "Where agents run, what they reach."),
     section(
-        28,
+        31,
         "sandbox paths",
         "What sandboxed agents read and write besides their thread's repos.",
     ),
-    section(32, "keys", "Keys of every screen."),
-    section(36, "colors", "A preset, and its colors 1 by 1."),
+    section(35, "keys", "Keys of every screen."),
+    section(40, "colors", "A preset, and its colors 1 by 1."),
 ];

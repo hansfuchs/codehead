@@ -63,7 +63,7 @@ impl View {
 
     /// A new ask may take the focus: it shows, an empty prompt and 0 keys for 1 s.
     pub(super) fn ask_may_focus(&self) -> bool {
-        !self.code_alone()
+        !self.chat_idle()
             && self.prompt.input.text().trim().is_empty()
             && self
                 .keys

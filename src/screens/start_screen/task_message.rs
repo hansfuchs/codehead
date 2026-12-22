@@ -105,7 +105,7 @@ impl App {
             }
             Ok(_) => true,
             Err(error) => {
-                let form = self.code_form.open;
+                let form = self.form_shown();
 
                 self.compose.field = [Field::Title, Field::Prompt][usize::from(form)];
                 self.toast(error, true);

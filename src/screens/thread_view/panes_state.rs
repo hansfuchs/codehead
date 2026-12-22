@@ -22,7 +22,7 @@ impl PaneState {
             yazi: None,
             outside: None,
             prompt_focus: false,
-            code: super::code_tab::CodeTab::new(cwd),
+            code: super::code_tab::CodeTab::new(id, cwd),
         }
     }
 }

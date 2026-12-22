@@ -35,6 +35,8 @@ ratatui-image = { version = "11.1", default-features = false }
 notify = "9"
 # the code tab hosts a terminal editor: PTY, VT parser and grid
 alacritty_terminal = "0.26"
+# names the types in the traits of alacritty's PTY: the same version it uses
+polling = "3"
 
 [dev-dependencies]
 proc-macro2 = { version = "1", features = ["span-locations"] }

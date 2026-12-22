@@ -11,4 +11,5 @@ pub(crate) mod notifications;
 pub(crate) mod prompt_input;
 pub(crate) mod sequences;
 pub(crate) mod settings;
+pub(crate) mod terminals;
 pub(crate) mod thread_list;

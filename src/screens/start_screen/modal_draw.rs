@@ -89,10 +89,8 @@ impl App {
         Line::from(right)
     }
 
-    /// The editor has the keys: the way out first.
+    /// The code tab has the keys: the way out first.
     fn focus_footer(&self) -> Option<(&'static str, String)> {
-        let [sidebar, quick] = crate::infra::config::host_key_labels();
-
         if self.form_keys() {
             return Some((
                 "new thread",
@@ -100,11 +98,7 @@ impl App {
             ));
         }
 
-        self.editor_keys().then(|| {
-            let hints = format!("alt+1 / F1: hand off · {sidebar}: threads · {quick}: quick · alt+2-4: tabs");
-
-            ("editor", hints)
-        })
+        self.code_footer()
     }
 
     fn footer_hints<'hint>(

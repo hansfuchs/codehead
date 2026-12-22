@@ -42,6 +42,12 @@ pub(super) fn screen(view: &mut View, width: u16) -> String {
         .join("\n")
 }
 
+/// alt+m, then LETTER: a row of the code tab's small menu.
+pub(super) fn menu(view: &mut View, letter: char) {
+    press(view, KeyCode::Char('m'), KeyModifiers::ALT);
+    press(view, KeyCode::Char(letter), KeyModifiers::NONE);
+}
+
 /// The screen once it holds WANT (10 s at most: a loaded test machine).
 pub(super) fn wait_for(view: &mut View, width: u16, want: &str) -> String {
     let started = Instant::now();
@@ -57,7 +63,7 @@ pub(super) fn wait_for(view: &mut View, width: u16, want: &str) -> String {
 }
 
 #[test]
-fn alt_1_swaps_the_keys_and_the_editor_gets_every_other_key() {
+fn the_menus_c_gives_the_chat_the_keys_and_the_editor_gets_every_other_key() {
     let mut view = view("keys");
 
     view.start_editor(echo_editor());
@@ -66,9 +72,17 @@ fn alt_1_swaps_the_keys_and_the_editor_gets_every_other_key() {
     assert!(view.editor_keys(), "{text}");
     assert!(text.contains(" code "), "{text}");
 
-    // the older quick key is the editor's; alt+1: the keys to the prompt
+    // the older quick key is the editor's; alt+1 in it only says where the chat is
     press(&mut view, KeyCode::Char('i'), KeyModifiers::CONTROL);
     press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+
+    assert!(view.editor_keys());
+    assert_eq!(
+        view.toast.as_ref().unwrap().0,
+        "alt+1 is the editor now. alt+m c shows the chat."
+    );
+
+    menu(&mut view, 'c');
     press(&mut view, KeyCode::Char('x'), KeyModifiers::NONE);
 
     assert!(view.menu.is_none());
@@ -87,7 +101,7 @@ fn alt_1_swaps_the_keys_and_the_editor_gets_every_other_key() {
 }
 
 #[test]
-fn the_code_tab_is_the_editor_alone_and_alt_1_opens_the_chat_beside_it() {
+fn the_chat_opens_beside_the_editor_and_stays_until_it_is_hidden() {
     let mut view = view("layout");
 
     view.prompt.input.set_text("my draft @");
@@ -103,9 +117,9 @@ fn the_code_tab_is_the_editor_alone_and_alt_1_opens_the_chat_beside_it() {
 
         assert_eq!(view.layout.view_rect, Rect::new(0, 1, width, 28), "{alone}");
         assert!(!alone.contains("my draft") && !alone.contains("checks"), "{alone}");
-        assert!(alone.contains("alt+1 / F1: chat"), "{alone}");
+        assert!(alone.contains("ctrl+t: terminal · alt+m: menu"), "{alone}");
 
-        press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+        menu(&mut view, 'c');
         let open = screen(&mut view, width);
         let editor = view.layout.view_rect;
 
@@ -115,20 +129,32 @@ fn the_code_tab_is_the_editor_alone_and_alt_1_opens_the_chat_beside_it() {
         assert!(chat.contains(view.layout.input_rect.as_position()) && !editor.intersects(chat));
         assert_eq!(editor.area() + chat.area(), u32::from(width) * 28);
 
-        press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+        // the editor has the keys again, the chat still shows; its row goes to it, then hides it
+        press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
+
+        assert!(view.editor_keys());
+        assert!(screen(&mut view, width).contains("my draft"));
+
+        menu(&mut view, 'c');
+
+        assert_eq!(view.region(), Region::Prompt);
+
+        menu(&mut view, 'c');
+
+        assert!(view.editor_keys());
     }
 
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
-/// The chat closes with a click in the editor, whatever had the keys in it.
+/// A click in the editor gives it the keys, whatever had them in the chat; the chat stays.
 #[test]
-fn a_click_in_the_editor_closes_the_chat() {
+fn a_click_in_the_editor_takes_the_keys_from_the_chat() {
     let mut view = view("click");
 
     view.start_editor(echo_editor());
     wait_for(&mut view, 200, "ready");
-    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+    menu(&mut view, 'c');
     screen(&mut view, 200);
     press(&mut view, KeyCode::Char('f'), KeyModifiers::CONTROL);
     screen(&mut view, 200);
@@ -305,7 +331,7 @@ fn a_paste_goes_where_the_keys_are() {
     let to_editor = view.paste_editor("hi\n");
     let text = wait_for(&mut view, 200, "got:hi");
 
-    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+    menu(&mut view, 'c');
     let to_prompt = view.paste_editor("x");
 
     assert!(to_editor);
@@ -383,9 +409,17 @@ fn the_editor_keeps_f6_f3_alt_2_and_alt_m_are_codeheads() {
     wait_for(&mut view, 200, "ready");
     press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
 
-    assert!(view.menu.is_some() && !touched(&view));
+    assert!(view.panes.code.side.menu_open() && !touched(&view));
+
+    // once more: all commands; a 3rd time: closed
+    press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
+
+    assert!(view.menu.is_some());
 
     press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
+
+    assert!(view.menu.is_none() && !view.panes.code.side.menu_open());
+
     press(&mut view, KeyCode::Char('2'), KeyModifiers::ALT);
 
     assert_eq!(view.panes.pane, Pane::Changes);
@@ -410,12 +444,12 @@ fn the_editor_keeps_f6_f3_alt_2_and_alt_m_are_codeheads() {
 }
 
 #[test]
-fn tab_stays_in_the_chat_and_esc_closes_it() {
+fn tab_stays_in_the_chat_and_esc_goes_to_the_editor() {
     let mut view = view("walk");
 
     view.start_editor(echo_editor());
     wait_for(&mut view, 200, "ready");
-    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+    menu(&mut view, 'c');
     press(&mut view, KeyCode::Char('d'), KeyModifiers::NONE);
 
     for code in [KeyCode::Tab, KeyCode::BackTab] {
@@ -464,40 +498,50 @@ fn the_threads_key_puts_the_threads_over_the_editor() {
     press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
 }
 
-/// The quick modal over the editor offers the way out of it, not the way in.
+/// alt+m twice: the whole menu, 1 level above the small one.
 #[test]
-fn the_quick_modal_over_the_editor_offers_the_chat() {
+fn the_whole_menu_is_behind_the_small_one_and_alt_1_in_both_is_the_editor() {
     let mut view = view("quick-row");
 
     view.start_editor(echo_editor());
     wait_for(&mut view, 200, "ready");
-    press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
+    menu(&mut view, 'm');
 
-    for _ in 0..6 {
-        press(&mut view, KeyCode::Down, KeyModifiers::NONE);
-    }
+    let text = screen(&mut view, 200);
 
-    let menu = screen(&mut view, 200);
+    assert!(text.contains("code tab · all commands"), "{text}");
+    assert!(text.contains("editor: the code tab, the keys in it"), "{text}");
 
-    assert!(menu.contains("chat: beside the editor"), "{menu}");
+    press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
-    press(&mut view, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(
+        view.menu.is_none() && view.panes.code.side.menu_open(),
+        "esc: 1 level back"
+    );
 
-    assert!(view.menu.is_none());
-    assert_eq!(view.region(), Region::Prompt, "{menu}");
+    press(&mut view, KeyCode::Esc, KeyModifiers::NONE);
 
-    // the row's own key, in the open menu: back to the editor, and out again
-    for (code, modifiers, in_editor) in [
-        (KeyCode::Char('1'), KeyModifiers::ALT, true),
-        (KeyCode::F(1), KeyModifiers::NONE, false),
-    ] {
-        press(&mut view, KeyCode::Char('m'), KeyModifiers::ALT);
+    assert!(view.editor_keys() && !view.panes.code.side.menu_open());
 
-        assert!(view.menu.is_some());
+    let (one, alt) = (KeyCode::Char('1'), KeyModifiers::ALT);
+    let (first, none) = (KeyCode::F(1), KeyModifiers::NONE);
+
+    for (menus, code, modifiers) in [(1, one, alt), (1, first, none), (2, one, alt), (2, first, none)] {
+        menu(&mut view, 'c');
+
+        assert_eq!(view.region(), Region::Prompt);
+
+        for _ in 0..menus {
+            press(&mut view, KeyCode::Char('m'), alt);
+        }
 
         press(&mut view, code, modifiers);
 
-        assert!(view.menu.is_none() && view.editor_keys() == in_editor, "{code:?}");
+        assert!(
+            view.menu.is_none() && !view.panes.code.side.menu_open(),
+            "{menus} {code:?}"
+        );
+        assert!(view.editor_keys(), "{menus} {code:?}");
     }
 
     assert!(!touched(&view));
@@ -542,10 +586,10 @@ fn a_2nd_esc_in_the_editor_or_its_chat_leaves_the_thread() {
     assert!(view.key(escape), "the 2nd esc in a row");
 
     view.keys.last_esc = None;
-    press(&mut view, KeyCode::Char('1'), KeyModifiers::ALT);
+    menu(&mut view, 'c');
 
     assert!(!view.key(escape));
-    assert!(view.editor_keys(), "the 1st esc closes the chat");
+    assert!(view.editor_keys(), "the 1st esc: to the editor");
     assert!(view.key(escape));
     assert!(matches!(view.exit, Exit::Back));
 

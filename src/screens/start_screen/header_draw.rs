@@ -31,6 +31,7 @@ impl App {
 
         frame.render_widget(Paragraph::new(right), badge);
         self.preview.regions.badge = badge;
+        self.draw_code_chips(frame, area, x, badge.x);
     }
 }
 

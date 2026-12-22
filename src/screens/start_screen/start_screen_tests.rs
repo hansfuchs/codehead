@@ -183,6 +183,8 @@ mod threads_popup;
 
 #[path = "start_screen_code_form_tests.rs"]
 mod code_form;
+#[path = "start_screen_code_panes_tests.rs"]
+mod code_panes;
 #[path = "start_screen_code_tab_tests.rs"]
 mod code_tab;
 

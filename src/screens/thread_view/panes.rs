@@ -14,7 +14,7 @@ impl View {
 
         // the editor hears it lost the keys (Helix, Neovim: autosave on focus out)
         if self.panes.pane == Pane::Code {
-            crate::features::code::with(&self.panes.code.dir, |session| session.focus(false));
+            self.leave_code();
         }
 
         self.panes.pane = pane;
@@ -306,7 +306,7 @@ impl View {
             })
             .collect();
 
-        if self.code_alone() {
+        if self.chat_idle() {
             self.set_region(Region::Prompt);
         }
 

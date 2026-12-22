@@ -86,6 +86,10 @@ impl View {
             return true;
         }
 
+        if click && self.click_code_chip(at) {
+            return true;
+        }
+
         // the view bar
         if click && let Some(&(_, pane)) = self.layout.bar_rects.iter().find(|(rect, _)| rect.contains(at)) {
             self.go_to(pane);
@@ -126,7 +130,7 @@ impl View {
 
         // the chat of the split: as the chat view below (scroll, links, selection + copy)
         if click && self.layout.input_rect.contains(at) {
-            self.panes.prompt_focus = true;
+            self.set_region(Region::Prompt);
         }
 
         ControlFlow::Continue(())

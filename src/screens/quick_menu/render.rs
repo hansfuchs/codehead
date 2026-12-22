@@ -1,6 +1,7 @@
 use super::{Block, BorderType, Borders, Clear, Frame, Line, Menu, Paragraph, Rect, Span, theme};
 
 const HINTS: &str = "↑↓: move · enter: run · esc: close";
+const CHILD_HINTS: &str = "↑↓: move · enter: run · esc: back";
 
 impl Menu {
     /// The modal in AREA (the whole screen): centered, its top on the row below the header row.
@@ -25,7 +26,7 @@ impl Menu {
             .borders(Borders::ALL)
             .border_type(BorderType::Plain)
             .border_style(theme::accent())
-            .title(Span::styled(" quick ", theme::accent_bold()))
+            .title(Span::styled(format!(" {} ", self.title), theme::accent_bold()))
             .style(theme::text());
         let inner = block.inner(bounds);
 
@@ -52,8 +53,10 @@ impl Menu {
         self.layout.rows.clear();
         self.draw_quick(frame, body);
 
+        let hints = if self.child { CHILD_HINTS } else { HINTS };
+
         frame.render_widget(
-            Paragraph::new(Line::from(theme::hints(theme::fit_hints(HINTS, foot.width)))),
+            Paragraph::new(Line::from(theme::hints(theme::fit_hints(hints, foot.width)))),
             foot,
         );
     }

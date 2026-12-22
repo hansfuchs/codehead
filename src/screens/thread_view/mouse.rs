@@ -8,6 +8,10 @@ impl View {
             return;
         }
 
+        if self.mouse_code(event) {
+            return;
+        }
+
         if matches!(event.kind, MouseEventKind::Down(_)) && !self.layout.view_rect.contains(at) {
             self.panes.changes.close_menus();
             self.merge_state.merge.detail.close_menus();

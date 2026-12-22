@@ -19,6 +19,14 @@ impl View {
 
         let chip = self.bar_space();
 
+        let chat = (self.panes.pane == Pane::Code).then_some("chat");
+
+        self.panes
+            .code
+            .with_panes(|panes, place| panes.update_chips(chat, top.width, place));
+
+        let chips_w = usize::from(self.panes.code.side.chips.width());
+
         // 0 divider line: the empty column after the last view parts the views from the title
         let used: usize = spans
             .iter()
@@ -27,7 +35,7 @@ impl View {
             .sum();
 
         let link = self.bar_link().filter(|(label, _)| {
-            usize::from(top.width) > unicode_width::UnicodeWidthStr::width(label.as_str()) + used + 4
+            usize::from(top.width) > unicode_width::UnicodeWidthStr::width(label.as_str()) + used + chips_w + 4
         });
 
         let link_w = link
@@ -44,7 +52,7 @@ impl View {
             0
         };
 
-        let room = usize::from(top.width.saturating_sub(2)).saturating_sub(used + link_w + badge_w + 1);
+        let room = usize::from(top.width.saturating_sub(2)).saturating_sub(used + chips_w + link_w + badge_w + 1);
         let title = crate::ui::thread_card::fit(&self.title, room);
 
         spans.push(Span::styled(title.clone(), theme::bold()));
@@ -220,4 +228,9 @@ fn draw_bar_right(view: &mut View, frame: &mut Frame, top: Rect, right: BarRight
     }
 
     view.layout.badge_rect = draw_bar_badge(frame, top, link_w, badge, badge_w);
+    view.panes
+        .code
+        .side
+        .chips
+        .draw(frame.buffer_mut(), view.layout.badge_rect.x, top.y);
 }

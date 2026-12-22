@@ -3,7 +3,7 @@ use super::{Instant, KeyCode, KeyEvent, Outcome, View};
 type KeyHandler = fn(&mut View, KeyEvent) -> Option<bool>;
 
 const HANDLERS: [KeyHandler; 20] = [
-    View::key_editor,
+    View::key_code,
     View::key_global,
     View::key_checks,
     View::key_pane_switch,

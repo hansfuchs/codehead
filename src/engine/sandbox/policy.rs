@@ -171,6 +171,9 @@ fn hidden(inputs: &Inputs) -> Vec<PathBuf> {
     // the spaces' claude dirs: transcripts and memory of other spaces (the own one: a write path)
     hide.push(crate::engine::data_dir().join("spaces"));
 
+    // what the owner's terminals printed, opened in the editor
+    hide.push(crate::engine::terminal_output_dir());
+
     hide.extend(inputs.run.iter().flat_map(|run| {
         [super::network::PROXIES, super::network::PORTS, super::docker::SOCKETS].map(|name| run.join(name))
     }));

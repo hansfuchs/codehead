@@ -16,7 +16,13 @@ impl App {
         self.sequence_selection.sequence_menu = None;
         self.repository.repo_pick = None;
 
-        self.carry_code_form(tab);
+        self.drop_unsaved_question();
+
+        if tab == Tab::Code {
+            self.focus_editor();
+        } else {
+            self.leave_code();
+        }
 
         // a tab picked: its content in view, not the threads popup over it
         self.close_threads_popup();

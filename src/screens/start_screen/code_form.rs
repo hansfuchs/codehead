@@ -1,5 +1,6 @@
 //! The new-thread form beside the code tab's editor: the `new` tab's task in fewer rows, the editor stays.
 
+use super::code_panes::is_press;
 use super::{App, Field, KeyCode, KeyEvent, KeyModifiers, MAIN_TABS, MouseEvent, MouseEventKind, Position, Rect, Tab};
 use crate::domain::threads;
 use crate::features::code::{self, Known, Place};
@@ -11,9 +12,10 @@ const QUOTED_LINES: usize = 200;
 
 #[derive(Default)]
 pub(super) struct CodeForm {
-    pub(super) open: bool,
-    /// alt+2 took the draft to the full form: alt+1 there brings it back.
-    back: bool,
+    /// It has the keys; `CodePanes::chat`: it shows.
+    pub(super) keys: bool,
+    /// A mouse button went down in it: the drag is the form's until it is up.
+    held: bool,
     /// The lines the owner asks about.
     pub(super) place: Option<Place>,
     asked: Asked,
@@ -49,12 +51,17 @@ pub(super) struct FormRegions {
 impl App {
     /// The form is on screen: the code tab shows it.
     pub(super) fn form_shown(&self) -> bool {
-        self.code_form.open && self.compose.screen == super::Screen::Pick && self.tab == Tab::Code
+        self.code_tab.side.chat && self.compose.screen == super::Screen::Pick && self.tab == Tab::Code
     }
 
     /// The form has the keys.
     pub(super) fn form_keys(&self) -> bool {
-        self.form_shown() && !self.tabs_focus && self.overlays.modal.is_none() && !self.threads_popup_open()
+        self.form_shown()
+            && self.code_form.keys
+            && !self.tabs_focus
+            && !self.code_tab.side.menu_open()
+            && self.overlays.modal.is_none()
+            && !self.threads_popup_open()
     }
 
     /// Opens with the keys in its prompt; the next draw asks the editor for the owner's place (`ask_code_place`).
@@ -70,36 +77,31 @@ impl App {
         }
     }
 
-    fn show_code_form(&mut self) {
-        self.code_form.open = true;
-        self.code_form.back = false;
+    /// The keys go into the form's prompt.
+    pub(super) fn show_code_form(&mut self) {
+        let was = self.code_keys();
+
+        self.code_tab.side.focus_chat(was);
+        self.code_form.keys = true;
+        self.tabs_focus = false;
         self.compose.field = Field::Prompt;
         self.close_agents_list();
         self.load_task_sequences();
     }
 
-    pub(super) fn close_code_form(&mut self) {
-        self.code_form.open = false;
-        self.code_form.asked = Asked::Not;
-        self.close_agents_list();
-        self.drop_unsaved_question();
-        self.overlays.last_esc = None;
-    }
-
-    /// The draft moves with the owner between the 2 forms: TO the tab that shows next.
-    pub(super) fn carry_code_form(&mut self, to: Tab) {
-        self.drop_unsaved_question();
-
-        if to == Tab::Code && self.code_form.back {
-            self.show_code_form();
+    /// The keys leave the form, which stays.
+    pub(super) fn leave_code_form(&mut self) {
+        if !self.code_form.keys {
             return;
         }
 
-        // alt+1 over it (the threads, the quick menu): back to the editor
-        if self.form_shown() {
-            self.close_code_form();
-            self.code_form.back = to == Tab::New;
-        }
+        self.code_form.keys = false;
+        self.code_form.asked = Asked::Not;
+        self.close_agents_list();
+        self.repository.where_menu = None;
+        self.issues.menu = None;
+        self.drop_unsaved_question();
+        self.overlays.last_esc = None;
     }
 
     /// The repo of the editor, its current branch (0 git repo: its dir).
@@ -168,7 +170,7 @@ impl App {
         self.overlays.last_esc = None;
 
         if tab == Some(1) {
-            self.close_code_form();
+            self.focus_editor();
         } else if self.code_form.agents {
             self.agents_list_key(key);
         } else {
@@ -185,7 +187,7 @@ impl App {
             .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER);
 
         match key.code {
-            KeyCode::Esc => self.close_code_form(),
+            KeyCode::Esc => self.focus_editor(),
             KeyCode::Tab => self.step_form_field(1),
             KeyCode::BackTab => self.step_form_field(-1),
             KeyCode::Enter | KeyCode::Char(' ') if on_agents && plain => self.open_agents_list(),
@@ -250,7 +252,7 @@ impl App {
         self.compose.sidebar.rect = Rect::default();
     }
 
-    /// A mouse event while the form shows; a press in the editor closes the form. True: the form took EVENT.
+    /// A mouse event while the form shows; a press in it gives it the keys. True: the form took EVENT.
     pub(super) fn code_form_mouse(&mut self, event: MouseEvent, at: Position, down: bool) -> bool {
         if !self.form_shown() {
             return false;
@@ -270,15 +272,15 @@ impl App {
             return true;
         }
 
-        let press = matches!(event.kind, MouseEventKind::Down(_));
-        let dragged = matches!(event.kind, MouseEventKind::Drag(_) | MouseEventKind::Up(_));
         let inside = self.code_form.regions.form.contains(at);
+        let dragged = matches!(event.kind, MouseEventKind::Drag(_) | MouseEventKind::Up(_));
+        let taken = if dragged { self.code_form.held } else { inside };
 
-        if press && !inside && self.code_tab.area.contains(at) {
-            self.close_code_form();
+        if is_press(event) {
+            self.code_form.held = inside;
         }
 
-        if !inside && !dragged {
+        if !taken {
             return false;
         }
 
@@ -296,6 +298,10 @@ impl App {
     }
 
     fn press_form(&mut self, at: Position) {
+        if !self.code_form.keys {
+            self.show_code_form();
+        }
+
         self.tabs_focus = false;
         self.close_agents_list();
 
@@ -322,7 +328,8 @@ impl App {
         let file = self.code_form.place.as_ref().map(|place| place.file.clone());
 
         code::with(&self.code_tab.dir, |session| session.watch_from(file.as_deref()));
-        self.close_code_form();
+        self.code_tab.side.chat = false;
+        self.focus_editor();
         self.toast(note.unwrap_or(working), false);
     }
 

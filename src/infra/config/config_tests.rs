@@ -1,3 +1,4 @@
+use super::host_keys::Bind;
 use super::*;
 
 #[test]
@@ -442,4 +443,29 @@ fn a_build_without_its_checkout_keeps_notes_in_the_data_dir() {
         super::values::app_dir_of(std::path::Path::new("/home/runner/work/codehead/codehead")),
         crate::engine::data_dir()
     );
+}
+
+#[test]
+fn a_terminal_key_another_setting_has_is_refused() {
+    let read = |keys: &str| parse(&format!("[keys]\n{keys}")).map(|_| ());
+
+    assert_eq!(read("terminal = \"ctrl+l\""), Ok(()));
+    assert_eq!(read("terminal = \"ctrl+t\""), Ok(()));
+    assert_eq!(read("sidebar = \"ctrl+t\""), Ok(()), "the default moves away");
+    assert_eq!(
+        read("quick = \"ctrl+l\"\nterminal = \"ctrl+l\""),
+        Err("keys.terminal: ctrl+l is keys.quick".into())
+    );
+    assert!(read("terminal = \"alt+w\"").is_err());
+    assert!(read("terminal = \"ctrl+p\"").is_err(), "the sidebar's older key");
+    assert_eq!(read("sidebar = \"F7\"\nterminal = \"ctrl+p\""), Ok(()));
+}
+
+#[test]
+fn the_terminals_place_and_size_are_read_and_checked() {
+    let file = parse("terminals = \"bottom\"\nterminals_width = \"12\"").expect("a file");
+
+    assert_eq!(file.terminals.as_deref(), Some("bottom"));
+    assert!(parse("terminals = \"left\"").is_err());
+    assert!(parse("terminals_height = \"tall\"").is_err());
 }

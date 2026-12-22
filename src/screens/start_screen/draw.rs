@@ -25,6 +25,7 @@ impl App {
         };
 
         self.draw_content(frame, [header, body, footer]);
+        self.draw_code_floats(frame);
         self.draw_threads_popup(frame);
         self.draw_modal(frame, area);
 
@@ -99,20 +100,6 @@ impl App {
                 jump_to_note(self, &note);
             }
         }
-    }
-
-    /// The editor, the hand-off form beside it.
-    fn draw_code_screen(&mut self, frame: &mut Frame, area: Rect) {
-        if !self.code_form.open {
-            self.draw_code_tab(frame, area);
-            return;
-        }
-
-        let (editor, form) = crate::features::code::beside(area, frame.area().width);
-
-        self.draw_code_tab(frame, editor);
-        self.ask_code_place();
-        self.draw_code_form(frame, form, editor);
     }
 
     pub(super) fn draw_pick(&mut self, frame: &mut Frame, area: Rect) {

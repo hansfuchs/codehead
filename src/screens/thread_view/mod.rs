@@ -11,6 +11,7 @@ mod checkout_state;
 mod checks_pane;
 mod code_tab;
 mod code_target;
+mod code_terminals;
 mod context_menu;
 mod cost_box_state;
 mod draw;
@@ -257,6 +258,8 @@ enum Region {
     Prompt,
     /// The changes, merge or files view; the code tab's editor.
     View,
+    /// The code tab's terminals.
+    Terminal,
     /// The source control panel of the changes view.
     Panel,
     /// The repo tabs of the changes view (2+ checkouts).
@@ -463,6 +466,9 @@ const SHELL_LOG_BYTES: usize = 16_000;
 #[cfg(test)]
 #[path = "thread_view_code_tab_tests.rs"]
 mod code_tab_tests;
+#[cfg(test)]
+#[path = "thread_view_code_terminals_tests.rs"]
+mod code_terminals_tests;
 #[cfg(test)]
 #[path = "thread_view_helix_tests.rs"]
 mod helix_tests;

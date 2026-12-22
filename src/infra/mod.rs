@@ -24,6 +24,7 @@ pub(crate) mod process;
 pub(crate) mod process_environ;
 pub(crate) mod process_usage;
 pub(crate) mod providers;
+pub(crate) mod pty;
 pub(crate) mod pushlock;
 pub(crate) mod sandbox;
 pub(crate) mod shim_forward;

@@ -61,18 +61,24 @@ impl View {
         match self.region() {
             Region::Agents => false,
             Region::Prompt | Region::Ask | Region::Sections => !self.side_view(),
-            Region::View | Region::Panel | Region::Repos => true,
+            Region::View | Region::Terminal | Region::Panel | Region::Repos => true,
         }
     }
 
     /// The region with the keys.
     pub(super) fn region(&self) -> Region {
-        if self.agents.agents_focus.is_some() {
+        let code = self.panes.pane == Pane::Code;
+
+        if code && self.panes.code.floats() {
+            Region::Terminal
+        } else if self.agents.agents_focus.is_some() {
             Region::Agents
         } else if self.ask.focus && !self.thread.asks.is_empty() {
             Region::Ask
         } else if self.stream.cursor.is_some() {
             Region::Sections
+        } else if code && !self.panes.prompt_focus && self.panes.code.terminal_keys() {
+            Region::Terminal
         } else if self.side_view() && !self.panes.prompt_focus {
             view_region(self)
         } else {
@@ -82,6 +88,10 @@ impl View {
 
     /// The keys to REGION; every box, bar and dropdown that holds them lets go.
     pub(super) fn set_region(&mut self, region: Region) {
+        if self.panes.pane == Pane::Code {
+            self.code_region(self.code_keys(), region);
+        }
+
         if region == Region::Agents {
             self.remember_region();
         } else {
@@ -104,6 +114,7 @@ impl View {
             Region::View | Region::Panel => {
                 focus_view_region(self, region);
             }
+            Region::Terminal => self.panes.prompt_focus = false,
             Region::Repos => {
                 self.panes.prompt_focus = false;
                 self.checkout_state.repo_focus = true;
@@ -195,7 +206,7 @@ fn push_view_regions(view: &View, regions: &mut Vec<Region>) {
         regions.push(Region::Repos);
     }
 
-    // the editor takes tab itself: tab never walks into it, alt+1 does
+    // the editor takes tab itself: tab never walks into it, esc does
     if view.panes.pane != Pane::Code {
         regions.push(Region::View);
     }

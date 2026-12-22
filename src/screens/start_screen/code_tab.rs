@@ -1,8 +1,10 @@
 //! The code tab: the editor of the start dir's checkout, shared with the thread view's code tab (1 per checkout).
 
-use super::{App, Frame, KeyCode, KeyEvent, MAIN_TABS, MouseEvent, MouseEventKind, Paragraph, Rect, Tab, theme};
+use super::code_panes::is_press;
+use super::{App, Frame, KeyCode, KeyEvent, MAIN_TABS, MouseEvent, Paragraph, Rect, Tab, theme};
 use crate::features::code;
-use ratatui::layout::Margin;
+use crate::screens::code_panes::{CodePanes, Keys};
+use ratatui::layout::{Margin, Position};
 use ratatui::widgets::Wrap;
 use std::path::{Path, PathBuf};
 
@@ -12,6 +14,8 @@ pub(super) type Resolve = fn(&Path, Option<(&Path, u32)>) -> Option<code::Editor
 pub(super) struct CodeTab {
     /// The top of the start dir's checkout.
     pub(super) dir: PathBuf,
+    /// The new-thread form and the terminals beside the editor.
+    pub(super) side: CodePanes,
     /// The tab starts its editor once it shows; off after that try, so an editor the owner quit stays quit.
     pub(super) auto: bool,
     /// Its editor waits for the owner's yes to the repo's config: the tab shows the question.
@@ -28,6 +32,7 @@ impl CodeTab {
     pub(super) fn new(cwd: &Path) -> Self {
         Self {
             dir: crate::screens::thread_view::workspot::top(cwd),
+            side: CodePanes::default(),
             auto: true,
             blocked: None,
             area: Rect::default(),
@@ -49,29 +54,19 @@ impl App {
         !self.compose.simple && (self.code_tab.resolve)(&self.code_tab.dir, None).is_some()
     }
 
-    /// The code tab's editor has the keys: its tab, 0 overlay, 0 tabs row, 0 form beside it, 0 threads popup.
+    /// The code tab's editor has the keys: its tab, 0 overlay, 0 tabs row, not the form or a terminal.
     pub(super) fn editor_keys(&self) -> bool {
-        self.compose.screen == super::Screen::Pick
-            && self.tab == Tab::Code
+        self.code_open()
             && !self.tabs_focus
-            && !self.code_form.open
-            && !self.threads_popup_open()
-            && self.overlays.modal.is_none()
-            && self.overlays.menu.is_none()
-            && self.overlays.ctx.is_none()
-            && self.overlays.notes_panel.is_none()
+            && !self.code_tab.side.menu_open()
+            && self.code_keys() == Keys::Editor
             && code::live(&self.code_tab.dir)
     }
 
-    /// Every key but codehead's (`host_key`) goes to the editor; alt+1 / F1 opens the form. True: the editor's.
+    /// Every key but codehead's (`host_key`) goes to the editor. True: the editor's.
     pub(super) fn editor_key(&mut self, key: KeyEvent) -> bool {
         if !self.editor_keys() {
             return false;
-        }
-
-        if code::tab_key(&key, MAIN_TABS.len()) == Some(1) {
-            self.open_code_form();
-            return true;
         }
 
         if code::host_key(&key, MAIN_TABS.len()) {
@@ -96,9 +91,15 @@ impl App {
         }
     }
 
-    /// The editor in AREA: started when the tab shows (once), else a line on how to start it.
-    pub(super) fn draw_code_tab(&mut self, frame: &mut Frame, area: Rect) {
+    /// The editor in AREA: started when the tab shows (once), else a line on how to start it. Its cursor and shape.
+    pub(super) fn draw_code_tab(&mut self, frame: &mut Frame, area: Rect) -> Option<(Position, u8)> {
         self.code_tab.area = area;
+
+        // a full-screen pane covers it: it keeps its size
+        if area.is_empty() {
+            return None;
+        }
+
         let dir = self.code_tab.dir.clone();
 
         if self.code_tab.auto && !code::live(&dir) {
@@ -121,17 +122,12 @@ impl App {
             let lines = Paragraph::new(text).style(theme::muted()).wrap(Wrap { trim: true });
 
             frame.render_widget(lines, area.inner(Margin::new(1, 0)));
-            self.send_code_cursor(0);
-            return;
+            return None;
         };
 
-        match cursor.filter(|_| focused) {
-            Some(cursor) => {
-                frame.set_cursor_position(cursor);
-                self.send_code_cursor(code::with(&dir, |session| session.cursor_shape()).unwrap_or(0));
-            }
-            None => self.send_code_cursor(0),
-        }
+        let shape = code::with(&dir, |session| session.cursor_shape()).unwrap_or(0);
+
+        cursor.filter(|_| focused).map(|cursor| (cursor, shape))
     }
 
     fn start_code_editor(&mut self, area: Rect) {
@@ -152,8 +148,8 @@ impl App {
         }
     }
 
-    /// The terminal's cursor takes the editor's SHAPE while it has the keys, else its own (0).
-    fn send_code_cursor(&mut self, shape: u8) {
+    /// The terminal's cursor takes the SHAPE of the pane with the keys, else its own (0).
+    pub(super) fn send_code_cursor(&mut self, shape: u8) {
         if shape == self.code_tab.sent {
             return;
         }
@@ -171,8 +167,12 @@ impl App {
         }
 
         let area = self.code_tab.area;
-        let at = ratatui::layout::Position::new(event.column, event.row);
-        let press = matches!(event.kind, MouseEventKind::Down(_));
+        let at = Position::new(event.column, event.row);
+        let press = is_press(event);
+
+        if press && area.contains(at) {
+            self.focus_editor();
+        }
 
         let held = code::with(&self.code_tab.dir, |session| {
             session.held &= !press;
@@ -182,18 +182,22 @@ impl App {
             return false;
         }
 
-        if press {
-            self.tabs_focus = false;
-        }
-
         code::with(&self.code_tab.dir, |session| session.mouse(event, area));
 
         true
     }
 
-    /// TEXT pasted into the editor while it has the keys. True: the editor's.
+    /// TEXT pasted into the terminal or the editor that has the keys. True: taken.
     pub(super) fn code_paste(&mut self, text: &str) -> bool {
-        self.editor_keys() && code::with(&self.code_tab.dir, |session| session.paste(text)).is_some()
+        if !self.code_open() {
+            return false;
+        }
+
+        self.code_tab.side.menu_open()
+            || self
+                .code_tab
+                .with_panes(|panes, place| panes.terminals.paste(text, place))
+            || self.editor_keys() && code::with(&self.code_tab.dir, |session| session.paste(text)).is_some()
     }
 
     /// Editors that ended: this tab's says how to start it again.
@@ -209,6 +213,6 @@ impl App {
             self.toast(format!("code tab: {error}"), true);
         }
 
-        !ended.is_empty() || failure.is_some()
+        crate::domain::terminals::reap() || !ended.is_empty() || failure.is_some()
     }
 }

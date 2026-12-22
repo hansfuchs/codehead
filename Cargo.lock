@@ -472,6 +472,7 @@ dependencies = [
  "keyring",
  "libc",
  "notify",
+ "polling",
  "proc-macro2",
  "pulldown-cmark",
  "quote",

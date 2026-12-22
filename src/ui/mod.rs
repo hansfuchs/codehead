@@ -11,6 +11,7 @@ pub(crate) mod diff_paint;
 pub(crate) mod dissolve;
 pub(crate) mod dropdown;
 pub(crate) mod filter_row;
+pub(crate) mod float;
 pub(crate) mod frames;
 pub(crate) mod fuzzy;
 pub(crate) mod graphics;
@@ -45,3 +46,5 @@ pub(crate) mod notification_badge;
 pub(crate) mod shortcuts;
 
 pub(crate) mod terminal;
+
+pub(crate) mod terminal_grid;

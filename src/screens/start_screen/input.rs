@@ -10,8 +10,8 @@ impl App {
     pub(super) fn key_inner(&mut self, key: KeyEvent) {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
 
-        // the code tab's editor: every key but alt+1-4, as in a thread's code tab
-        if self.editor_key(key) {
+        // the code tab: its small menu, its terminals, its editor (every key but alt+1-4), as in a thread's code tab
+        if self.code_panes_key(key) || self.editor_key(key) {
             return;
         }
 

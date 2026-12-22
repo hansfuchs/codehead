@@ -1,7 +1,8 @@
 //! The form beside the editor: a column at its right, a sheet under it on a narrow screen.
 
 use super::{App, Field, Frame, Line, Modifier, Paragraph, Rect, Span, Style, agents, theme};
-use crate::features::code::{Place, SHEET_ROWS};
+use crate::features::code::Place;
+use crate::features::terminals::SHEET_ROWS;
 use crate::ui::keys::SEND_KEY;
 use ratatui::layout::{Constraint, Layout, Margin};
 use ratatui::widgets::Clear;
@@ -60,7 +61,7 @@ impl App {
             return;
         }
 
-        let roomy = area.width < editor.width || area.height >= SHEET_ROWS * 2;
+        let roomy = area.height > SHEET_ROWS;
         let inner = area.inner(Margin::new(2, u16::from(roomy)));
         let mut rows = Rows { left: inner, roomy };
 
@@ -68,7 +69,9 @@ impl App {
         self.code_form.regions.form = area;
         self.code_form.regions.list = list_area(area, editor);
 
-        pair(frame, rows.take(1), "New thread", "esc: back to your file");
+        let back = if self.form_keys() { "esc: back to your file" } else { "" };
+
+        pair(frame, rows.take(1), "New thread", back);
         rows.gap();
         self.draw_form_prompt(frame, &mut rows);
         rows.gap();
@@ -178,7 +181,9 @@ impl App {
             _ => {}
         }
 
-        field_row(frame, field, names, "enter: pick", focused);
+        let hint = if self.form_keys() { "enter: pick" } else { "" };
+
+        field_row(frame, field, names, hint, focused);
 
         let plans = &self.agent_list.plans;
         let mut logins: Vec<String> = picked
@@ -237,7 +242,12 @@ impl App {
 
         let field = rows.take(1);
         let choices = !self.repository.wheres.is_empty() && self.cfg.repo.is_some();
-        let hint = if choices { "enter: change" } else { "" };
+
+        let hint = if choices && self.form_keys() {
+            "enter: change"
+        } else {
+            ""
+        };
 
         field_row(
             frame,
@@ -260,16 +270,24 @@ impl App {
 
     /// The start at the bottom of AREA; above it: where the rest is, a missing login.
     fn draw_form_start(&mut self, frame: &mut Frame, area: Rect) {
-        let keys = format!(" {SEND_KEY} ");
+        let has_keys = self.form_keys();
+
+        let keys = if has_keys {
+            format!(" {SEND_KEY} ")
+        } else {
+            String::new()
+        };
+
         let width = (keys.width() + 6) as u16;
         let start = Line::from(vec![
             Span::styled(keys, theme::pill().add_modifier(Modifier::BOLD)),
             Span::styled(" start", theme::bold()),
         ]);
+        let rest = if has_keys { "alt+2: everything else" } else { "" };
 
         let [above, bottom] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
 
-        pair_line(frame, bottom, start, "alt+2: everything else");
+        pair_line(frame, bottom, start, rest);
         self.code_form.regions.start = Rect { width, ..bottom };
 
         let Some(warning) = self.login_warning() else { return };
