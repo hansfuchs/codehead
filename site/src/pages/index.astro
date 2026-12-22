@@ -10,24 +10,35 @@ import Core from '../components/Core.astro';
 import ChatTour from '../components/ChatTour.astro';
 import Remote from '../components/Remote.astro';
 import Views from '../components/Views.astro';
+import Ways from '../components/Ways.astro';
 import '../styles/landing.css';
 import '../styles/core-remote.css';
 
 const repo = 'https://github.com/hansfuchs/codehead';
-/** The hero's text: what the reader keeps, then how. `lead` stays the plain description (meta, JSON-LD). */
-const pitch =
-  'Use coding agents without handing over your thinking. codehead checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
 const lead =
-  'codehead runs coding agents in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff so you read the risky part first.';
+  'codehead is the Linux-first terminal workspace for coding with agents or handing them whole tasks, so you move at their speed and still know your codebase.';
+
+/** The newest release: GitHub redirects /releases/latest to its tag. 0 version: the build fails and the last page stays live. */
+const version = (await fetch(`${repo}/releases/latest`)).url.split('/tag/')[1];
+if (!version) throw new Error(`no release tag behind ${repo}/releases/latest`);
 
 /** Per hint: the keys (1 box per key, split at spaces), what they do. */
 type Keys = [string, string][];
 
-/** The 2 views that take a branch from the diff to the merge, 1 whole frame each (loop.md crops the chat). */
+/** 1 worktree from the thread list to the merge, 1 whole frame each (scripts/demo/recordings: worktree, loop, merge). */
 const views = [
   {
-    name: 'A diff view per thread',
-    body: 'Each thread has a diff view like a pull request. Files are grouped by risk, critical first. Mark a file read with 1 key, comment on a line, or press e to edit it yourself.',
+    name: 'Find it',
+    body: 'Give each task its own git worktree. <kbd>alt</kbd><kbd>t</kbd> lists your threads with their branches and what is uncommitted or unpushed, over whatever you are doing. <kbd>enter</kbd> jumps into one.',
+    shot: 'worktree-list',
+    width: 1920,
+    height: 1080,
+    alt: 'the thread list over a chat: 3 threads with their branches, 1 with an uncommitted file, 2 with unpushed commits',
+    cloud: 'nebula-5',
+  },
+  {
+    name: 'Read it',
+    body: '<kbd>alt</kbd><kbd>2</kbd> shows what changed in that worktree, critical files first. Mark a file read with 1 key or comment on a line.',
     shot: 'review',
     width: 1139,
     height: 956,
@@ -35,13 +46,62 @@ const views = [
     cloud: 'nebula-4',
   },
   {
-    name: 'All your pull requests',
-    body: 'All pull requests of your account in 1 list. Read the checks and comments, reply, set labels and merge from the terminal.',
+    name: 'Edit it',
+    body: '<kbd>e</kbd> opens the line under your cursor in Helix or Neovim, in that same worktree. You don’t open another window or check out a branch.',
+    shot: 'worktree-edit',
+    width: 1920,
+    height: 1080,
+    alt: 'the code tab of the thread: Helix on the changed line of src/payout/schedule.rs',
+    cloud: 'nebula-6',
+  },
+  {
+    name: 'Run it',
+    body: '<kbd>ctrl</kbd><kbd>t</kbd> opens your shell beside the editor, already in that worktree. Each worktree has its own terminals. They keep running while you look at another one.',
+    shot: 'worktree-run',
+    width: 1920,
+    height: 1080,
+    alt: 'the same file with a terminal beside it: cargo test ran in the worktree, 40 tests passed',
+    cloud: 'nebula-8',
+  },
+  {
+    name: 'Merge it',
+    body: 'Read the checks and comments of all your pull requests, reply and merge from the terminal.',
     shot: 'merge',
     width: 1920,
     height: 1080,
     alt: 'the merge tab: the list of pull requests with its filters, and 1 pull request with its merge box, checks and comments',
     cloud: 'nebula-7',
+  },
+];
+
+/** The terminal tools codehead opens or runs: names with their project's page, what they do here. */
+const tools: { names: [string, string?][]; body: string }[] = [
+  {
+    names: [['Helix', 'https://helix-editor.com'], ['Neovim', 'https://neovim.io']],
+    body: 'Your own install and config, inside the code tab. <kbd>e</kbd> on a line of a diff opens it there.',
+  },
+  {
+    names: [['Your shell']],
+    body: '<kbd>ctrl</kbd><kbd>t</kbd> opens it beside the editor, with your own config. Run your tests, a dev server or lazygit there.',
+  },
+  {
+    names: [['yazi', 'https://yazi-rs.github.io']],
+    body: '<kbd>alt</kbd><kbd>m</kbd> <kbd>y</kbd> browses the thread’s worktree. The file you pick lands in your prompt.',
+  },
+  { names: [['fzf', 'https://github.com/junegunn/fzf']], body: 'Searches your shell history from the prompt’s shell mode.' },
+  {
+    names: [['gh', 'https://cli.github.com'], ['glab', 'https://gitlab.com/gitlab-org/cli']],
+    body: 'Your pull and merge requests, in 1 list.',
+  },
+  { names: [['hyperfine', 'https://github.com/sharkdp/hyperfine']], body: 'Times your benchmarks, base against branch.' },
+  {
+    names: [['gitleaks', 'https://github.com/gitleaks/gitleaks'], ['osv-scanner', 'https://google.github.io/osv-scanner/']],
+    body: 'Look for secrets in the lines a branch adds, and for vulnerable dependencies when a lockfile changes.',
+  },
+  { names: [['portless', 'https://github.com/vercel-labs/portless']], body: 'Gives the dev server of each worktree its own URL.' },
+  {
+    names: [['bubblewrap', 'https://github.com/containers/bubblewrap']],
+    body: 'Sandboxes your agents on Linux. Without it they run unsandboxed, and codehead marks them.',
   },
 ];
 
@@ -101,7 +161,7 @@ bench    <span class="e">✗</span> binary_size <span class="e">+9.3 %</span>`,
 const faq: [string, string][] = [
   [
     'What does it add over Claude Code in tmux?',
-    'Claude Code, Codex and the others stay the agents; codehead runs them. A multiplexer shows you several at once. codehead also runs your checks after each turn that changed files, runs your benchmarks when a change touches their paths and before ship, keeps the results per thread, sorts the diff for reading, tracks what you read, and asks before a push when something is open. It runs the agents in a sandbox and keeps each thread as plain files on disk.',
+    'Claude Code, Codex and the others stay the agents; codehead runs them. A multiplexer shows you several at once. codehead also runs your checks after each turn that changed files, runs your benchmarks when a change touches their paths and before ship, keeps the results per thread, sorts the diff for reading, tracks what you read, and asks before a push when something is open. It runs the agents in a sandbox and keeps each thread as plain files on disk. Its terminals belong to a checkout and end when you quit codehead. Keep tmux for anything that must outlive it.',
   ],
   [
     'Which harnesses are tested?',
@@ -110,6 +170,14 @@ const faq: [string, string][] = [
   [
     'I already use an IDE. Is this for me?',
     'Yes. <code>e</code> on a line of the diff opens it in the code tab, in Helix or Neovim. If you prefer VS Code, Cursor, Windsurf, Zed or JetBrains, turn the code tab off and <code>e</code> opens the line there. Either way, the agent hears what you changed before its next turn.',
+  ],
+  [
+    'Does it use my Helix, Neovim, shell and yazi config?',
+    'Helix, Neovim and your shell: yes. Helix starts on a copy of your config, with a few keys added for codehead and its colors unless you set a theme. yazi: no, it runs with codehead’s own config, so your plugins and keymap don’t load there.',
+  ],
+  [
+    'How is this different from worktrees in VS Code?',
+    'VS Code can open and compare worktrees too. In codehead a worktree belongs to a thread, together with its agents, its diff, its check results, its editor and its terminals. Switch threads and all of them switch with it.',
   ],
   [
     'How do threads running in parallel stay out of each other’s way?',
@@ -138,8 +206,8 @@ const jsonld = {
 ---
 
 <Base
-  title="codehead · a terminal UI for coding agents"
-  description="A terminal UI for coding agents. codehead runs them in your terminal, checks their work with your tests, linters and benchmarks, and sorts the diff by risk."
+  title="codehead · your editor and coding agents in 1 terminal"
+  description={lead}
   jsonld={jsonld}
 >
   <Tabs current="home" />
@@ -147,11 +215,12 @@ const jsonld = {
   <main class="content tui">
     <section class="hero top">
       <div class="hero-text">
-        <p class="badge"><b>v0.3</b> a terminal UI for coding agents</p>
+        <p class="badge"><b>{version}</b> your editor and your coding agents, in 1 terminal</p>
         <h1>Keep your <em class="serif">head</em><br />in the <em class="serif">code</em></h1>
-        <p class="lead">{pitch}</p>
+        <p class="lead">{lead}</p>
         <Install id="install-cmd" />
-        <p class="hints"><span>linux, macos</span><span>sandboxed by default</span><span>0 telemetry</span><span>apache-2.0</span></p>
+        <p class="hints"><span>linux, macos</span><span>your own agent login</span><span>sandboxed by default</span><span>0 telemetry</span></p>
+        <p class="hints"><span>builds on: helix</span><span>neovim</span><span>yazi</span><span>fzf</span><span>gh</span><span>hyperfine</span><span><a href="#tools">all tools →</a></span></p>
       </div>
       <figure class="card">
         <video class="hero-eva" src="/hero/eva.mp4" autoplay muted loop playsinline aria-hidden="true"></video>
@@ -160,12 +229,12 @@ const jsonld = {
 
     <Demo />
 
+    <section class="ways-room" aria-labelledby="ways"><Ways /></section>
+
     <section class="split" aria-labelledby="code"><CodeTab /></section>
 
-    <section class="split" aria-labelledby="sequences"><Sequences /></section>
-
     <section class="feature" aria-labelledby="review">
-      <Views id="review" view="changes · merge" title="From the diff to the merge, in 1 place" steps={views}>
+      <Views id="review" view="worktrees" title="Jump into any worktree. Read it, edit it, run it, merge it." steps={views}>
         <div class="sec-text">
           <p class="hints">
             <span><a href="/docs/dx/review/">how the changes view works →</a></span><span><a href="/docs/dx/merge/">how the merge view works →</a></span>
@@ -174,11 +243,13 @@ const jsonld = {
       </Views>
     </section>
 
+    <section class="split" aria-labelledby="sequences"><Sequences /></section>
+
     <section class="split" aria-labelledby="checks">
       <header class="sec-head vs-head">
         <p class="status"><i aria-hidden="true">●</i> checks</p>
         <h2 id="checks" class="duo">Codehead doesn't care what agents say. <em class="serif">Only the exit code counts.</em></h2>
-        <p class="sub">Other tools take the agent’s word. <em>codehead runs your tests, linters and types itself</em>, after each turn.</p>
+        <p class="sub"><em>codehead runs your tests, linters and types itself</em>, after each turn that changed files.</p>
       </header>
       <ol class="steps">
         {
@@ -220,6 +291,30 @@ const jsonld = {
     <section class="split" aria-labelledby="devices"><Remote /></section>
 
     <section class="split" aria-labelledby="core"><Core /></section>
+
+    <section class="split" aria-labelledby="tools">
+      <header class="sec-head">
+        <p class="status"><i aria-hidden="true">●</i> tools</p>
+        <h2 id="tools">Good terminal tools already exist. <em class="serif">codehead puts them where you need them.</em></h2>
+      </header>
+      <dl class="tools">
+        {
+          tools.map(({ names, body }) => (
+            <div>
+              <dt>
+                {names.map(([name, href], at) => (
+                  <>{at > 0 && ', '}{href ? <a href={href}>{name}</a> : name}</>
+                ))}
+              </dt>
+              <dd set:html={body} />
+            </div>
+          ))
+        }
+      </dl>
+      <div class="sec-text">
+        <p>Git and 1 agent CLI are all you need to start. The other tools are optional: if one is missing, the rest of codehead still works. These are independent open source projects; codehead is not affiliated with them.</p>
+      </div>
+    </section>
 
     <section class="faq" aria-labelledby="faq">
       <header class="sec-head">
@@ -274,7 +369,7 @@ const jsonld = {
   <script is:inline>
     // the views' box stays in the middle of the screen while the page scrolls; its steps show 1 by 1
     {
-      const bar = 48;
+      const bar = document.querySelector('.tabs').offsetHeight;
       const calm = matchMedia('(min-height: 480px) and (prefers-reduced-motion: no-preference)');
       const frames = [...document.querySelectorAll('.scrolly')];
 

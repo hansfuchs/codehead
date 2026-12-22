@@ -1,9 +1,12 @@
 ---
 title: Introduction
-description: A terminal UI for coding agents. Write the task, follow the agents, read the risky part of the diff first.
+description: Your editor and your coding agents, in 1 terminal. Write and hand off parts, or delegate whole tasks and read the risky part first.
 ---
 
-codehead runs your coding agents (Claude Code, Codex, OpenCode and [16 more](/docs/requirements/#a-harness))
+codehead is the terminal workspace for coding with agents or handing them whole
+tasks, so you move at their speed and still know your codebase.
+
+It runs your coding agents (Claude Code, Codex, OpenCode and [16 more](/docs/requirements/#a-harness))
 in your terminal, runs your tests, linters and benchmarks against what they wrote, and sorts the
 diff so you read the risky part first. 1 task, its agents and everything they do: a **thread**.
 

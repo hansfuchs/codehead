@@ -2,6 +2,7 @@
 /** 1 view of the TUI per step, all in 1 place while the page scrolls (the script in pages/index.astro). */
 interface Step {
   name: string;
+  /** HTML: its keys are <kbd>. */
   body: string;
   /** public/shots/<shot>.webp, its size in pixels. */
   shot: string;
@@ -41,7 +42,7 @@ const { id, view, title, steps } = Astro.props;
                 {at + 1} / {steps.length}
               </p>
               <h3>{name}</h3>
-              <p>{body}</p>
+              <p set:html={body} />
             </div>
           </li>
         ))

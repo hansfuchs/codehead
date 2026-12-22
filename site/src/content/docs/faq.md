@@ -107,7 +107,20 @@ several at once. codehead also runs your checks after each turn that changed fil
 benchmarks when a change touches their `paths` and before ship, keeps the results per thread,
 sorts the diff for reading, tracks what you read, and asks before a push when something is open. It runs the agents in a sandbox and keeps
 each thread as plain files on disk. See [review](/docs/dx/review/). What each pane becomes:
-[from Claude Code in tmux](/docs/guides/from-claude-code-in-tmux/).
+[from Claude Code in tmux](/docs/guides/from-claude-code-in-tmux/). Its terminals belong to a
+checkout and end when you quit codehead. Keep tmux for anything that must outlive it.
+
+### How is this different from worktrees in VS Code?
+
+VS Code can open and compare worktrees too. In codehead a worktree belongs to a thread, together
+with its agents, its diff, its check results, its editor and its terminals. Switch threads and all
+of them switch with it.
+
+### Does it use my Helix, Neovim, shell and yazi config?
+
+Helix, Neovim and your shell: yes. Helix starts on a copy of your config, with a few keys added for
+codehead and its colors unless you set a theme. yazi: no, it runs with codehead's own config, so
+your plugins and keymap don't load there.
 
 ### I use Conductor, Orca or Paradev. What moves over?
 

@@ -5,10 +5,12 @@ import { ditherLife } from './dither-life.ts';
 import { defineAsciiMonolith } from './monolith.ts';
 import { defineCrew } from './crew.ts';
 import { defineMachines } from './machines.ts';
+import { defineWays } from './ways.ts';
 
 defineDitherGlow();
 defineAsciiMonolith();
 defineCrew();
 defineMachines();
+defineWays();
 initDitherSpotlights();
 document.querySelectorAll<HTMLElement>('[data-life]').forEach(ditherLife);

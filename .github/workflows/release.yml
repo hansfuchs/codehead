@@ -82,3 +82,8 @@ jobs:
       - run: |
           printf '%s\n\n```sh\ncurl -fsSL https://codehead.sh/install | sh    # or: codehead --update\n```\n' "$(git log -1 --format=%B)" > notes.md
           gh release create "v$V" out/* --title "codehead $V" --notes-file notes.md --target "$GITHUB_SHA" --latest
+      # the site shows the newest version and builds on push, before this release exists: build it again
+      - env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          curl -fsS -X POST "$HOOK" || echo "::warning::codehead.sh still shows the last version: check the secret VERCEL_DEPLOY_HOOK"

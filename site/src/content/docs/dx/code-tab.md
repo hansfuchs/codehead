@@ -8,7 +8,7 @@ start screen it is open on your checkout: write there, and hand a part to an age
 file. In a thread it is on the files its agents work on; the chat and [terminals](#terminals) open beside it when you ask.
 
 <figure class="shot">
-<video src="/demo/handoff-code.mp4" poster="/demo/handoff-code.png" width="1920" height="1080" controls muted playsinline preload="none" aria-label="The owner writes code in Helix, selects a function and hands it to EVA in the form beside the editor. They go on in their own file while EVA works, then watch its edits appear line by line and open the finished file."></video>
+<video src="/demo/handoff-code.mp4" poster="/demo/handoff-code.png" width="1920" height="1080" controls muted playsinline preload="none" aria-label="The owner writes code in Helix, selects a function and hands it to EVA in the form beside the editor. They go on in their own file and run the tests in a terminal while EVA works, then watch its edits appear line by line and open the finished file."></video>
 </figure>
 
 ## Open a line

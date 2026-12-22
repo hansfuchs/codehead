@@ -5,9 +5,9 @@ import '../styles/code-tab.css';
 /** `at`: s into the clip */
 const chapters = [
   { at: 0, name: 'Write', body: 'Helix or Neovim with your own config, on your checkout.' },
-  { at: 10, name: 'Hand off the rest', body: 'Select the part you don’t want to write. <kbd>alt</kbd> <kbd>1</kbd> takes it along.' },
-  { at: 14.1, name: 'Keep going', body: 'The agent works on its files, you on yours.' },
-  { at: 21.2, name: 'Watch it live', body: '<kbd>alt</kbd> <kbd>w</kbd> shows each edit as it happens. <kbd>esc</kbd> stops the agent.' },
+  { at: 10.5, name: 'Hand off the rest', body: 'Select the part you don’t want to write. <kbd>alt</kbd><kbd>m</kbd> <kbd>c</kbd> takes it along.' },
+  { at: 18.3, name: 'Keep going', body: 'The agent works on its files, you on yours. <kbd>ctrl</kbd><kbd>t</kbd> opens your shell beside the editor.' },
+  { at: 29.8, name: 'Watch it live', body: '<kbd>alt</kbd><kbd>w</kbd> shows each edit as it happens. <kbd>esc</kbd> stops the agent.' },
 ];
 ---
 
@@ -15,7 +15,7 @@ const chapters = [
   <header class="sec-head">
     <p class="status"><i aria-hidden="true">●</i> code</p>
     <h2 id="code">Write the code you care about. <em class="serif">Hand off the rest.</em></h2>
-    <p class="sub">Your editor, your keys, your files. Select what you don’t want to write, say what you want, and keep going.</p>
+    <p class="sub">Your editor, your shell, your files. Select what you don’t want to write, say what you want, and keep going.</p>
   </header>
   <div class="code-body">
     <div class="stage" style="--cloud:url(/stages/nebula-11.webp)">
@@ -27,7 +27,7 @@ const chapters = [
         muted
         playsinline
         preload="metadata"
-        aria-label="The owner writes code in Helix, selects a function and hands it to EVA in the form beside the editor. They go on in their own file while EVA works, then watch its edits appear line by line and open the finished file."></video>
+        aria-label="The owner writes code in Helix, selects a function and hands it to EVA in the form beside the editor. They go on in their own file and run the tests in a terminal while EVA works, then watch its edits appear line by line and open the finished file."></video>
     </div>
     <ol class="chapters">
       {
@@ -45,7 +45,7 @@ const chapters = [
   </div>
   <div class="code-foot">
     <p class="hints kbds">
-      <span><kbd>alt</kbd><kbd>1</kbd> hand off</span><span><kbd>alt</kbd><kbd>w</kbd> watch</span><span><a href="/docs/dx/code-tab/">how the code tab works →</a></span>
+      <span><kbd>alt</kbd><kbd>m</kbd> <kbd>c</kbd> hand off</span><span><kbd>ctrl</kbd><kbd>t</kbd> terminal</span><span><kbd>alt</kbd><kbd>w</kbd> watch</span><span><a href="/docs/dx/code-tab/">how the code tab works →</a></span>
     </p>
     <button class="demo-toggle" type="button">pause</button>
   </div>

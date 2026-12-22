@@ -67,7 +67,9 @@ sleep 0.8
 type ":w\n"
 sleep 1.2
 shot edit
-key alt+1
+key alt+m
+sleep 0.6
+type "c"
 sleep 0.6
 type "15 min is enough. Move the boundary test too"
 sleep 0.5

@@ -26,7 +26,7 @@ interface Agent {
 }
 
 /** In crew.json's order. Colors: the TUI's agent pastels (PALETTE); 0 yellow, yellow is a blocked agent. */
-const AGENTS: Agent[] = [
+export const AGENTS: Agent[] = [
   { name: 'EVA', harness: 'Claude Code · opus', color: '#b8a6ff' },
   { name: 'HAL', harness: 'Codex · gpt-5.5', color: '#a0d0f0' },
   { name: 'DMON', harness: 'Claude Code · sonnet', color: '#e696d6' },
@@ -110,7 +110,7 @@ function canvas(d: Data, a: Avatar, st: Status | 'spawn' | '-', since: number, t
 const STRIP_PITCH = 2;
 
 /** Column, row of braille dots 1-8 (bit 0-7) in their 2x4 cell. */
-const DOTS: [number, number][] = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
+export const DOTS: [number, number][] = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
 
 /** Draws braille ROWS on FACE: 1 square of DOT device px per set dot, 1 DOT of space between. */
 function dots(face: HTMLCanvasElement, rows: string[], dot: number): void {
@@ -133,7 +133,7 @@ function dots(face: HTMLCanvasElement, rows: string[], dot: number): void {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-class CrewBase extends HTMLElement {
+export class CrewBase extends HTMLElement {
   protected d?: Data;
   #raf = 0;
   #visible = true;

@@ -193,6 +193,10 @@ crew-strip .strip-line {
 .keys kbd + kbd {
   margin-left: 0.5ch;
 }
+/* in a sentence: `kbd + kbd` also matches keys with words between them */
+.tui :is(.ways, .views, .tools) kbd {
+  margin: 0 1px;
+}
 .hints.kbds,
 .keys-hint {
   gap: 6px 2.5ch;
@@ -310,6 +314,10 @@ crew-strip .strip-line {
 /* the facts under the install row: small, soft, 1 line */
 .install-row + .hints {
   margin-top: 16px;
+  font-size: 12.5px;
+}
+.hero.top .hints + .hints {
+  margin-top: 4px;
   font-size: 12.5px;
 }
 .hero.top .card {
@@ -733,6 +741,23 @@ ascii-monolith .monolith-keys {
   margin: 0;
 }
 
+/* ---------- the terminal tools: names left, what they do here right ---------- */
+.tools {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.tools div {
+  display: grid;
+  grid-template-columns: minmax(0, 24ch) minmax(0, 1fr);
+  gap: 4px 3ch;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tools dd {
+  margin: 0;
+  color: var(--soft);
+}
+
 /* ---------- boxes side by side ---------- */
 .boxes {
   display: grid;
@@ -1042,6 +1067,10 @@ ascii-monolith .monolith-keys {
     content: '·';
     margin-left: 1ch;
     color: var(--soft);
+  }
+
+  .tools div {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* the checks' cards: the box sets the stage's height */

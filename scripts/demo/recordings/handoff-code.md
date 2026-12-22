@@ -1,7 +1,7 @@
 ---
 font: 19
 editor: hx
-caption: The owner writes the rule in Helix and hands the tests to EVA. They keep typing while EVA works, then watch its edits live in their own editor.
+caption: The owner writes the rule in Helix and hands the tests to EVA. They keep typing and run the tests in a terminal while EVA works, then watch its edits live in their own editor.
 ctx: EVA=21000
 poster: watch
 start: editor
@@ -22,7 +22,7 @@ agents DMON · branch main · state done · age 5400 · span 60
 pub fn replay(first: &Request, again: &Request) -> Reply {
 ```
 
-### sleep 6
+### sleep 14
 
 ### write tests/idempotency.rs · real · 900ms
 ```rust
@@ -97,7 +97,9 @@ key enter
 wait 'body: String'
 sleep 4
 # the agent and the space once, the picks stay
-key alt+1
+key alt+m
+sleep 0.5
+type "c"
 wait 'New thread'
 sleep 2
 key tab
@@ -134,7 +136,9 @@ shot wrote
 type "mam"
 sleep 0.8
 shot selected
-key alt+1
+key alt+m
+sleep 0.8
+type "c"
 wait 'New thread'
 sleep 1
 type "Write the tests for this"
@@ -150,6 +154,15 @@ sleep 0.3
 type ":w\n"
 shot typed
 sleep 0.5
+# the form is closed: the terminal takes its place
+key ctrl+t
+sleep 1.2
+type "cargo test\n"
+wait 'test result'
+sleep 1.8
+shot ran
+key ctrl+t
+sleep 0.6
 key alt+w
 wait 'the_same_request' 30
 sleep 1.2

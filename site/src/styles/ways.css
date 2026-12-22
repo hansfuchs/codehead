@@ -1,0 +1,85 @@
+/* ---------- the 2 ways to work: a dark room as wide as the page, 2 sides, an empty middle (<ways-loop>) ---------- */
+.tui > .ways-room {
+  margin-inline: calc(50% - 50vw);
+  /* the margin's opposite: the text keeps the page's column */
+  padding: 88px calc(50vw - 50%) 80px;
+  background: #080302;
+}
+.ways {
+  display: grid;
+  gap: 64px;
+}
+.ways article {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+ways-loop,
+ways-loop canvas {
+  display: block;
+  width: 100%;
+  height: 400px;
+}
+.ways h3 {
+  margin: 28px 0 0;
+  font-size: clamp(23px, 2.4vw, 29px);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.tui .ways-body {
+  max-width: 50ch;
+  margin-top: 10px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.ways-keys {
+  white-space: nowrap;
+}
+.ways ul {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ways li {
+  position: relative;
+  padding-left: 22px;
+  line-height: 1.7;
+}
+.ways li::before {
+  content: '';
+  position: absolute;
+  top: 0.6em;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+}
+/* how to change to the other side: at the foot of the side you would leave */
+.tui .ways-switch {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+.ways-switch b {
+  display: block;
+  color: var(--ink);
+  font-weight: 500;
+}
+@media (min-width: 735px) {
+  .ways {
+    grid-template-rows: repeat(5, auto);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 clamp(40px, 9vw, 136px);
+  }
+  /* the rows line up across the 2 sides */
+  .ways article {
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+  }
+  ways-loop,
+  ways-loop canvas {
+    height: 480px;
+  }
+}

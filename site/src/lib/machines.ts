@@ -4,11 +4,13 @@ import { CELLS, hash, renderModel } from './glyph3d.ts';
 
 /** Device-independent units per cell. */
 const PITCH = 6;
-const EMBER = '204,92,16';
+const EMBER = 'rgb(204,92,16)';
 
-function drawGlyph(ctx: CanvasRenderingContext2D, glyph: number, x: number, y: number, alpha: number): void {
-  ctx.fillStyle = `rgba(${EMBER},${alpha})`;
-  ctx.strokeStyle = ctx.fillStyle;
+/** 1 glyph in the 6 x 6 cell at X, Y. */
+export function drawGlyph(ctx: CanvasRenderingContext2D, glyph: number, x: number, y: number, alpha: number, color = EMBER): void {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
   if (glyph === 5) ctx.fillRect(x, y, 5, 5);
   if (glyph === 4) ctx.strokeRect(x + 0.5, y + 0.5, 4, 4);
 

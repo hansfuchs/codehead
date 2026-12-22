@@ -6,17 +6,22 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-e3d2be"></a>
 </p>
 
-**Keep your head in the code.** A terminal UI for coding agents that leaves the
-thinking with you.
+**Keep your head in the code.** Your editor and your coding agents, in 1 terminal.
 
 <p align="center">
   <img alt="codehead: a line comment on a migration goes to the agent, its fix turns the tests red, the ship gate holds, the agent fixes the cause, the tests pass" src="site/public/demo/readme.gif" width="960">
 </p>
 
-codehead runs the agent CLI you already use, with the login you already have. It runs your
+codehead is the terminal workspace for coding with agents or handing them whole
+tasks, so you move at their speed and still know your codebase.
+
+It runs the agent CLI you already use, with the login you already have. It runs your
 tests, linters and type checker after each agent turn that changed files, sorts the diff so you read the risky
 part first, and sends your line comments back to the agent. Every agent runs in an OS sandbox by default.
 
+- **Hand off a part**: select it in Helix or Neovim, `alt+m` `c`, keep writing.
+- **Run it yourself**: `ctrl+t` opens your shell beside the editor, in the checkout you are working on.
+- **Jump between worktrees**: `alt+t` finds the thread, `alt+2` shows its diff, `e` opens the line.
 - **1 task, 1 thread**: named agents, every message, tool call and question visible and steerable.
 - **Machines read first**: your checks run on each turn that changed files. Red, stale or unread → the ship gate asks.
 - **Read in order of risk**: schema and API first, then logic, config, UI, docs, tests. Generated files fold.
