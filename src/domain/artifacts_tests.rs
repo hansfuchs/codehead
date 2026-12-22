@@ -119,6 +119,20 @@ fn a_later_link_without_a_title_keeps_the_title() {
 }
 
 #[test]
+fn two_spellings_of_a_link_are_1_page() {
+    let found = pages([
+        says(1_000, "https://shop.chatgpt.site"),
+        says(2_000, "https://Shop.chatgpt.site/"),
+        says(3_000, "https://Shop.grok.me/Cart"),
+        says(4_000, "https://shop.grok.me/Cart"),
+    ]);
+
+    let urls: Vec<&str> = found.iter().map(|page| page.url.as_str()).collect();
+
+    assert_eq!(urls, ["https://shop.chatgpt.site", "https://shop.grok.me/Cart"]);
+}
+
+#[test]
 fn only_what_an_agent_writes_to_the_owner_counts() {
     let prompt = |from: &str| {
         event(
@@ -148,7 +162,7 @@ fn the_hosts_of_harness_pages_and_0_look_alikes() {
         "https://shop.chatgpt.site",
         "https://shop.grok.me/a?b=1#c",
         "https://pages.grok.bot/abc",
-        "https://3000-x.preview.devinapps.com/",
+        "https://3000-x.preview.devinapps.com",
         "https://claude.ai/code/artifact/abcdefgh",
     ] {
         let found = pages([says(1_000, &format!("open {url}."))]);

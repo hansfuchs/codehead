@@ -197,6 +197,31 @@ fn a_click_picks_a_page() {
 }
 
 #[test]
+fn the_cursor_stays_on_a_link_that_differs_by_a_slash() {
+    let _env = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut web = WebThread::new("slash");
+    let slashed = format!("{LINKED}/");
+    let at = store::Event::new(Some("ada"), Kind::Text { text: slashed.clone() });
+
+    store::append(&web.thread.id, &store::Event { ts: 1_000, ..at }).unwrap();
+    web.rows();
+    web.key(KeyCode::Char('j'));
+    web.key(KeyCode::Char('j'));
+
+    assert_eq!(web.key(KeyCode::Char('e')), Act::Browse(slashed.clone()));
+
+    let text = "https://new.grok.me".to_string();
+
+    store::append(&web.thread.id, &store::Event::new(Some("ada"), Kind::Text { text })).unwrap();
+    web.key(KeyCode::Char('r'));
+    row_of(&web.rows(), "new.grok.me");
+
+    assert_eq!(web.key(KeyCode::Char('e')), Act::Browse(slashed));
+}
+
+#[test]
 fn a_long_title_shows_its_start() {
     let _env = crate::engine::ENV_LOCK
         .lock()

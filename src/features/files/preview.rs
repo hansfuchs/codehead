@@ -121,7 +121,7 @@ fn restore_cursor(path: &Path, view: &mut View) {
     view.at = view
         .visible
         .iter()
-        .position(|(i, _)| view.files[*i].path == *path)
+        .position(|(i, _)| view.files[*i].path.as_os_str() == path.as_os_str())
         .unwrap_or(view.at);
 }
 

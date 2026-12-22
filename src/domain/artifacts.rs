@@ -138,7 +138,10 @@ fn page_url(url: &str) -> Option<String> {
         .all(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '-' | '.'));
     let known = PAGE_DOMAINS.iter().any(|domain| host.ends_with(domain)) || (host == PAGE_HOST && path.len() > 1);
 
-    (plain && known).then(|| url.to_string())
+    // 1 page, 1 spelling: a bare host has 0 slash
+    let path = if path == "/" { "" } else { path };
+
+    (plain && known).then(|| format!("https://{host}{path}"))
 }
 
 fn one_line(text: &str) -> String {

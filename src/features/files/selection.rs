@@ -156,7 +156,12 @@ fn rebuild_view(view: &mut View) {
         .collect()
     };
 
+    // as text: `Path` takes the urls `/cart` and `/cart/` for 1
     view.at = cur
-        .and_then(|path| view.visible.iter().position(|(i, _)| view.files[*i].path == path))
+        .and_then(|path| {
+            view.visible
+                .iter()
+                .position(|(i, _)| view.files[*i].path.as_os_str() == path.as_os_str())
+        })
         .unwrap_or(0);
 }
