@@ -307,6 +307,9 @@ pub(crate) fn command(backend: &Backend, policy: &Policy, bin: &str, cwd: &Path,
     // the container's own value comes with its arguments (`--env`)
     command.env(MARK, "os");
 
+    // its state dir is read-only here: every nvim, `nvim --version` too, would leave an nvim.log in the current dir
+    command.env("NVIM_LOG_FILE", "/dev/null");
+
     for key in SESSION_ENV {
         command.env_remove(key);
     }

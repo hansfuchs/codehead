@@ -10,7 +10,7 @@ use super::{Endpoint, Network, Policy, Rule};
 pub(crate) const DEFAULT_IMAGE: &str = "mcr.microsoft.com/devcontainers/base:ubuntu";
 
 /// Env vars the harness gets from codehead's environment (`-e NAME`: the value of the docker process).
-const PASSED: [&str; 31] = [
+const PASSED: [&str; 32] = [
     "CODEHEAD_THREAD",
     "CODEHEAD_AGENT",
     "CODEHEAD_HOME_REPO",
@@ -21,6 +21,7 @@ const PASSED: [&str; 31] = [
     "CLAUDE_CODE_SUBAGENT_MODEL",
     "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
     "CLAUDE_CODE_ARTIFACT",
+    "NVIM_LOG_FILE",
     // the logins the sandbox hides (`engine::logins`)
     "CLAUDE_CODE_OAUTH_TOKEN",
     "AGENT_CLI_CREDENTIAL_STORE",

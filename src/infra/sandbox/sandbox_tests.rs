@@ -379,3 +379,16 @@ fn seatbelt_runs_system_ps_by_its_path() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "1");
 }
+
+/// An agent that ran `nvim` left an nvim.log in the owner's checkout.
+#[test]
+fn a_sandboxed_nvim_writes_0_log_into_the_checkout() {
+    let backends = [Backend::Bwrap("bwrap".into()), Backend::Seatbelt("sandbox-exec".into())];
+
+    for backend in backends {
+        let command = command(&backend, &Policy::default(), "nvim", Path::new("/"), Path::new("/x"));
+        let log = command.get_envs().find(|(key, _)| *key == "NVIM_LOG_FILE");
+
+        assert_eq!(log, Some(("NVIM_LOG_FILE".as_ref(), Some("/dev/null".as_ref()))));
+    }
+}
