@@ -60,6 +60,8 @@ const PR_URL: &str = "https://github.com/crew/hello/pull/7";
 const SEEDED: &str = "fix the readme";
 /// The new thread's prompt, ready in the form.
 const SEQUENCE_TASK: &str = "add a line on sequences to hello.md";
+/// The sequence of the new thread: 3 steps, 0 owner gate.
+const CHORE: &str = "chore";
 /// The agent on a local model (`OpenCode` + Ollama), next to the crew.
 pub(crate) const LOCAL: &str = "local";
 /// Its model, as `OpenCode` names it.
@@ -78,7 +80,7 @@ pub(crate) enum Task {
     Watch,
     /// The changes tab open.
     Changes,
-    /// An IDE open asked from the changes view (mocked: a toast).
+    /// A line opened from the changes view, in the code tab.
     Ide,
     /// hello.md staged.
     Stage,
@@ -102,7 +104,9 @@ pub(crate) enum Task {
     Menu2,
     /// The new-thread form open (n in the quick modal).
     New,
-    /// A sequence picked in the form.
+    /// An agent picked in the form.
+    Agent,
+    /// The sequence `CHORE` picked for a picked agent.
     Sequence,
     /// The new thread started.
     Start,
@@ -138,8 +142,23 @@ pub(crate) struct Coach {
     reviewer: Option<String>,
     owner_msgs: usize,
     fixed: bool,
+    /// Where the owner is: the steps start from there.
+    pane: crate::screens::thread_view::Pane,
+    place: Place,
+    form: crate::screens::start_screen::FormPeek,
     /// The last read of the repo (staged, commits, the merge marker): max. 1 per `REPO_EVERY`.
     repo_at: Option<std::time::Instant>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Place {
+    /// The tutorial's thread.
+    #[default]
+    Main,
+    /// Another thread.
+    Other,
+    /// The new-thread form.
+    Form,
 }
 
 /// How often the coach reads the repo's git state.
@@ -147,8 +166,8 @@ const REPO_EVERY: Duration = Duration::from_millis(700);
 
 /// How the new-thread form ended.
 enum Form {
-    /// The new thread (its id).
-    Started(String),
+    /// The new thread (its id), a note for the owner.
+    Started(String, Option<String>),
     /// esc esc, or the form closed.
     Back,
     /// ctrl+c ctrl+c.
@@ -184,6 +203,10 @@ mod tick;
 mod updates;
 
 mod coach;
+
+mod steps;
+
+mod repair;
 
 mod sandbox;
 

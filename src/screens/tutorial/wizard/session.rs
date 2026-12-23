@@ -80,6 +80,7 @@ fn run_setup(
 
         term.draw(|frame| {
             wizard.draw(frame);
+            wizard.draw_picker(frame);
             crate::ui::theme::backdrop(frame.buffer_mut());
         })?;
 

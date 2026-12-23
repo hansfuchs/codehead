@@ -1,4 +1,5 @@
-use super::{Event, Kind, Member, Path, PathBuf, SEEDED, STYLE, Write, io, json, store};
+use super::repair::main_thread;
+use super::{CHORE, Event, Kind, Member, Path, PathBuf, SEEDED, STYLE, Write, io, json, store};
 
 pub(super) fn git(dir: &Path, args: &[&str]) -> Result<(), String> {
     let identity = [
@@ -145,20 +146,17 @@ pub(super) fn sandbox(
     // the seeded thread's fix: in the work tree (its changes tab shows it)
     std::fs::write(repo.join("README.md"), "# hello\n\nthe crew says hi.\n").map_err(|error| error.to_string())?;
     let seeded = seed(&repo, &by("builder"))?;
-    let names: Vec<String> = crew.iter().map(|member| member.name.clone()).collect();
-    let thread = store::Thread::new("tutorial", "", &repo, names);
+    let main = main_thread(crew, &repo)?;
 
-    thread.save()?;
-
-    Ok((thread.id, seeded, repo))
+    Ok((main, seeded, repo))
 }
 
 /// Quest 7's sequence "chore": 3 steps, 0 owner gate (the builtin default waits for the owner's approval).
-fn write_chore_sequence(repo: &Path) -> Result<(), String> {
+pub(super) fn write_chore_sequence(repo: &Path) -> Result<(), String> {
     let dir = crate::engine::sequences::repo_dir(repo, crate::engine::sequences::SEQUENCES);
 
     std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    std::fs::write(dir.join("chore.toml"), CHORE_SEQUENCE).map_err(|error| error.to_string())
+    std::fs::write(dir.join(format!("{CHORE}.toml")), CHORE_SEQUENCE).map_err(|error| error.to_string())
 }
 
 const CHORE_SEQUENCE: &str = "name = \"chore\"
@@ -245,12 +243,17 @@ fn configure_tutorial(look: &crate::infra::config::File) -> Result<(), String> {
         command_key: look.command_key.clone(),
         notifications_key: look.notifications_key.clone(),
         motion: look.motion.clone(),
+        // the IDE quest opens the owner's own editor in the code tab
+        editor: look.editor.clone(),
+        code_editor: look.code_editor.clone(),
         // the review buttons of the changes view: 0 model calls
         review: Some("off".into()),
         rank: Some("off".into()),
         classify: Some("off".into()),
         commit: Some("off".into()),
         handoff: Some("off".into()),
+        // 0 OS sandbox on this machine: a commit is refused, the commit quest stuck. The repo here has 0 hooks
+        sandbox: crate::infra::sandbox::backend().is_err().then(|| "off".into()),
         workers: Some("off".into()),
         ..Default::default()
     };

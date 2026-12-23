@@ -1,15 +1,20 @@
+use std::time::Instant;
+
+use super::form::take_skip;
+use super::repair::{Threads, draft_task, gone};
 use super::{
-    BACK, Coach, DONE, Duration, Form, HashMap, MARKER, Member, Path, QUIT, Rect, Spec, TASK, Task, Terminal,
+    BACK, Coach, DONE, Duration, Form, HashMap, Member, Path, Place, QUIT, REPO_EVERY, Rect, Spec, Task, Terminal,
     TerminalOptions, Viewport, chrome, headless, io, json, layout, new_thread, run_dir, sandbox, sandbox_root, size,
-    size_gate, store, style_path, sweep, wipe,
+    size_gate, store, sweep, wipe,
 };
+
+/// How long the 1st esc esc waits for the 2nd.
+const LEAVE_AGAIN: Duration = Duration::from_secs(6);
 
 type TutorialTerminal = Terminal<ratatui::prelude::CrosstermBackend<crate::ui::frames::Frames>>;
 type ThreadExit = crate::screens::thread_view::Exit;
 
 struct TutorialContext<'context> {
-    main: &'context str,
-    seeded: &'context str,
     repo: &'context Path,
     spec: &'context Spec,
     root: &'context Path,
@@ -24,6 +29,11 @@ struct StageState {
     tails: HashMap<String, store::Tail>,
     stage: Option<String>,
     prev: String,
+    threads: Threads,
+    /// Shown when the next view opens.
+    note: Option<String>,
+    /// The 1st esc esc before the end of the quests: a 2nd one leaves.
+    leaving: Option<Instant>,
 }
 struct TutorialSession<'context> {
     context: TutorialContext<'context>,
@@ -40,7 +50,7 @@ struct StageLayout {
 enum StageChoice {
     Thread(String),
     Repeat,
-    Quit,
+    End(i32),
 }
 
 /// The screen: chrome + quests, then the stages (a thread's view, the new-thread form). The exit code.
@@ -65,22 +75,23 @@ pub(super) fn show(main: &str, seeded: &str, repo: &Path, spec: &Spec, root: &Pa
 
     let coach = Coach::new(&spec.crew);
 
-    crate::domain::drafts::save_prompt_draft_files(main, TASK, &[(MARKER.to_string(), style_path(root))]);
+    draft_task(main, root);
 
     run_session(TutorialSession {
-        context: TutorialContext {
-            main,
-            seeded,
-            repo,
-            spec,
-            root,
-        },
+        context: TutorialContext { repo, spec, root },
         terminal: TerminalState { out, tty, top },
         progress: StageState {
             coach,
             tails: HashMap::new(),
             stage: Some(main.to_string()),
             prev: main.to_string(),
+            threads: Threads {
+                main: main.to_string(),
+                seeded: seeded.to_string(),
+                started: None,
+            },
+            note: None,
+            leaving: None,
         },
     })
 }
@@ -106,7 +117,7 @@ fn run_session(mut session: TutorialSession<'_>) -> i32 {
         let id = match prepare_stage(&mut session) {
             StageChoice::Thread(id) => id,
             StageChoice::Repeat => continue,
-            StageChoice::Quit => break QUIT,
+            StageChoice::End(code) => break code,
         };
 
         let result = run_thread(&mut session, &id, stage);
@@ -120,6 +131,10 @@ fn run_session(mut session: TutorialSession<'_>) -> i32 {
 }
 
 fn prepare_stage(session: &mut TutorialSession<'_>) -> StageChoice {
+    if repair_threads(session).is_err() {
+        return StageChoice::End(BACK);
+    }
+
     if let Some(id) = session.progress.stage.clone() {
         return StageChoice::Thread(id);
     }
@@ -132,12 +147,45 @@ fn prepare_stage(session: &mut TutorialSession<'_>) -> StageChoice {
         session.context.repo,
         session.context.root,
     ) {
-        Some(Form::Started(new)) => session.progress.stage = Some(new),
-        Some(Form::Quit) => return StageChoice::Quit,
+        Some(Form::Started(new, note)) => {
+            session.progress.threads.started = Some(new.clone());
+            session.progress.stage = Some(new);
+            session.progress.note = note;
+        }
+        Some(Form::Quit) => return StageChoice::End(QUIT),
         _ => session.progress.stage = Some(session.progress.prev.clone()),
     }
 
     StageChoice::Repeat
+}
+
+/// Every thread a quest needs is there; a stage whose thread is gone goes to the tutorial's thread.
+fn repair_threads(session: &mut TutorialSession<'_>) -> Result<(), String> {
+    let context = &session.context;
+    let StageState {
+        coach,
+        threads,
+        note,
+        stage,
+        prev,
+        ..
+    } = &mut session.progress;
+
+    if threads.broken(coach) {
+        *note = Some(
+            threads
+                .repair(coach, &context.spec.crew, context.repo, context.root)?
+                .into(),
+        );
+    }
+
+    for id in stage.iter_mut().chain([prev]) {
+        if gone(id) {
+            id.clone_from(&threads.main);
+        }
+    }
+
+    Ok(())
 }
 
 fn apply_exit(
@@ -145,26 +193,59 @@ fn apply_exit(
     id: String,
     result: Result<Option<ThreadExit>, String>,
 ) -> Option<i32> {
+    let progress = &mut session.progress;
+
     match result {
         Ok(Some(ThreadExit::Open { id: new, .. })) => {
-            if new == session.context.seeded {
-                session.progress.coach.reach(Task::Switch);
-            }
-
-            session.progress.prev = id;
-            session.progress.stage = Some(new);
+            progress.prev = id;
+            progress.stage = Some(new);
         }
         Ok(Some(ThreadExit::Home(crate::screens::quick_menu::Home::New))) => {
-            session.progress.coach.reach(Task::New);
-            session.progress.prev = id;
-            session.progress.stage = None;
+            // earlier: the form opens all the same, its panel names the way back
+            if matches!(progress.coach.current(), Some(Task::Menu2 | Task::New)) {
+                progress.coach.reach(Task::New);
+            }
+
+            progress.prev = id;
+            progress.stage = None;
         }
         // other start-screen tabs: not in the tutorial, the thread again
         Ok(None | Some(ThreadExit::Home(_))) => {}
-        Ok(Some(ThreadExit::Back)) => return Some(if session.progress.coach.finished() { DONE } else { BACK }),
+        Ok(Some(ThreadExit::Back)) => return leave(progress, &id),
         Ok(Some(ThreadExit::Quit)) => return Some(QUIT),
+        // deleted: made again before the next view
+        Err(_) if gone(&id) => {}
         Err(_) => return Some(BACK),
     }
+
+    None
+}
+
+/// esc esc in thread ID: the end at a stop, else only the 2nd time. A deleted thread's view ends the same way: not meant.
+fn leave(progress: &mut StageState, id: &str) -> Option<i32> {
+    // a delete runs in the background: the view is gone before the thread
+    std::thread::sleep(Duration::from_millis(300));
+
+    if gone(id) {
+        return None;
+    }
+
+    let coach = &progress.coach;
+    if coach.at_stop() || matches!(coach.current(), None | Some(Task::Leave)) {
+        return Some(DONE);
+    }
+
+    if id != progress.threads.main && !coach.is_done(Task::Merged) {
+        progress.stage = Some(progress.threads.main.clone());
+        return None;
+    }
+
+    if progress.leaving.is_some_and(|at| at.elapsed() < LEAVE_AGAIN) {
+        return Some(if coach.finished() { DONE } else { BACK });
+    }
+
+    progress.leaving = Some(Instant::now());
+    progress.note = Some("esc esc again: leave the tutorial".into());
 
     None
 }
@@ -181,27 +262,78 @@ fn run_thread(session: &mut TutorialSession<'_>, id: &str, stage: StageLayout) -
 
     let dir = store::load(id).map_or_else(|| session.context.repo.to_path_buf(), |thread| thread.work_dir());
     let title = store::load(id).map_or_default(|thread| thread.title);
-    let tail = session
-        .progress
-        .tails
-        .entry(id.to_string())
-        .or_insert_with(|| store::Tail::new(id));
-    let coach = &mut session.progress.coach;
     let top = &mut session.terminal.top;
     let context = &session.context;
+    let progress = &mut session.progress;
+    let note = progress.note.take();
+    let skip = std::cell::Cell::new(false);
+    let mut checked = Instant::now();
+    let mut dirty = true;
+
+    progress.enter(id);
 
     let mut hook = |peek: &crate::screens::thread_view::Peek, _: &mut Vec<_>| {
-        let events = tail.read();
+        dirty |= progress.see(id, peek, context.repo);
+        dirty |= skip.take() && progress.coach.skip();
 
-        if coach.see(&events) | coach.see_view(peek) | coach.see_repo(context.repo) {
-            let _ = top.draw(|canvas| chrome(canvas, &*coach, context.spec.dry, stage.view, stage.side));
+        if std::mem::take(&mut dirty) {
+            let _ = top.draw(|canvas| chrome(canvas, &progress.coach, context.spec.dry, stage.view, stage.side));
         }
 
-        // a resize: the view ends, the loop lays the screen out again
-        size() != (stage.width, stage.height)
+        let due = checked.elapsed() > REPO_EVERY;
+
+        if due {
+            checked = Instant::now();
+        }
+
+        // a resize, a thread gone: the view ends, the loop lays the screen out again or repairs
+        size() != (stage.width, stage.height) || (due && progress.threads.broken(&progress.coach))
     };
 
-    crate::screens::thread_view::run_with(&mut term, id, &dir, &title, None, context.main, Some(&mut hook))
+    let mut read = |wait| {
+        let mut batch = crate::infra::terminal::read_ready(wait)?;
+
+        skip.set(take_skip(&mut batch) || skip.get());
+
+        Ok(batch)
+    };
+
+    crate::screens::thread_view::run_with(&mut term, id, &dir, &title, note.as_deref(), &mut read, Some(&mut hook))
+}
+
+impl StageState {
+    /// The view of thread ID opens.
+    fn enter(&mut self, id: &str) {
+        self.tails.entry(id.to_string()).or_insert_with(|| store::Tail::new(id));
+
+        self.coach.place = if id == self.threads.main {
+            Place::Main
+        } else {
+            Place::Other
+        };
+    }
+
+    /// What happened since the last look, in the view of thread ID. Up to the merge only the tutorial's thread counts.
+    fn see(&mut self, id: &str, peek: &crate::screens::thread_view::Peek, repo: &Path) -> bool {
+        let coach = &mut self.coach;
+        let main = &self.threads.main;
+        let mut moved = std::mem::replace(&mut coach.pane, peek.pane) != peek.pane;
+
+        for (thread, tail) in &mut self.tails {
+            let events = tail.read();
+
+            moved |= (thread == main || coach.is_done(Task::Merged)) && coach.see(&events);
+        }
+
+        moved |= (id == main || coach.is_done(Task::Merged)) && coach.see_view(peek);
+        moved |= coach.see_repo(repo);
+
+        if id == self.threads.seeded && matches!(coach.current(), Some(Task::Menu | Task::Switch)) {
+            moved |= coach.reach(Task::Switch);
+        }
+
+        moved
+    }
 }
 
 /// `codehead tutorial [--check] <spec json>`.
@@ -221,6 +353,8 @@ pub(crate) fn run(args: &[String]) -> ! {
             let code = if check {
                 headless(&world.main, &world.repo, &spec, &world.root)
             } else {
+                // after the env moved to the sandbox: it watches the threads dir of there
+                crate::infra::watch::start();
                 show(&world.main, &world.seeded, &world.repo, &spec, &world.root)
             };
 
@@ -291,6 +425,7 @@ pub(crate) fn world(crew: &[Member]) -> Result<World, String> {
         std::env::set_var("CODEHEAD_AGENT", "");
         std::env::set_var("CODEHEAD_REPO", "");
         std::env::remove_var("CODEHEAD_NOTES");
+        std::env::remove_var(crate::engine::auth::TOKEN_VAR);
     }
 
     let (main, seeded, repo) = sandbox(&root, &look, crew)?;

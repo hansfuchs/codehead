@@ -1,6 +1,6 @@
 use super::{
-    Coach, Duration, Form, Path, Rect, SEQUENCE_TASK, Spec, Task, Terminal, TerminalOptions, Viewport, chrome, json,
-    layout, size, store, wipe,
+    CHORE, Coach, Duration, Form, Path, Place, Rect, SEQUENCE_TASK, Spec, Task, Terminal, TerminalOptions, Viewport,
+    chrome, json, layout, size, store, wipe,
 };
 use crate::screens::start_screen::Outcome;
 
@@ -21,11 +21,14 @@ pub(super) fn new_thread(
     repo: &Path,
     root: &Path,
 ) -> Option<Form> {
-    let mut app = tutorial_form(spec, repo, root);
+    let mut app = tutorial_form(repo, root);
     let mut wh = size();
     let (mut view, mut side) = layout(wh.0, wh.1);
     let mut term = fixed(view)?;
     let (mut last_esc, mut last_ctrl_c) = (None, None);
+    let mut dirty = true;
+
+    coach.place = Place::Form;
 
     loop {
         // a resize: the chrome whole again, a terminal for the new frame (the form keeps its state)
@@ -43,7 +46,7 @@ pub(super) fn new_thread(
             crate::ui::theme::backdrop(frame.buffer_mut());
         });
 
-        if app.sequence_peek().1.is_some() && coach.tick(Task::Sequence) {
+        if coach.see_form(app.form_peek()) || std::mem::take(&mut dirty) {
             let _ = top.draw(|frame| chrome(frame, coach, spec.dry, view, side));
         }
 
@@ -54,8 +57,8 @@ pub(super) fn new_thread(
                     agents,
                     sequences,
                     ..
-                } => start_thread(coach, repo, &message, agents, sequences, &spec.crew[0].name)
-                    .map_or(Form::Back, Form::Started),
+                } => start_thread(coach, repo, &message, agents, sequences)
+                    .map_or(Form::Back, |(id, note)| Form::Started(id, note)),
                 _ => Form::Back,
             });
         }
@@ -64,9 +67,14 @@ pub(super) fn new_thread(
         let _ = app.suspend.take();
 
         // Err: a signal or the terminal gone, the tutorial ends
-        let Ok(batch) = crate::infra::terminal::read_ready(Duration::from_millis(50)) else {
+        let Ok(mut batch) = crate::infra::terminal::read_ready(Duration::from_millis(50)) else {
             return Some(Form::Quit);
         };
+
+        if take_skip(&mut batch) {
+            dirty |= coach.skip();
+        }
+
         if let Some(form) = batch
             .into_iter()
             .find_map(|(event, _)| form_event(&mut app, &mut last_esc, &mut last_ctrl_c, event))
@@ -76,6 +84,17 @@ pub(super) fn new_thread(
 
         app.tick();
     }
+}
+
+/// F9 out of BATCH: no view and no editor sees it. true: it was there.
+pub(super) fn take_skip(batch: &mut Vec<(ratatui::crossterm::event::Event, std::time::Instant)>) -> bool {
+    use ratatui::crossterm::event::{Event, KeyCode};
+
+    let all = batch.len();
+
+    batch.retain(|(event, _)| !matches!(event, Event::Key(key) if key.code == KeyCode::F(9) && key.is_press()));
+
+    batch.len() < all
 }
 
 fn form_event(
@@ -113,32 +132,38 @@ fn form_event(
     None
 }
 
-/// The form's new thread, in the sandbox repo (0 sequence picked: the default pipeline for the lead). Its id.
+/// The form's new thread, in the sandbox repo. In the sequence quest `CHORE` runs whatever the form says: the quest
+/// waits for its end. Its id, a note when the sequence is not the owner's pick.
 pub(super) fn start_thread(
     coach: &mut Coach,
     repo: &Path,
     message: &str,
     agents: Vec<String>,
-    sequences: Vec<(String, String, usize)>,
-    lead: &str,
-) -> Option<String> {
-    let agents = if agents.is_empty() {
-        vec![lead.to_string()]
-    } else {
-        agents
-    };
+    mut sequences: Vec<(String, String, usize)>,
+) -> Option<(String, Option<String>)> {
+    let quest = coach.is_done(Task::New) && !coach.is_done(Task::Start);
+    let mut to = agents.clone();
+    let mut note = None;
+
+    if quest {
+        let picked = sequences.into_iter().find(|(_, slug, _)| slug == CHORE);
+
+        let agent = if let Some((agent, ..)) = picked {
+            agent
+        } else {
+            let agent = agents.first()?.clone();
+
+            note = Some(format!("this quest runs the sequence \"{CHORE}\": {agent} has it now"));
+            agent
+        };
+
+        super::sandbox::write_chore_sequence(repo).ok()?;
+        sequences = vec![(agent.clone(), CHORE.to_string(), 0)];
+        to = vec![agent];
+    }
 
     let title: String = message.lines().next().unwrap_or("flows").chars().take(60).collect();
-    let mut thread = store::Thread::new(&title, message, repo, agents.clone());
-
-    let sequences = if sequences.is_empty() {
-        thread
-            .lead()
-            .map_or_default(|lead| vec![(lead.to_string(), "default".to_string(), 0)])
-    } else {
-        sequences
-    };
-
+    let mut thread = store::Thread::new(&title, message, repo, agents);
     let lib = crate::engine::sequences::Library::load(Some(repo));
 
     for (agent, slug, at) in sequences {
@@ -156,20 +181,22 @@ pub(super) fn start_thread(
     }
 
     thread.save().ok()?;
-    let _ = crate::engine::client::call(&thread.id, &json!({"op": "prompt", "to": agents, "text": message}));
+    let _ = crate::engine::client::call(&thread.id, &json!({"op": "prompt", "to": to, "text": message}));
 
-    coach.reach(Task::Start);
+    if quest {
+        coach.reach(Task::Start);
+    }
 
-    Some(thread.id)
+    Some((thread.id, note))
 }
 
-fn tutorial_form(spec: &Spec, repo: &Path, root: &Path) -> crate::screens::start_screen::App {
+fn tutorial_form(repo: &Path, root: &Path) -> crate::screens::start_screen::App {
     let notes = root.join("home-repo/notes");
     let cfg = crate::screens::start_screen::Config {
         notes,
         repo: Some(repo.to_path_buf()),
         cwd: repo.to_path_buf(),
-        picks: vec![spec.crew[0].name.clone()],
+        picks: Vec::new(),
         branch: None,
         prefix: "task".into(),
         copy_mode: false,
@@ -181,6 +208,7 @@ fn tutorial_form(spec: &Spec, repo: &Path, root: &Path) -> crate::screens::start
 
     app.go_home(&crate::screens::quick_menu::Home::New);
     app.set_prompt(SEQUENCE_TASK);
+    app.focus_agents();
 
     app
 }

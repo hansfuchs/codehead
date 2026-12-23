@@ -96,12 +96,9 @@ fn dry_run_walks_every_screen_and_the_tutorial() {
 
     // typing renames the focused agent at once
     wizard.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
-    typed(&mut wizard, "1ada x");
+    typed(&mut wizard, "1adax");
 
-    assert_eq!(
-        wizard.crew_state.crew[0].name, "ADAX",
-        "letter 1st, upper case, 0 space"
-    );
+    assert_eq!(wizard.crew_state.crew[0].name, "ADAX", "letter 1st, upper case");
 
     wizard.key(key(KeyCode::Enter));
 
@@ -304,16 +301,41 @@ fn crew_needs_names_that_differ() {
     wizard.key(key(KeyCode::Enter));
 
     assert_eq!(SCREENS[wizard.screen], Screen::Try);
+}
 
-    // space: a new avatar, the name stays
+#[test]
+fn space_opens_the_avatar_picker_enter_takes_esc_keeps() {
     let mut wizard = setup(true);
 
     wizard.go(at(Screen::Crew));
     let name = wizard.crew_state.crew[0].name.clone();
+    let before = wizard.crew_state.crew[0].avatar.id();
 
     wizard.key(key(KeyCode::Char(' ')));
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 36)).unwrap();
 
-    assert_eq!(wizard.crew_state.crew[0].name, name);
+    terminal.draw(|frame| wizard.draw_picker(frame)).unwrap();
+
+    assert!(terminal.backend().to_string().contains("enter: take · esc: back"));
+
+    // esc closes the picker only
+    wizard.key(key(KeyCode::Tab));
+    wizard.key(key(KeyCode::Esc));
+
+    assert_eq!(SCREENS[wizard.screen], Screen::Crew);
+    assert_eq!(wizard.crew_state.crew[0].avatar.id(), before);
+
+    wizard.key(key(KeyCode::Char(' ')));
+    wizard.key(key(KeyCode::Tab));
+    wizard.key(key(KeyCode::Right));
+    wizard.key(key(KeyCode::Enter));
+
+    assert!(wizard.crew_state.picker.is_none());
+    assert_ne!(wizard.crew_state.crew[0].avatar.id(), before);
+    assert_eq!(
+        wizard.crew_state.crew[0].name, name,
+        "0 letters of the picker in the name"
+    );
 }
 
 #[test]

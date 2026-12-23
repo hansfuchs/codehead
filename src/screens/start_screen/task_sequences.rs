@@ -1,7 +1,19 @@
 use super::sequence_preview::{SequenceMenuDraw, SequencePreview};
 use super::{
-    App, Frame, KeyCode, KeyEvent, Position, Rect, SequenceMenu, UnicodeWidthStr, dropdown, sequence_default_get,
+    App, Field, Frame, KeyCode, KeyEvent, Position, Rect, SequenceMenu, UnicodeWidthStr, dropdown, sequence_default_get,
 };
+
+/// The new-thread form as the setup tutorial's coach sees it.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub(crate) struct FormPeek {
+    pub picks: Vec<String>,
+    /// Agent → the slug of the sequence picked for it.
+    pub sequences: std::collections::BTreeMap<String, String>,
+    /// The keys are on the agents.
+    pub on_agents: bool,
+    /// The sequence dropdown is open.
+    pub menu: bool,
+}
 
 impl App {
     /// The repo (else the dir) the sequence default belongs to.
@@ -82,20 +94,25 @@ impl App {
             })
     }
 
-    /// For the setup tutorial's coach: (the sequence dropdown is open, the picked slug). None: 0 sequence.
-    pub(crate) fn sequence_peek(&self) -> (bool, Option<String>) {
-        let lead = self.task_lead().map(|name| self.sequence_of(&name).0);
-        let slug = lead
-            .into_iter()
-            .chain(
-                self.sequence_selection
-                    .agent_sequences
-                    .values()
-                    .map(|picked| picked.0.clone()),
-            )
-            .find(|slug| !slug.is_empty());
+    /// For the setup tutorial's coach: what the owner picked, 0 default in it.
+    pub(crate) fn form_peek(&self) -> FormPeek {
+        FormPeek {
+            picks: self.compose.picks.clone(),
+            sequences: self
+                .sequence_selection
+                .agent_sequences
+                .iter()
+                .map(|(agent, (slug, _))| (agent.clone(), slug.clone()))
+                .collect(),
+            on_agents: !self.tabs_focus && self.compose.field == Field::Agents,
+            menu: self.sequence_selection.sequence_menu.is_some(),
+        }
+    }
 
-        (self.sequence_selection.sequence_menu.is_some(), slug)
+    /// The keys on the new thread's agents.
+    pub(crate) fn focus_agents(&mut self) {
+        self.tabs_focus = false;
+        self.compose.field = Field::Agents;
     }
 
     /// The sequence dropdown of the card under the cursor (`f`), on its sequence (steps closed).

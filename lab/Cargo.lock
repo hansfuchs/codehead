@@ -1337,6 +1337,7 @@ dependencies = [
  "keyring",
  "libc",
  "notify",
+ "polling",
  "pulldown-cmark",
  "ratatui",
  "ratatui-image",

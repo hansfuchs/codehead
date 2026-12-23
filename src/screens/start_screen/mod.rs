@@ -314,6 +314,8 @@ mod task_context;
 mod task_drafts;
 mod task_message;
 mod task_sequences;
+
+pub(crate) use task_sequences::FormPeek;
 mod task_sidebar;
 mod task_sidebar_draw;
 mod task_space;

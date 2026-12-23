@@ -330,9 +330,7 @@ fn run_sequence(scenario: &mut Scenario<'_>) -> Result<(), ()> {
     // quest 7's thread: chore, run by the lead's steps
     coach.reach(Task::Sequence);
 
-    let chore = vec![(lead.clone(), "chore".to_string(), 0)];
-
-    let Some(fid) = start_thread(coach, repo, SEQUENCE_TASK, Vec::new(), chore, lead) else {
+    let Some((fid, _)) = start_thread(coach, repo, SEQUENCE_TASK, vec![lead.clone()], Vec::new()) else {
         println!("sequence thread: 0 start");
         return Err(());
     };

@@ -11,6 +11,7 @@ use ratatui::widgets::Paragraph;
 
 use crate::domain::avatar::{self, Avatar, Cat, Spawn, Status};
 use crate::engine::harnesses;
+use crate::features::agents::avatar_picker::{Act, Picker};
 use crate::ui::theme;
 
 /// Width of the wizard's column.
@@ -166,6 +167,7 @@ impl Wizard {
                 preset: 1,
                 crew: Vec::new(),
                 focus: 0,
+                picker: None,
             },
             spaces_state: spaces::SpacesState::detect(),
             tools_state: tools::ToolsState::detect(probe),
@@ -312,6 +314,10 @@ impl Wizard {
 
     /// Pasted TEXT (its 1st line only) into the text of the screen.
     fn paste(&mut self, text: &str) {
+        if self.crew_state.picker.is_some() {
+            return;
+        }
+
         let line = text.lines().next().unwrap_or_default().trim();
 
         match SCREENS[self.screen] {
@@ -383,6 +389,8 @@ struct CrewState {
     preset: usize,
     crew: Vec<Member>,
     focus: usize,
+    /// The avatar picker, open over the crew (space).
+    picker: Option<Picker>,
 }
 
 fn rebuild_crew(wizard: &mut Wizard) {

@@ -1,8 +1,34 @@
 use super::{COL, Frame, Line, Paragraph, Rect, SCREENS, Screen, Span, Wizard, theme};
 
+const PICKER_COL: u16 = 84;
+
 impl Wizard {
     pub(super) fn draw(&self, frame: &mut Frame) {
         draw_wizard(self, frame);
+    }
+
+    /// The open avatar picker, over the wizard's column.
+    pub(super) fn draw_picker(&mut self, frame: &mut Frame) {
+        let color = crate::domain::agents::color(Some(self.crew_state.crew[self.crew_state.focus].color));
+
+        if let Some(picker) = self.crew_state.picker.as_mut() {
+            let full = frame.area();
+
+            // the wizard's column cuts the picker's row of keys
+            picker.render(frame, column(full, PICKER_COL), color);
+        }
+    }
+}
+
+/// The middle WIDTH columns of FULL.
+fn column(full: Rect, width: u16) -> Rect {
+    let width = width.min(full.width.saturating_sub(4));
+
+    Rect {
+        x: full.x + (full.width.saturating_sub(width)) / 2,
+        y: full.y + 1,
+        width,
+        height: full.height.saturating_sub(2),
     }
 }
 
@@ -10,15 +36,8 @@ fn draw_wizard(wizard: &Wizard, frame: &mut Frame) {
     let full = frame.area();
 
     frame.render_widget(ratatui::widgets::Clear, full);
-    let width = COL.min(full.width.saturating_sub(4));
-    let x = full.x + (full.width.saturating_sub(width)) / 2;
-    let height = full.height.saturating_sub(2);
-    let col = Rect {
-        x,
-        y: full.y + 1,
-        width,
-        height,
-    };
+    let col = column(full, COL);
+    let Rect { x, width, .. } = col;
     let mut lines: Vec<Line> = Vec::new();
 
     lines.push(wizard.header(width));

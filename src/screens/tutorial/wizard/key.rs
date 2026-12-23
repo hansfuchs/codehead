@@ -1,6 +1,8 @@
 use super::{
-    HOME_CHOICES, HomeChoice, KeyCode, KeyEvent, KeyModifiers, PRESETS, SCREENS, Screen, Wizard, at, clean_name, edit,
+    Act, HOME_CHOICES, HomeChoice, KeyCode, KeyEvent, KeyModifiers, PRESETS, Picker, SCREENS, Screen, Wizard, at,
+    clean_name, edit,
 };
+use crate::ui::sprites::Sprite;
 
 impl Wizard {
     pub(super) fn key(&mut self, key: KeyEvent) {
@@ -11,6 +13,11 @@ impl Wizard {
 fn dispatch_key(wizard: &mut Wizard, key: KeyEvent) {
     if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
         wizard.quit = true;
+        return;
+    }
+
+    if wizard.crew_state.picker.is_some() {
+        key_picker(wizard, key);
         return;
     }
 
@@ -100,6 +107,29 @@ fn key_home(wizard: &mut Wizard, key: KeyEvent) {
     }
 }
 
+/// A key of the open avatar picker: the focused agent gets the one taken.
+fn key_picker(wizard: &mut Wizard, key: KeyEvent) {
+    let act = wizard
+        .crew_state
+        .picker
+        .as_mut()
+        .map_or(Act::Close, |picker| picker.key(key));
+
+    if matches!(act, Act::None) {
+        return;
+    }
+
+    wizard.crew_state.picker = None;
+
+    if let Act::Take(sprite) = act {
+        let spawn = wizard.spawn();
+        let member = &mut wizard.crew_state.crew[wizard.crew_state.focus];
+
+        member.avatar = sprite.avatar;
+        member.spawn = spawn;
+    }
+}
+
 fn key_crew(wizard: &mut Wizard, key: KeyEvent) {
     match key.code {
         KeyCode::Left => {
@@ -118,12 +148,9 @@ fn key_crew(wizard: &mut Wizard, key: KeyEvent) {
                 (wizard.crew_state.focus + wizard.crew_state.crew.len() - 1) % wizard.crew_state.crew.len();
         }
         KeyCode::Char(' ') => {
-            let avatar = wizard.random_avatar();
-            let spawn = wizard.spawn();
-            let member = &mut wizard.crew_state.crew[wizard.crew_state.focus];
+            let member = &wizard.crew_state.crew[wizard.crew_state.focus];
 
-            member.avatar = avatar;
-            member.spawn = spawn;
+            wizard.crew_state.picker = Some(Picker::new(&Sprite::of(member.avatar)));
         }
         KeyCode::Enter => {
             if let Some(why) = wizard.crew_problem() {

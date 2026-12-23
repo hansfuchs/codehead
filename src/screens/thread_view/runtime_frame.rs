@@ -1,3 +1,4 @@
+use super::runtime::Reader;
 use super::{Backend, Duration, Event, Instant, KeyEventKind, Pane, Path, Runtime, Terminal, run_outside, suspended};
 
 /// The shortest time between 2 frames.
@@ -52,14 +53,12 @@ impl Runtime {
         Ok(())
     }
 
-    pub(super) fn read_keys(&mut self, every: Duration) -> Result<bool, String> {
+    pub(super) fn read_keys(&mut self, every: Duration, read: &mut Reader) -> Result<bool, String> {
         // a frame due (dirty): wake for it once `MIN_FRAME` passed
         let until = if self.dirty { MIN_FRAME } else { every };
         let wait = until.saturating_sub(self.drawn.elapsed()).max(Duration::from_millis(1));
 
-        Ok(crate::infra::terminal::read_ready(wait)?
-            .into_iter()
-            .any(|(event, at)| self.event(event, at)))
+        Ok(read(wait)?.into_iter().any(|(event, at)| self.event(event, at)))
     }
 
     pub(super) fn event(&mut self, event: Event, at: Instant) -> bool {

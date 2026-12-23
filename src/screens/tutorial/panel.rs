@@ -1,12 +1,12 @@
+use super::steps::{Step, TYPE};
 use super::{
     Block, Borders, Coach, DOCS, Line, MIN_H, MIN_W, Modifier, Paragraph, Quest, Rect, Span, Style, Task, Wrap, theme,
     wrap,
 };
 
 /// The quest panel: the current quest only. The basics done, 0 advanced task yet: the stop offer on top.
-pub(super) fn panel_lines(coach: &Coach, width: u16) -> Vec<Line<'static>> {
+pub(super) fn panel_lines(coach: &Coach, width: u16, height: u16) -> Vec<Line<'static>> {
     let width = width as usize;
-    let cur = coach.current();
     let at = coach.quest().unwrap_or(coach.quests.len().saturating_sub(1));
     let ok = Style::default().fg(theme::pal().success());
     let mut lines = Vec::new();
@@ -57,77 +57,104 @@ pub(super) fn panel_lines(coach: &Coach, width: u16) -> Vec<Line<'static>> {
         return lines;
     };
 
-    let kind = if quest.advanced { "advanced" } else { "basics" };
-
-    lines.push(Line::from(vec![
+    let kind = Span::styled(if quest.advanced { "advanced" } else { "basics" }, theme::muted());
+    let mut title = Line::from(vec![
         Span::styled(format!("{}/{} ", at + 1, coach.quests.len()), theme::accent_bold()),
         Span::styled(quest.title, theme::bold()),
-        Span::styled(format!("  {kind}"), theme::muted()),
-    ]));
+    ]);
 
-    append_quest_details(coach, width, cur, ok, lines, quest)
-}
-
-fn append_quest_details(
-    coach: &Coach,
-    width: usize,
-    cur: Option<Task>,
-    ok: Style,
-    mut lines: Vec<Line<'static>>,
-    quest: &Quest,
-) -> Vec<Line<'static>> {
-    lines.push(Line::from(""));
-
-    for paragraph in quest.about {
-        lines.extend(wrap(
-            &(Span::styled("│ ", theme::line())),
-            paragraph,
-            theme::text(),
-            width,
-        ));
+    // each row counted: a title that wraps pushes the docs link off the panel
+    if title.width() + 2 + kind.width() <= width {
+        title.extend([Span::raw("  "), kind]);
+        lines.push(title);
+    } else {
+        lines.extend([title, Line::from(kind)]);
     }
 
     lines.push(Line::from(""));
 
     for task in &quest.tasks {
-        let (what, keys) = coach.text(*task);
-        if what.is_empty() {
-            continue;
-        }
-
-        if coach.is_done(*task) {
-            lines.extend(wrap(
-                &(Span::styled("  ✓ ", ok)),
-                &what,
-                theme::muted().add_modifier(Modifier::CROSSED_OUT),
-                width,
-            ));
-        } else if Some(*task) == cur {
-            lines.extend(wrap(
-                &(Span::styled("  › ", theme::accent())),
-                &what,
-                theme::text(),
-                width,
-            ));
-            lines.push(Line::from(vec![
-                Span::raw("    "),
-                Span::styled(format!(" {keys} "), theme::pill()),
-            ]));
-        } else {
-            lines.extend(wrap(
-                &(Span::styled("  ○ ", theme::muted())),
-                &what,
-                theme::muted(),
-                width,
-            ));
-        }
+        lines.extend(task_lines(coach, *task, width));
     }
 
+    append_about(lines, quest, width, height as usize)
+}
+
+/// TASK's row; the current one with its steps.
+fn task_lines(coach: &Coach, task: Task, width: usize) -> Vec<Line<'static>> {
+    let title = coach.title(task);
+    if title.is_empty() {
+        return Vec::new();
+    }
+
+    if coach.is_done(task) {
+        return wrap(
+            &Span::styled("  ✓ ", Style::default().fg(theme::pal().success())),
+            &title,
+            theme::muted().add_modifier(Modifier::CROSSED_OUT),
+            width,
+        );
+    }
+
+    if Some(task) != coach.current() {
+        return wrap(&Span::styled("  ○ ", theme::muted()), &title, theme::muted(), width);
+    }
+
+    let mut lines = wrap(&Span::styled("  › ", theme::accent()), &title, theme::bold(), width);
+
+    if let Some(hint) = coach.hint() {
+        let caution = theme::fg(theme::pal().caution());
+
+        lines.extend(wrap(&Span::raw("    "), &hint, caution, width));
+    }
+
+    lines.extend(coach.steps().iter().flat_map(|step| step_lines(step, width)));
+
+    lines
+}
+
+/// STEP: its key as a pill, then what it does.
+fn step_lines(step: &Step, width: usize) -> Vec<Line<'static>> {
+    let pill = Span::styled(format!(" {} ", step.keys), theme::pill());
+    let indent = Span::raw(" ".repeat(4 + pill.width() + 1));
+
+    let style = if step.keys == TYPE {
+        theme::accent_bold()
+    } else {
+        theme::text()
+    };
+
+    let mut lines = wrap(&indent, &step.what, style, width);
+
+    if let Some(first) = lines.first_mut() {
+        first.spans.splice(0..1, [Span::raw("    "), pill, Span::raw(" ")]);
+    }
+
+    lines
+}
+
+/// The concept under the steps, as many paragraphs as fit into HEIGHT rows, then its docs page.
+fn append_about(mut lines: Vec<Line<'static>>, quest: &Quest, width: usize, height: usize) -> Vec<Line<'static>> {
+    let more = [
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("more: ", theme::muted()),
+            Span::styled(format!("{DOCS}{}", quest.doc), theme::accent()),
+        ]),
+    ];
+
     lines.push(Line::from(""));
-    lines.push(Line::from(vec![
-        Span::styled("more: ", theme::muted()),
-        Span::styled(format!("{DOCS}{}", quest.doc), theme::accent()),
-    ]));
+
+    for paragraph in quest.about {
+        let rows = wrap(&Span::styled("│ ", theme::line()), paragraph, theme::text(), width);
+        if lines.len() + rows.len() + more.len() > height {
+            break;
+        }
+
+        lines.extend(rows);
+    }
+
+    lines.extend(more);
 
     lines
 }
@@ -213,7 +240,7 @@ fn draw_quest_panel(frame: &mut ratatui::Frame, coach: &Coach, side: Option<Rect
         let width = inner.width.saturating_sub(1);
 
         frame.render_widget(
-            Paragraph::new(panel_lines(coach, width)).wrap(Wrap { trim: false }),
+            Paragraph::new(panel_lines(coach, width, inner.height)).wrap(Wrap { trim: false }),
             Rect {
                 x: inner.x + 1,
                 width,
@@ -221,10 +248,10 @@ fn draw_quest_panel(frame: &mut ratatui::Frame, coach: &Coach, side: Option<Rect
             },
         );
     } else {
+        let keys: Vec<&str> = coach.steps().iter().map(|step| step.keys).collect();
         let line = coach
             .current()
-            .map(|task| coach.text(task))
-            .map_or_default(|(what, keys)| format!("› {what}  [{keys}]"));
+            .map_or_default(|task| format!("› {}  [{}]", coach.title(task), keys.join(" · ")));
 
         frame.render_widget(
             Paragraph::new(Span::styled(
@@ -245,6 +272,7 @@ fn draw_footer(frame: &mut ratatui::Frame, finished: bool, geometry: ChromeLayou
     let ChromeLayout { full, x, width, .. } = geometry;
     let leave = if finished { "next" } else { "back" };
     let keys = [
+        ("F9", "skip step"),
         ("esc esc", leave),
         ("ctrl+enter", "send"),
         ("alt+t", "threads"),

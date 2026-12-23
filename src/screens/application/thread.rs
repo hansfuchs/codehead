@@ -35,8 +35,6 @@ pub(super) fn open_view(
 ) -> ReturnTarget {
     let (mut id, mut cwd, mut title) = (id.to_string(), cwd.to_path_buf(), title.to_string());
 
-    // the thread header keeps the thread opened first at index 0
-    let first = id.clone();
     let mut note = note;
     let _ = terminal::enable_raw_mode();
     let _ = execute!(
@@ -49,7 +47,7 @@ pub(super) fn open_view(
     loop {
         let _ = std::env::set_current_dir(&cwd);
 
-        match crate::screens::thread_view::run(&mut session.term, &id, &cwd, &title, note.as_deref(), &first) {
+        match crate::screens::thread_view::run(&mut session.term, &id, &cwd, &title, note.as_deref()) {
             Ok(crate::screens::thread_view::Exit::Quit) => {
                 crate::domain::terminals::forget_output();
                 session.tty.leave(&mut session.out);

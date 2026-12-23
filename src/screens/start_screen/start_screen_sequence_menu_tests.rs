@@ -229,3 +229,37 @@ fn the_repos_last_sequence_is_the_leads_default_only() {
 
     assert!(app.sequence_of(&lead).0.is_empty(), "no sequence picked: 0 default");
 }
+
+/// The setup tutorial's coach reads the owner's picks only: the repo's default sequence is not one.
+#[test]
+fn the_form_peek_holds_the_owners_picks_and_0_default() {
+    let mut app = app_with(None);
+
+    app.sequence_selection.sequence_lib = crate::engine::sequences::Library::load(None);
+    app.sequence_selection.sequence_default = Some(app.sequence_selection.sequence_lib.sequences[0].slug.clone());
+    app.compose.picks.clear();
+    app.compose.screen = Screen::Compose;
+    app.compose.prompt.set_text("a draft");
+    app.focus_agents();
+    let _ = screen(&mut app);
+
+    assert!(app.form_peek().on_agents && app.form_peek().picks.is_empty() && app.form_peek().sequences.is_empty());
+
+    press(&mut app, KeyCode::Char(' '));
+
+    assert_eq!(app.form_peek().picks, ["amon"]);
+    assert!(app.form_peek().sequences.is_empty(), "the default is not a pick");
+
+    app.key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::CONTROL));
+    press(&mut app, KeyCode::Char('f'));
+
+    assert!(app.form_peek().menu);
+
+    // the menu opens on the default. enter: the steps; enter again: the sequence from step 1
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Enter);
+    let slug = &app.sequence_selection.sequence_lib.sequences[0].slug;
+
+    assert_eq!(app.form_peek().sequences.get("amon"), Some(slug));
+    assert!(!app.form_peek().menu);
+}

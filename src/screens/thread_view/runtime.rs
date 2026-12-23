@@ -7,9 +7,17 @@ pub(crate) fn run<B: Backend>(
     cwd: &Path,
     title: &str,
     note: Option<&str>,
-    first: &str,
 ) -> Result<Exit, String> {
-    run_with(term, id, cwd, title, note, first, None).map(|exit| exit.unwrap_or(Exit::Back))
+    run_with(
+        term,
+        id,
+        cwd,
+        title,
+        note,
+        &mut crate::infra::terminal::read_ready,
+        None,
+    )
+    .map(|exit| exit.unwrap_or(Exit::Back))
 }
 
 /// Perf suite: the view of thread ID up to its 1st frame on TERM, as `run_with` opens it.
@@ -65,7 +73,8 @@ pub(super) fn to_main(exit: Exit, main: Option<&str>) -> Exit {
     }
 }
 
-pub(super) struct Runtime {
+/// The view of 1 thread, a step at a time: `run_with` loops it, the lab steps it between its own frames.
+pub(crate) struct Runtime {
     pub(super) id: String,
     pub(super) main: Option<String>,
     pub(super) kickoff: Option<Instant>,
@@ -84,7 +93,11 @@ pub(super) struct Runtime {
 /// A hook of `run_with`, run each loop: it adds events, handled as the terminal's. True: the view ends.
 pub(crate) type Hook<'hook> = dyn FnMut(&Peek, &mut Vec<ratatui::crossterm::event::Event>) -> bool + 'hook;
 
-pub(super) enum Step {
+/// Where a step gets its events: it waits that long at most.
+pub(crate) type Reader<'reader> =
+    dyn FnMut(Duration) -> Result<Vec<(ratatui::crossterm::event::Event, Instant)>, String> + 'reader;
+
+pub(crate) enum Step {
     Next,
     Exit(Option<Exit>),
 }
@@ -95,13 +108,13 @@ pub(crate) fn run_with<B: Backend>(
     cwd: &Path,
     title: &str,
     note: Option<&str>,
-    _first: &str,
+    read: &mut Reader,
     mut hook: Option<&mut Hook>,
 ) -> Result<Option<Exit>, String> {
     let mut runtime = Runtime::new(id, cwd, title, note)?;
 
     loop {
-        match runtime.step(term, &mut hook)? {
+        match runtime.step(term, &mut hook, read)? {
             Step::Next => {}
             Step::Exit(exit) => return Ok(exit),
         }
@@ -109,7 +122,7 @@ pub(crate) fn run_with<B: Backend>(
 }
 
 impl Runtime {
-    fn new(id: &str, cwd: &Path, title: &str, note: Option<&str>) -> Result<Self, String> {
+    pub(crate) fn new(id: &str, cwd: &Path, title: &str, note: Option<&str>) -> Result<Self, String> {
         let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
         let kickoff = thread.kickoff.then(Instant::now);
         let (tx, messages) = crate::infra::bus::channel();
@@ -140,7 +153,12 @@ impl Runtime {
         })
     }
 
-    fn step<B: Backend>(&mut self, term: &mut Terminal<B>, hook: &mut Option<&mut Hook>) -> Result<Step, String> {
+    pub(crate) fn step<B: Backend>(
+        &mut self,
+        term: &mut Terminal<B>,
+        hook: &mut Option<&mut Hook>,
+        read: &mut Reader,
+    ) -> Result<Step, String> {
         self.notifications_changed();
         let every = self.frame_interval();
 
@@ -150,7 +168,7 @@ impl Runtime {
             return Ok(Step::Exit(None));
         }
 
-        if self.read_keys(every)? {
+        if self.read_keys(every, read)? {
             return Ok(Step::Exit(Some(self.exit())));
         }
 

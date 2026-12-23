@@ -49,7 +49,7 @@ fn quest_changes() -> Quest {
         about: &[
             "5 views per thread: code F1 · changes F2 · chat F3 · merge F4 · files F5.",
             "changes: the diff of the checkout. comment, stage, commit, push.",
-            "e: the line under the cursor in your IDE.",
+            "e: the line under the cursor in your editor, in the code tab.",
             "threads in 1 checkout share it: commit only your task's files.",
         ],
         doc: "concepts/thread-view/",
@@ -102,7 +102,14 @@ fn quest_threads() -> Quest {
 fn quest_sequence() -> Quest {
     Quest {
         title: "new thread, with a sequence",
-        tasks: vec![Task::Menu2, Task::New, Task::Sequence, Task::Start, Task::SequenceRun],
+        tasks: vec![
+            Task::Menu2,
+            Task::New,
+            Task::Agent,
+            Task::Sequence,
+            Task::Start,
+            Task::SequenceRun,
+        ],
         about: &[
             "a sequence: the steps an agent takes for a kind of task, 1 at a time.",
             "gates wait for your ok. loops go back until a condition holds.",

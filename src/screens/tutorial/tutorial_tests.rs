@@ -5,7 +5,7 @@ use super::{
 };
 use crate::screens::thread_view::Pane;
 
-fn crew(roles: &[&str]) -> Vec<Member> {
+pub(super) fn crew(roles: &[&str]) -> Vec<Member> {
     roles
         .iter()
         .zip(["ADA", "NOVA", "ZED"])
@@ -39,8 +39,8 @@ fn peek(pane: crate::screens::thread_view::Pane, menu: bool) -> crate::screens::
     crate::screens::thread_view::Peek { pane, menu, ide: false }
 }
 
-fn panel_text(coach: &Coach) -> Vec<String> {
-    panel_lines(coach, 60)
+pub(super) fn panel_text(coach: &Coach) -> Vec<String> {
+    panel_lines(coach, 60, 60)
         .iter()
         .map(|line| line.spans.iter().map(|span| span.content.to_string()).collect())
         .collect()
@@ -56,7 +56,7 @@ fn coach_follows_a_pair_through_every_quest() {
         coach.see_view(&peek(Pane::Files, false)),
         "the attachment's click: the files view"
     );
-    assert!(coach.text(coach.current().unwrap()).0.contains("@NOVA #review"));
+    assert!(panel_text(&coach).iter().any(|line| line.contains("@NOVA #review")));
 
     // a message to the builder again: 0 step
     assert!(!coach.see(&[event_of(None, prompt("owner", &["ADA"], "more"))]));
@@ -133,7 +133,7 @@ fn assert_remaining_pair_quests(mut coach: Coach) {
     assert!(coach.reach(Task::Switch));
     assert!(coach.see_view(&peek(Pane::Code, true)));
     assert!(coach.reach(Task::New));
-    assert!(coach.tick(Task::Sequence));
+    assert!(coach.reach(Task::Sequence));
     assert!(coach.reach(Task::Start));
     assert!(coach.see(&[event_of(
         None,
@@ -170,9 +170,15 @@ fn reach_marks_skipped_tasks_and_solo_has_0_watch() {
 
     coach.see(&[event_of(None, prompt("owner", &["ADA"], TASK))]);
 
-    assert!(coach.text(Task::Mention).0.contains("@ADA #polish"));
+    coach.see_view(&peek(Pane::Files, false));
+
+    assert!(panel_text(&coach).iter().any(|line| line.contains("@ADA #polish")));
 
     // the files view skipped: the 2nd message counts all the same
+    let mut coach = Coach::new(&crew(&["builder"]));
+
+    coach.see(&[event_of(None, prompt("owner", &["ADA"], TASK))]);
+
     assert!(coach.see(&[event_of(None, prompt("owner", &["ADA"], "@ADA add a 2nd line"))]));
     assert!(coach.is_done(Task::Attach) && coach.is_done(Task::Mention));
 
@@ -184,7 +190,7 @@ fn reach_marks_skipped_tasks_and_solo_has_0_watch() {
             && coach.is_done(Task::Merged)
             && coach.is_done(Task::Menu2)
     );
-    assert_eq!(coach.current(), Some(Task::Sequence));
+    assert_eq!(coach.current(), Some(Task::Agent));
     assert!(!coach.reach(Task::New), "again: 0 change");
 }
 
@@ -225,11 +231,7 @@ fn panel_shows_the_current_quest_page_only() {
         text.iter().any(|line| line.contains("#name: a shortcut")),
         "the concept"
     );
-    assert!(
-        text.iter()
-            .any(|line| line.starts_with("  › back to the chat. call NOVA in"))
-    );
-    assert!(text.iter().any(|line| line.contains(" F3 · @ · # · ctrl+enter ")));
+    assert!(text.iter().any(|line| line.contains("› call NOVA in for a review")));
     assert!(
         text.iter()
             .any(|line| line.contains("codehead.sh/docs/concepts/messaging/"))
@@ -247,7 +249,7 @@ fn panel_shows_the_current_quest_page_only() {
 }
 
 /// The screen of a W x H terminal at C's state, as text rows.
-fn screen(coach: &Coach, width: u16, height: u16) -> Vec<String> {
+pub(super) fn screen(coach: &Coach, width: u16, height: u16) -> Vec<String> {
     let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
     let (view, side) = layout(width, height);
 
@@ -322,6 +324,10 @@ fn mock_pr_shows_the_owners_commits_and_merges() {
     );
     assert_eq!(pull_request.ready(), crate::infra::gh::Ready::Mergeable);
     assert!(mock_diff(&dir, None).contains("+welcome aboard."));
+
+    // the wrong button: the quest still has its PR
+    assert!(mock_run(&dir, &crate::infra::gh::Op::Close).is_err());
+    assert_eq!(mock_pr(&pr_ref, &dir).state, crate::infra::gh::State::Open);
 
     mock_run(&dir, &crate::infra::gh::Op::Merge("SQUASH".into(), false)).unwrap();
 

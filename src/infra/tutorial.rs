@@ -149,13 +149,13 @@ pub(crate) fn mock_diff(repo: &Path, commit: Option<&str>) -> String {
     }
 }
 
-/// An edit of the mock PR: a merge marks it merged; the rest: as if done.
+/// An edit of the mock PR: a merge marks it merged, a close is refused (the quest merges it); the rest: as if done.
 pub(crate) fn mock_run(repo: &Path, op: &crate::infra::gh::Op) -> Result<(), String> {
-    if let crate::infra::gh::Op::Merge(..) = op {
-        std::fs::write(merged_marker(repo), "").map_err(|error| error.to_string())?;
+    match op {
+        crate::infra::gh::Op::Merge(..) => std::fs::write(merged_marker(repo), "").map_err(|error| error.to_string()),
+        crate::infra::gh::Op::Close => Err("the tutorial's PR stays open: merge it".into()),
+        _ => Ok(()),
     }
-
-    Ok(())
 }
 
 #[derive(Clone, Copy)]

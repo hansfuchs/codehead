@@ -82,11 +82,10 @@ mod panes;
 mod prompt_draft;
 mod prompt_submit;
 mod quick_menu;
-mod runtime;
+pub(crate) mod runtime;
 mod runtime_frame;
 mod runtime_messages;
 mod runtime_refresh;
-use runtime::Runtime;
 mod sandbox;
 mod selection;
 mod shell;
@@ -131,6 +130,7 @@ use crate::ui::theme;
 use crate::infra::paths::tilde;
 use header_labels::{cards_w, effort_label, header_rows, hint_keys, input_width, title_case};
 use outside::{open_url, run_outside, suspended};
+use runtime::Runtime;
 #[cfg(test)]
 use runtime::to_main;
 #[cfg(test)]

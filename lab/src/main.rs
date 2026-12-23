@@ -237,7 +237,7 @@ fn scene_frame(app: &mut app::App, stage: &mut Option<LiveStage>, leaf: &str, ar
 
     stage.show(leaf, area);
 
-    match stage.tick(app.focus == app.stage_row()) {
+    match stage.tick() {
         stage::Turn::Stay => {}
         stage::Turn::Leave => app.focus = app.stage_row().saturating_sub(1),
         stage::Turn::Home(home) => {
@@ -247,7 +247,7 @@ fn scene_frame(app: &mut app::App, stage: &mut Option<LiveStage>, leaf: &str, ar
     }
 }
 
-/// 1 scene as plain text: scene <path> [w h] [seconds]. A thread scene needs a terminal (`script -qc`).
+/// 1 scene as plain text: scene <path> [w h] [seconds].
 fn print_scene(args: &[String]) {
     let num = |i: usize, d: f32| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
     let path = args.first().map(String::as_str).unwrap_or("app/screens/new");
@@ -262,7 +262,7 @@ fn print_scene(args: &[String]) {
     let until = Instant::now() + Duration::from_secs_f32(num(3, 2.5));
 
     while Instant::now() < until {
-        stage.tick(false);
+        stage.tick();
         std::thread::sleep(Duration::from_millis(30));
     }
 

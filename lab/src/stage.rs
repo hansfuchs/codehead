@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 
 use ratatui::backend::Backend;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use ratatui::crossterm::terminal;
 use ratatui::layout::Rect;
 use ratatui::Terminal;
 
@@ -13,7 +12,8 @@ use crate::engine::store::{self, Kind};
 use crate::screens::application::{Args, configuration};
 use crate::screens::quick_menu::Home;
 use crate::screens::start_screen::{App as Start, Outcome};
-use crate::screens::thread_view::{Exit, Peek, run_with};
+use crate::screens::thread_view::Exit;
+use crate::screens::thread_view::runtime::{Runtime, Step};
 use crate::screens::tutorial::Member;
 use crate::screens::tutorial::view::{World, world};
 
@@ -170,8 +170,10 @@ pub struct Stage<B: Backend> {
     /// The keys of the scene not typed yet, the time of the next one.
     script: VecDeque<Event>,
     due: Instant,
-    /// A thread scene: its 1st frame is on screen.
-    previewed: bool,
+    /// The thread view on screen, stepped once per lab frame: its agents move, focused or not.
+    thread: Option<Runtime>,
+    /// Events the thread view has not read yet.
+    typed: Vec<(Event, Instant)>,
     home: Option<Home>,
 }
 
@@ -204,7 +206,8 @@ impl<B: Backend> Stage<B> {
             shown: (String::new(), Rect::default()),
             script: VecDeque::new(),
             due: Instant::now(),
-            previewed: false,
+            thread: None,
+            typed: Vec::new(),
             home: None,
         })
     }
@@ -235,7 +238,8 @@ impl<B: Backend> Stage<B> {
         self.shown = (path.to_string(), area);
         self.term = (self.make)(area);
         let _ = self.term.clear();
-        self.previewed = false;
+        self.thread = None;
+        self.typed.clear();
         self.script = self.scene().map(|(_, keys)| events(keys)).unwrap_or_default().into();
         self.due = Instant::now() + FIRST_KEY;
 
@@ -249,30 +253,10 @@ impl<B: Backend> Stage<B> {
         }
     }
 
-    /// 1 frame of the scene. FOCUS: the keys are the scene's (a thread view: it runs until esc esc).
-    pub fn tick(&mut self, focus: bool) -> Turn {
+    /// 1 frame of the scene.
+    pub fn tick(&mut self) -> Turn {
         let Some((on, _)) = self.scene() else { return Turn::Leave };
 
-        if on == On::Start {
-            return self.start_tick();
-        }
-
-        let id = if on == On::Crew { self.world.main.clone() } else { self.world.seeded.clone() };
-
-        if focus {
-            self.previewed = true;
-            return self.thread(&id, true);
-        }
-
-        if !self.previewed {
-            self.previewed = true;
-            self.thread(&id, false);
-        }
-
-        Turn::Stay
-    }
-
-    fn start_tick(&mut self) -> Turn {
         if Instant::now() >= self.due
             && let Some(event) = self.script.pop_front()
         {
@@ -280,6 +264,26 @@ impl<B: Backend> Stage<B> {
             self.event(event);
         }
 
+        if self.thread.is_none() {
+            match on {
+                On::Start => return self.start_tick(),
+                On::Crew => self.open(&self.world.main.clone()),
+                On::Done => self.open(&self.world.seeded.clone()),
+            }
+        }
+
+        match self.thread_tick() {
+            Turn::Stay => Turn::Stay,
+            turn if on == On::Start => self.back_to_start(turn),
+            turn => {
+                // the scene starts again: esc esc left its view
+                self.shown.0.clear();
+                turn
+            }
+        }
+    }
+
+    fn start_tick(&mut self) -> Turn {
         // the plain terminal ($EDITOR, a sign-in): not in the lab
         self.start.suspend = None;
         self.start.tick();
@@ -293,14 +297,18 @@ impl<B: Backend> Stage<B> {
             None | Some(Outcome::Copy(_)) => Turn::Stay,
             Some(Outcome::Quit) => Turn::Leave,
             Some(Outcome::Resume(worktree)) => {
-                let turn = worktree.thread.as_ref().map_or(Turn::Stay, |thread| self.thread(&thread.id.clone(), true));
+                if let Some(thread) = &worktree.thread {
+                    self.open(&thread.id);
+                }
 
-                self.back_to_start(turn)
+                Turn::Stay
             }
             Some(new @ Outcome::New { .. }) => {
-                let turn = self.launch(new).map_or(Turn::Stay, |id| self.thread(&id, true));
+                if let Some(id) = self.launch(new) {
+                    self.open(&id);
+                }
 
-                self.back_to_start(turn)
+                Turn::Stay
             }
         }
     }
@@ -311,13 +319,11 @@ impl<B: Backend> Stage<B> {
         self.start.return_from_thread();
         let _ = self.term.clear();
 
-        match turn {
-            Turn::Home(home) => {
-                self.start.go_home(&home);
-                Turn::Stay
-            }
-            _ => Turn::Stay,
+        if let Turn::Home(home) = turn {
+            self.start.go_home(&home);
         }
+
+        Turn::Stay
     }
 
     /// The form's thread, started as the app starts it (`application::run`), 0 status frame.
@@ -335,8 +341,13 @@ impl<B: Backend> Stage<B> {
         Some(thread.id)
     }
 
-    /// An event of the terminal for the start screen in view.
+    /// An event of the terminal for the screen in view.
     pub fn event(&mut self, event: Event) {
+        if self.thread.is_some() {
+            self.typed.push((event, Instant::now()));
+            return;
+        }
+
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => self.start.key(key),
             Event::Mouse(mouse) => self.start.mouse(mouse),
@@ -345,38 +356,40 @@ impl<B: Backend> Stage<B> {
         }
     }
 
-    /// The view of thread ID with the scene's keys typed. STAY: until the owner leaves it, else until they are drawn.
-    fn thread(&mut self, id: &str, stay: bool) -> Turn {
-        let mut id = id.to_string();
-        let mut script: VecDeque<Event> = self.scene().filter(|(on, _)| *on != On::Start).map(|(_, keys)| events(keys)).unwrap_or_default().into();
-
-        loop {
-            let size = terminal::size().ok();
-            let mut due = Instant::now() + FIRST_KEY;
-
-            let mut hook = |_: &Peek, typed: &mut Vec<Event>| {
-                if Instant::now() >= due
-                    && let Some(event) = script.pop_front()
-                {
-                    typed.push(event);
-                    due = Instant::now() + NEXT_KEY;
-                }
-
-                terminal::size().ok() != size || (!stay && script.is_empty() && Instant::now() >= due + FIRST_KEY)
-            };
-
-            let Some(thread) = store::load(&id) else { return Turn::Leave };
+    /// The view of thread ID on screen from the next step on.
+    fn open(&mut self, id: &str) {
+        self.typed.clear();
+        self.thread = store::load(id).and_then(|thread| {
             let dir = thread.work_dir();
             let _ = std::env::set_current_dir(&dir);
 
-            match run_with(&mut self.term, &id, &dir, &thread.title, None, &id, Some(&mut hook)) {
-                Ok(Some(Exit::Open { id: next, .. })) => id = next,
-                Ok(Some(Exit::Home(home))) => return Turn::Home(home),
-                // the hook: a resize (the lab lays the screen out again) or the preview's end
-                Ok(None) => return Turn::Stay,
-                _ => return Turn::Leave,
+            Runtime::new(id, &dir, &thread.title, None).ok()
+        });
+    }
+
+    /// 1 step of the thread view, 0 wait for keys: the lab waits for them.
+    fn thread_tick(&mut self) -> Turn {
+        let Some(thread) = self.thread.as_mut() else { return Turn::Leave };
+
+        // the lab's own frame hid the cursor: a resize event makes the view draw each time
+        let size = self.shown.1;
+        let mut events = std::mem::take(&mut self.typed);
+        events.push((Event::Resize(size.width, size.height), Instant::now()));
+
+        let step = thread.step(&mut self.term, &mut None, &mut |_| Ok(std::mem::take(&mut events)));
+
+        let turn = match step {
+            Ok(Step::Next) => return Turn::Stay,
+            Ok(Step::Exit(Some(Exit::Open { id, .. }))) => {
+                self.open(&id);
+                return Turn::Stay;
             }
-        }
+            Ok(Step::Exit(Some(Exit::Home(home)))) => Turn::Home(home),
+            _ => Turn::Leave,
+        };
+
+        self.thread = None;
+        turn
     }
 
     /// The start screen at HOME next (`show` opens it).

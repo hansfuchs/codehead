@@ -154,18 +154,20 @@ impl View {
         target: Option<(&str, u32)>,
         what: &str,
     ) {
-        // the setup tutorial: 0 IDE opens, the toast shows what would open
-        if crate::infra::tutorial::active().is_some() {
-            self.ide.tutor_ide = true;
-            self.toast(format!("IDE: {what} · tutorial: your IDE opens here"));
-            return;
-        }
+        self.ide.tutor_ide = true;
 
         // the code tab's checkout: the file opens in its editor, at its line
         let path = target.map(|(file, line)| (worktree.join(file), line));
         if super::workspot::top(worktree) == self.panes.code.dir
             && self.open_in_code_tab(path.as_ref().map(|(file, line)| (file.as_path(), *line)))
         {
+            return;
+        }
+
+        // the setup tutorial: 0 window outside the terminal
+        if crate::infra::tutorial::active().is_some() {
+            self.set_pane(super::Pane::Code);
+            self.toast(format!("IDE: {what} · tutorial: your IDE opens here"));
             return;
         }
 

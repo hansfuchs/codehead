@@ -1,4 +1,5 @@
-use super::{Coach, Event, Kind, LOCAL, MARKER, Member, Path, REPO_EVERY, SEEDED, Task, make_quests, mock_merged};
+use super::{CHORE, Coach, Event, Kind, LOCAL, Member, Path, Place, REPO_EVERY, Task, make_quests, mock_merged};
+use crate::screens::start_screen::FormPeek;
 use crate::screens::thread_view::Pane;
 
 impl Coach {
@@ -27,6 +28,9 @@ impl Coach {
             reviewer,
             owner_msgs: 0,
             fixed: false,
+            pane: Pane::default(),
+            place: Place::default(),
+            form: FormPeek::default(),
             repo_at: None,
         }
     }
@@ -75,66 +79,6 @@ impl Coach {
     pub(crate) fn reach(&mut self, task: Task) -> bool {
         reach_task(self, task)
     }
-    /// What to do, the keys.
-    pub(crate) fn text(&self, task: Task) -> (String, &'static str) {
-        let (lead, builder) = (&self.lead, &self.builder);
-        let side = self.reviewer.as_deref().unwrap_or(lead);
-
-        match (task, &self.reviewer) {
-            (Task::Send, _) => (format!("send the task to {lead}. it holds a style guide"), "ctrl+enter"),
-            (Task::Attach, _) => (
-                format!("click {MARKER} in your message: the files view shows it"),
-                "click",
-            ),
-            (Task::Mention, Some(reviewer)) => (
-                format!("back to the chat. call {reviewer} in with a shortcut: @{reviewer} #review"),
-                "F3 · @ · # · ctrl+enter",
-            ),
-            (Task::Mention, None) => (
-                format!("back to the chat. ask for more with a shortcut: @{lead} #polish"),
-                "F3 · # · ctrl+enter",
-            ),
-            (Task::Watch, Some(reviewer)) => (format!("watch {reviewer} and {builder} work it out"), "wait"),
-            (Task::Watch, None) => (String::new(), ""),
-            (Task::Changes, _) => ("see what changed: the changes view".into(), Pane::Changes.f_key()),
-            (Task::Ide, _) => (
-                "open a line of hello.md in your IDE (here: a toast only)".into(),
-                "j k · e",
-            ),
-            (Task::Stage, _) => (
-                format!("stage hello.md only: README.md is the work of \"{SEEDED}\""),
-                "← · j k · space · s",
-            ),
-            (Task::Commit, _) => ("write a commit message, commit".into(), "m · type · ctrl+enter"),
-            (Task::Sub, _) => (
-                format!("a side check before the PR: >sub @{side} does README.md need a change?"),
-                "F3 · >sub · ctrl+enter",
-            ),
-            (Task::SubDone, _) => ("wait for the sub-thread's result in the chat".into(), "wait"),
-            (Task::AskPr, _) => (format!("ask for a pull request: @{lead} open a PR"), "ctrl+enter"),
-            (Task::MergeView, _) => ("see the PR in the merge view".into(), Pane::Merge.f_key()),
-            (Task::Merged, _) => ("merge it: the merge stop, enter enter".into(), "j k · enter enter"),
-            (Task::Menu, _) => ("open the quick modal".into(), "alt+m"),
-            (Task::Switch, _) => (
-                format!("open the thread \"{SEEDED}\" from the threads popup"),
-                "alt+t · ↑↓ · enter",
-            ),
-            (Task::Menu2, _) => ("open the quick modal again".into(), "alt+m"),
-            (Task::New, _) => ("start a new thread".into(), "n"),
-            (Task::Sequence, _) => (
-                "pick the sequence \"chore\" on an agent card".into(),
-                "f on a card · enter",
-            ),
-            (Task::Start, _) => ("start the thread".into(), "ctrl+enter"),
-            (Task::SequenceRun, _) => ("watch the sequence bar: 3 steps".into(), "wait"),
-            (Task::Local, _) => (
-                format!("ask the agent on a local model: @{LOCAL} what runs you?"),
-                "@ · ctrl+enter",
-            ),
-            (Task::LocalDone, _) => (format!("read {LOCAL}'s answer: OpenCode + Ollama"), "wait"),
-            (Task::Leave, _) => ("done. leave the tutorial".into(), "esc esc"),
-        }
-    }
     /// New events of a task. true: a change.
     pub(crate) fn see(&mut self, events: &[Event]) -> bool {
         observe_events(self, events)
@@ -166,10 +110,12 @@ impl Coach {
     }
     /// The repo's git state, while a task waits on it (max. 1 read per `REPO_EVERY`). True: a change.
     pub(crate) fn see_repo(&mut self, repo: &Path) -> bool {
-        let Some(task) = self
-            .current()
-            .filter(|task| matches!(task, Task::Ide | Task::Stage | Task::Commit | Task::Merged))
-        else {
+        let Some(task) = self.current().filter(|task| {
+            matches!(
+                task,
+                Task::Changes | Task::Ide | Task::Stage | Task::Commit | Task::Merged
+            )
+        }) else {
             return false;
         };
 
@@ -190,15 +136,81 @@ impl Coach {
             return self.reach(Task::Commit);
         }
 
-        if task == Task::Stage
-            && out(&["diff", "--cached", "--name-only"])
-                .lines()
-                .any(|line| line.trim() == "hello.md")
-        {
-            return self.tick(Task::Stage);
+        // the change stashed, discarded or never made: 0 file to stage, so it is made again
+        if out(&["diff", "HEAD", "--name-only", "--", "hello.md"]).is_empty() {
+            let _ = std::fs::write(repo.join("hello.md"), "hi crew.\nwelcome aboard.\n");
         }
 
-        false
+        let staged = !out(&["diff", "--cached", "--name-only", "--", "hello.md"]).is_empty();
+
+        match task {
+            Task::Stage if staged => self.tick(Task::Stage),
+            Task::Commit if !staged => {
+                self.done.retain(|done| *done != Task::Stage);
+                true
+            }
+            _ => false,
+        }
+    }
+    /// The new-thread form's state: agent and sequence count as long as they are picked. true: a change.
+    pub(super) fn see_form(&mut self, form: FormPeek) -> bool {
+        if self.form == form {
+            return false;
+        }
+
+        self.form = form;
+
+        if !matches!(self.current(), Some(Task::Agent | Task::Sequence | Task::Start)) {
+            return true;
+        }
+
+        self.done.retain(|done| !matches!(done, Task::Agent | Task::Sequence));
+
+        let picks = &self.form.picks;
+        let chore = |name: &String| self.form.sequences.get(name).is_some_and(|slug| slug == CHORE);
+
+        if picks.iter().any(chore) {
+            self.reach(Task::Sequence);
+        } else if !picks.is_empty() {
+            self.reach(Task::Agent);
+        }
+
+        true
+    }
+    /// F9: the current task as done, with those that only follow from it. true: a change.
+    pub(super) fn skip(&mut self) -> bool {
+        let Some(task) = self.current() else {
+            return false;
+        };
+
+        let last = match task {
+            Task::Leave => return false,
+            Task::Send => Task::Attach,
+            Task::Mention if self.reviewer.is_some() => Task::Watch,
+            Task::Stage => Task::Commit,
+            Task::Sub => Task::SubDone,
+            Task::AskPr | Task::MergeView => Task::Merged,
+            Task::Menu2 | Task::New | Task::Agent | Task::Sequence | Task::Start => Task::SequenceRun,
+            Task::Local => Task::LocalDone,
+            other => other,
+        };
+
+        self.reach(last)
+    }
+    /// The quests' thread is a new one: a quest that needs it starts over.
+    pub(super) fn restart_quest(&mut self) {
+        if self.is_done(Task::Merged) {
+            return;
+        }
+
+        if let Some(i) = self.quest() {
+            let tasks = &self.quests[i].tasks;
+
+            self.done.retain(|done| !tasks.contains(done));
+        }
+
+        self.fixed = false;
+        self.owner_msgs = usize::from(self.is_done(Task::Send));
     }
 }
 
@@ -246,13 +258,16 @@ fn observe_event(coach: &mut Coach, moved: &mut bool, event: &Event) {
         Kind::SubThread { state, .. } if state == "running" => {
             *moved |= coach.reach_from(Task::Sub, Task::Commit);
         }
-        Kind::SubThread { state, .. } if state == "done" || state == "failed" => {
+        Kind::SubThread { state, .. } if matches!(state.as_str(), "done" | "failed" | "stopped") => {
             *moved |= coach.tick(Task::SubDone);
         }
         Kind::Text { text } if event.agent.is_some() && text.contains("/pull/") => {
             *moved |= coach.reach_from(Task::AskPr, Task::Commit);
         }
-        Kind::Sequence { op, .. } if op == "finished" => *moved |= coach.tick(Task::SequenceRun),
+        // clear: the owner took the sequence off
+        Kind::Sequence { op, .. } if matches!(op.as_str(), "finished" | "clear") => {
+            *moved |= coach.tick(Task::SequenceRun);
+        }
         Kind::Text { .. } if event.agent.as_deref() == Some(LOCAL) => *moved |= coach.tick(Task::LocalDone),
         _ => {}
     }
