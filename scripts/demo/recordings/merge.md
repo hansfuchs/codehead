@@ -1,6 +1,6 @@
 ---
 label: pull requests
-order: 7
+order: 8
 caption: All open pull requests on the start screen. 1 opens: a reply, then the merge.
 gh: 7c2e91
 font: 24

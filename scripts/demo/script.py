@@ -11,7 +11,7 @@ import lib
 
 DIR = Path(__file__).resolve().parent / "recordings"
 FENCE = re.compile(r"^(```+|~~~+)(.*)$")
-MODELS = {("claude", "opus"): "claude-opus-5-5", ("claude", "sonnet"): "claude-sonnet-5-5", ("claude", "haiku"): "claude-haiku-5-5"}
+MODELS = {("claude", "opus"): "claude-opus-5-6", ("claude", "sonnet"): "claude-sonnet-5-6", ("claude", "haiku"): "claude-haiku-5-5"}
 
 
 @dataclass

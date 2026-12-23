@@ -61,11 +61,16 @@ const first = clips[0];
 
 <script is:inline>
   (() => {
-    const video = document.getElementById('demo-video');
+    let video = document.getElementById('demo-video');
     const text = document.getElementById('demo-text');
     const tabs = [...document.querySelectorAll('.demo-tabs [data-clip]')];
     if (!video || !tabs.length) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 2 players, stacked: the last frame stays on screen until the next clip has its 1st one
+    let other = video.cloneNode();
+    for (const name of ['id', 'src', 'poster']) other.removeAttribute(name);
+    other.inert = true;
+    video.after(other);
     let at = 0;
     let raf = 0;
     let held = false;
@@ -88,21 +93,33 @@ const first = clips[0];
       const off = b.getBoundingClientRect().left - row.getBoundingClientRect().left;
       row.scrollTo({ left: row.scrollLeft + off - (row.clientWidth - b.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
       const id = b.dataset.clip;
-      video.poster = `/demo/${id}.png`;
-      video.src = `/demo/${id}.mp4`;
-      video.setAttribute('aria-label', b.dataset.text);
+      const run = play && !held;
+      video.pause();
+      // a click while a clip still loads: the hidden player takes the new clip
+      if (!video.inert) [video, other] = [other, video];
+      const [next, last] = [video, other];
+      const reveal = () => {
+        if (video !== next) return;
+        next.inert = false;
+        last.inert = true;
+      };
+      // a player that may not load ahead (iOS) has 0 frame before play: it is see-through until then
+      next.addEventListener(run ? 'loadeddata' : 'loadedmetadata', reveal, { once: true });
+      next.src = `/demo/${id}.mp4`;
+      next.setAttribute('aria-label', b.dataset.text);
       text.textContent = b.dataset.text;
-      if (play && !held) video.play().catch(() => {});
+      // AbortError: the next click replaced this clip while it loaded
+      if (run) next.play().catch((error) => error.name !== 'AbortError' && reveal());
     };
     const toggle = document.getElementById('demo-toggle');
     if (still) {
       toggle?.remove();
-      video.controls = true;
+      video.controls = other.controls = true;
       tabs.forEach((b, i) => b.addEventListener('click', () => show(i, false)));
       return;
     }
     // the end of a clip: the next tab
-    video.addEventListener('ended', () => show(at + 1, true));
+    for (const player of [video, other]) player.addEventListener('ended', () => show(at + 1, true));
     tabs.forEach((b, i) => b.addEventListener('click', () => show(i, true)));
     // play while in view only; a paused player stays paused when it scrolls back into view
     toggle?.addEventListener('click', () => {
@@ -121,9 +138,9 @@ const first = clips[0];
         video.pause();
         cancelAnimationFrame(raf);
       }
-    }, { threshold: 0.25 }).observe(video);
+    }, { threshold: 0.25 }).observe(video.parentElement);
     // phones: a 120-column terminal needs the whole screen; a tap opens it full screen
-    video.addEventListener('click', () => {
+    video.parentElement.addEventListener('click', () => {
       if (!matchMedia('(max-width: 734px)').matches) return;
       if (video.requestFullscreen) video.requestFullscreen().catch(() => {});
       else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();

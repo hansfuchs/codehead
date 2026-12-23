@@ -129,7 +129,6 @@ function codeLine(ink: string | undefined, lp: Vec): Glyph | null {
   const row = Math.floor((lp[2] + 1) * 9);
   const end = 0.1 + 0.4 * Math.sin(row * 7);
   const yours = ink === 'you';
-
   if (row % 2 && lp[0] < end) return [5, 0.9, yours && (row === 7 || row === 9) ? 'dmon' : ink];
   if (yours && row === 3 && lp[0] > end + 0.04 && lp[0] < end + 0.12) return [5, 1, 'cursor'];
 

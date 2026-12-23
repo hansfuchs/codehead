@@ -81,7 +81,7 @@ def q(question, header, options, multi=False):
 
 
 # ------------------------------------------------------------------ seeded events
-def events(agent: str, steps: list, model="claude-opus-5-5", cost=0.84, prompt=None, frm="owner", to=None, gap=2500):
+def events(agent: str, steps: list, model="claude-opus-5-6", cost=0.84, prompt=None, frm="owner", to=None, gap=2500):
     """Events of 1 finished turn: PROMPT (optional), then STEPS as the host logs them."""
     ev = []
 

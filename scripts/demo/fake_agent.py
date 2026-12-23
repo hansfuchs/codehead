@@ -41,7 +41,8 @@ import uuid
 
 AGENT = os.environ.get("CODEHEAD_AGENT", "agent")
 THREAD = os.environ.get("CODEHEAD_THREAD", "")
-SCRIPT = json.load(open(os.environ["DEMO_SCRIPT"])) if os.environ.get("DEMO_SCRIPT") else {}
+# the scripts name the main checkout: an agent in a worktree works in its own
+SCRIPT = json.loads(open(os.environ["DEMO_SCRIPT"]).read().replace("/home/dev/projects/acme/", os.getcwd() + "/")) if os.environ.get("DEMO_SCRIPT") else {}
 STATE = os.environ.get("DEMO_STATE", "/tmp")
 if not os.access(STATE, os.W_OK):
     # codehead's sandbox makes the home folder read only: the state goes to the temp folder, 1 folder per demo world
@@ -152,7 +153,7 @@ class Cancelled(Exception):
 class Claude:
     def __init__(self):
         self.session = str(uuid.uuid4())
-        self.model = ME.get("model", "claude-opus-5-5")
+        self.model = ME.get("model", "claude-opus-5-6")
         self.inbox = queue.Queue()
         self.responses = {}
         self.resp_cv = threading.Condition()
@@ -185,6 +186,10 @@ class Claude:
                     self.resp_cv.notify_all()
             elif t == "control_request" and v["request"].get("subtype") == "initialize":
                 self.hooks = "hooks" in v["request"]
+                # codehead reads the model list from this answer: the agent cards name the version
+                models = [{"value": name.lower(), "displayName": name, "resolvedModel": f"claude-{name.lower()}-5-6"} for name in ("Opus", "Sonnet")]
+
+                emit({"type": "control_response", "response": {"subtype": "success", "request_id": v["request_id"], "response": {"models": models}}})
             elif t == "control_request" and v["request"].get("subtype") == "interrupt":
                 self.cancel.set()
 
@@ -691,9 +696,17 @@ class Codex(Acp):
             self.note("turn/completed", {"turn": {"id": tid, "status": status, "error": error, "durationMs": int((time.time() - t0) * 1000)}})
 
 
+# the answer when codehead asks `claude -p` for a commit message (the workflow recording's fix)
+COMMIT = """fix(webhook): cap the retry delay at 30 min
+
+- 4^32 overflows a u64: from attempt 32 on the delay was 0
+- saturating math, MAX_DELAY_MS, a test for attempt 40"""
+
 if __name__ == "__main__":
     try:
-        if os.path.basename(sys.argv[0]) == "claude":
+        if "git commit messages" in " ".join(sys.argv):
+            print(json.dumps({"result": COMMIT}))
+        elif os.path.basename(sys.argv[0]) == "claude":
             Claude().run()
         elif os.path.basename(sys.argv[0]) == "codex" and "app-server" in sys.argv[1:]:
             Codex().run()

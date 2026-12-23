@@ -50,8 +50,7 @@
 /* the builder's hues (canvas.rs kind_look): agent and start in text color, 1 hue per other kind */
 .seq-graph,
 .seq-kinds {
-  /* the dark screen's paper and ink: the legend's marks are the graph's marks */
-  --dark-paper: #120700;
+  /* the dark screen's ink: the legend's marks are the graph's marks */
   --dark-ink: #ece0d2;
   --kind-check: #96be6e;
   --kind-if: #c48cc8;
@@ -187,7 +186,7 @@
 }
 .seq-kinds i {
   padding: 0 0.5ch;
-  background: var(--dark-paper);
+  background: var(--dark);
   font-family: var(--mono);
   font-style: normal;
 }

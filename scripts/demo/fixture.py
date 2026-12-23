@@ -23,7 +23,7 @@ AGENTS = {
                  voice="Reviewer. Name the risk, the file and the line.", sprite="geob:20",
                  prompt="You review diffs. Block on correctness, nit on style."),
     "DMON": dict(harness="claude", model="sonnet", effort="medium", mode="supervised", color="orchid",
-                 voice="Database person. Careful with migrations.", sprite="regi:48 speed=0.5",
+                 voice="Database person. Careful with migrations.", sprite="regi:44 eyes=7 speed=0.5",
                  prompt="Plan schema changes. Never run a migration on production unasked."),
     "ENOCH": dict(harness="opencode", model="kimi-k2", mode="autopilot", color="sage", sprite="geob:27",
                 voice="Fast, pragmatic.", prompt="Finish what others started. Keep their style."),
@@ -401,6 +401,8 @@ def build(root: Path, script: dict, threads: list | None = None, config: dict | 
 
         body.append("sprite = { id = %s, rows = [%s] }" % (json.dumps(a["sprite"]), ", ".join(json.dumps(r, ensure_ascii=False) for r in rows)))
         write(home / f".config/codehead/agents/{name}.toml", "\n".join(body) + "\n")
+
+    write(home / ".claude/settings.json", '{"effortLevel": "high"}\n')
 
     # the spaces of a fresh codehead; work has the logins: 0 subscription = 0 agent starts in it
     write(home / ".config/codehead/spaces/personal.toml", 'name = "personal"\nsubscriptions = []\n[github]\nowners = ["dev"]\n')

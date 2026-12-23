@@ -7,14 +7,14 @@ const ways: { view: string; name: string; body: string; good: string[]; when: st
     view: 'inside',
     name: 'You write, agents help',
     body: 'The code stays in your hands. Select a function, press <span class="ways-keys"><kbd>alt</kbd><kbd>m</kbd> <kbd>c</kbd>,</span> and an agent takes that part while you go on.',
-    good: ['a design still open', 'auth, payments, migrations', 'a codebase you want to learn'],
+    good: ['a design still open', 'auth, payments, migrations', 'a codebase you want to own'],
     when: 'Only the typing is left?',
     change: 'Hand it over: <kbd>enter</kbd> on the branch row, pick a new worktree.',
   },
   {
     view: 'outside',
     name: 'Agents write, you decide',
-    body: 'The task leaves your hands. Agents write in their own worktrees, codehead runs your checks, and you read the riskiest changes first.',
+    body: 'Agents write in their own worktrees, codehead runs your checks, and you read the riskiest changes first.',
     good: ['a goal your tests can prove', 'upgrades, renames, codemods', 'several tasks at once'],
     when: 'The diff surprises you?',
     change: 'Take it back: <kbd>e</kbd> on a line opens it in your editor.',
@@ -45,7 +45,4 @@ const ways: { view: string; name: string; body: string; good: string[]; when: st
       </article>
     ))
   }
-</div>
-<div class="sec-text">
-  <p>Weak tests? Write it yourself first. A green check proves only what your tests cover.</p>
 </div>

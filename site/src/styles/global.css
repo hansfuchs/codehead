@@ -41,7 +41,8 @@
   --raise: #e4d2be;
   --hover: #dbc9b6;
   --surface2: #d1beac;
-  --code-bg: #2d1a14;
+  /* the only dark background: lib/ways.ts repeats it for its canvas */
+  --dark: #120700;
   /* text ramp + accent: hansfuchs.dev light. soft on paper 5.3:1, accent on paper 4.9:1 */
   --ink: #3c231c;
   --soft: #6e5249;
@@ -86,11 +87,10 @@
 .seq-graph,
 .install-row {
   color-scheme: dark;
-  --paper: #120700;
+  --paper: var(--dark);
   --raise: #24130a;
   --hover: #362014;
   --surface2: #482f21;
-  --code-bg: #0d0400;
   --ink: #ece0d2;
   --soft: #b09c8a;
   --accent: #cc5c10;
@@ -105,10 +105,6 @@
   --dither-color: var(--ink);
   /* inherited text keeps the page's ink: set it again */
   color: var(--ink);
-}
-.code,
-.term {
-  --paper: #2d1a14;
 }
 
 /* reverse-video surfaces: the dither in paper */
@@ -267,7 +263,7 @@ kbd {
   position: relative;
   margin: 24px 0;
   border: 1px solid var(--line);
-  background: var(--code-bg) !important;
+  background: var(--paper) !important;
 }
 .code pre {
   margin: 0;
@@ -700,7 +696,7 @@ kbd {
   margin: 0;
   padding: 20px;
   overflow-x: auto;
-  background: var(--code-bg);
+  background: var(--paper);
   color: var(--ink);
   font-size: 12.5px;
   line-height: 1.45;
@@ -825,14 +821,23 @@ body {
   color: var(--on-accent);
 }
 .demo-screen {
+  position: relative;
   background: var(--paper);
   line-height: 0;
 }
 .demo-screen video {
+  position: relative;
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
+}
+.demo-screen video + video {
+  position: absolute;
+  inset: 0;
+}
+.demo-screen video:not([inert]) {
+  z-index: 1;
 }
 .demo-foot {
   border-top: 1px solid var(--line);
@@ -951,7 +956,7 @@ html {
   padding: 0 8px;
   background: var(--c);
   /* pastels in both schemes: the dark paper, never the light one */
-  color: #120700;
+  color: var(--dark);
   font-size: 13px;
 }
 

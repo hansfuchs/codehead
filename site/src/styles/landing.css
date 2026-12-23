@@ -328,9 +328,9 @@ crew-strip .strip-line {
   grid-row: 1;
   margin: 4px 4px 4px 0;
   overflow: hidden;
-  background: #120700;
+  background: var(--dark);
   color-scheme: dark;
-  --paper: #120700;
+  --paper: var(--dark);
   --ink: #ece0d2;
   --accent: #cc5c10;
   --attention: #e8cc60;

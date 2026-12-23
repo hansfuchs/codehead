@@ -66,6 +66,10 @@ The new test `a_late_attempt_keeps_the_longest_delay` fails without the fix. All
 
 ```keys
 wait 'message the thread'
+# the bug is on main only
+type "! git switch main"
+key enter
+sleep 2
 type "Find a small bug in this repo and fix it.\n"
 type "Add a test that fails without the fix."
 key ctrl+enter

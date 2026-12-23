@@ -1,6 +1,6 @@
 ---
 label: the prompt
-order: 2
+order: 3
 font: 24
 caption: Paths complete as you type, > opens commands, @ adds an agent. Then ! runs a shell command in the thread, the menu opens yazi.
 ctx: EVA=21000

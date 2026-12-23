@@ -5,7 +5,7 @@ import { renderModel, type Glyph } from './glyph3d.ts';
 import { drawGlyph } from './machines.ts';
 
 const [EVA, HAL, DMON, ENOCH] = [0, 1, 2, 3];
-const ROOM = '#080302';
+const ROOM = '#120700';
 const EMBER = '#e0681c';
 const BONE = '#ece0d2';
 /** Whose code a line of the models is (glyph3d.ts `codeLine`). */
@@ -104,7 +104,7 @@ class WaysLoop extends CrewBase {
     crew.forEach((agent, i) => {
       const turn = (i / crew.length) * 2 * Math.PI;
 
-      if (agent !== undefined) this.#face(ctx, agent, cx + Math.sin(turn) * radius, cy - Math.cos(turn) * radius, radius / 48);
+      if (agent !== undefined) this.#face(ctx, agent, cx + Math.sin(turn) * radius, cy - Math.cos(turn) * radius, radius / 48, time);
     });
     // outside the loop: 1 line down to you
     if (!this.#inside) for (let y = cy + radius + PITCH; y < height - 46; y += PITCH) glyphAt(ctx, 3, cx, y, PITCH, 0.5, EMBER);
@@ -126,6 +126,7 @@ class WaysLoop extends CrewBase {
       const x = Math.round((cx + Math.sin(turn * 2 * Math.PI) * radius) / PITCH) * PITCH;
       const y = Math.round((cy - Math.cos(turn * 2 * Math.PI) * radius) / PITCH) * PITCH;
       if (`${x},${y}` === last) continue;
+
       last = `${x},${y}`;
 
       const behind = (light - turn + 1) % 1;
@@ -148,13 +149,16 @@ class WaysLoop extends CrewBase {
   }
 
   /** The agent's avatar, 14 x 16 dots of DOT css px, its name below. */
-  #face(ctx: CanvasRenderingContext2D, agent: number, x: number, y: number, dot: number) {
+  #face(ctx: CanvasRenderingContext2D, agent: number, x: number, y: number, dot: number, time: number) {
     const { color, name: label } = AGENTS[agent]!;
     const [left, top] = [x - 7 * dot, y - 8 * dot];
+    const frames = this.d!.avatars[agent]!.status.working;
+    // 1.3 s apart: 0 agents move in step
+    const at = this.still ? 0 : Math.floor((time + agent * 1.3) * this.d!.fps) % frames.length;
 
     gap(ctx, x, top - 6, 14 * dot + 12, 16 * dot + 30);
     ctx.fillStyle = color;
-    this.d!.avatars[agent]!.status.working[0]!.forEach((row, r) => {
+    frames[at]!.forEach((row, r) => {
       [...row].forEach((ch, c) => {
         const bits = ch.codePointAt(0)! - 0x2800;
         if (bits <= 0 || bits > 255) return;

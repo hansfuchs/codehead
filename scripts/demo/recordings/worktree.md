@@ -37,7 +37,8 @@ Fixed: refunds now round half to even per line item, not on the total. 12 mercha
 
 ```keys
 wait 'message the thread'
-sleep 1
+# the avatar's entrance is over
+sleep 4
 key alt+t
 wait 'Payout schedules'
 key down

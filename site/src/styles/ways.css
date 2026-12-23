@@ -3,7 +3,7 @@
   margin-inline: calc(50% - 50vw);
   /* the margin's opposite: the text keeps the page's column */
   padding: 88px calc(50vw - 50%) 80px;
-  background: #080302;
+  background: var(--paper);
 }
 .ways {
   display: grid;

@@ -1,7 +1,7 @@
 ---
 label: the core
 sandbox: off
-order: 6
+order: 7
 font: 24
 poster: working
 loop: working 3
@@ -26,7 +26,7 @@ agents EVA · branch fix/stop-the-410-retry-storm · age 1800 · span 300
 
 ```keys
 sleep 0.8
-type "codehead\n"
+type "codehead --view 7c2e91\n"
 wait 'Go ahead\?'
 sleep 1.5
 type "Go ahead."
@@ -45,7 +45,7 @@ sleep 0.6
 type "codehead ctl 7c2e91 '{\"op\":\"ping\"}'\n"
 sleep 3
 shot ping
-type "codehead\n"
+type "codehead --view 7c2e91\n"
 wait 'Want it\?' 150
 sleep 2.5
 shot back

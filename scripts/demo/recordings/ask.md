@@ -1,7 +1,7 @@
 ---
 label: questions
 sandbox: off
-order: 5
+order: 6
 font: 24
 caption: DMON asks the owner 2 questions in the stream: 1 pick, then several.
 ctx: DMON=31000

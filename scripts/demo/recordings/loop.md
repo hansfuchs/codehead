@@ -1,10 +1,11 @@
 ---
 label: the loop
-order: 1
+order: 2
 font: 19
 caption: 1 comment on a line, EVA changes it, codehead runs the tests: red. The ship gate holds, the red check goes back to EVA, the red mark on the file clears.
 ctx: EVA=64000
 sandbox: off
+start: review
 poster: gate
 still: review=green 0,0,1139,956; docs-review=green 0,0,1139,956; docs-gate=gate
 ---
@@ -71,11 +72,12 @@ key alt+2
 sleep 1
 # the branch's commits: the panel's "all changes" row (the default view: uncommitted only)
 click 'all changes'
-sleep 1.5
-shot review
-# the keys to the review: a click on the migration's box head
+sleep 0.5
 click 'migrations/0009_endpoint_disabled\.sql'
-sleep 0.8
+sleep 1.5
+# the video starts here: the clicks above only set the view
+shot review
+sleep 1
 type "n"
 sleep 0.6
 key down 3 0.25
@@ -95,8 +97,7 @@ wait 'is an enum now' 60
 sleep 8
 shot red
 # ship: the gate holds (red tests, unread files)
-click 'UNPUSHED'
-sleep 0.5
+key shift+tab
 key ctrl+.
 sleep 1.2
 shot menu
@@ -107,10 +108,8 @@ sleep 3
 shot gate
 key esc
 sleep 0.6
-# the cursor back on the 1st file: `shot green` is the site's review image
-click '0009_endpoint_disab'
-sleep 0.6
-click 'message the thread'
+key tab 2 0.3
+key esc
 sleep 0.4
 type "make it green"
 sleep 0.5
@@ -121,9 +120,7 @@ wait 'sender\.rs ✗1' 60
 wait 'sender\.rs ✗1' 60 gone
 sleep 2.5
 shot green
-key esc
-sleep 0.5
-click '☐ migrations/0009_endpoint_disabled\.sql'
+key shift+tab 2 0.3
 sleep 0.8
 type "v"
 sleep 2.5
