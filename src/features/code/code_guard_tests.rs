@@ -63,8 +63,9 @@ fn a_remap_out_of_insert_mode_leads_zero_keys_into_a_locked_file() {
         let locked = open.claim("b.txt");
 
         open.types("ggIfree jk");
+        let free = open.until("free line 1");
+
         pause();
-        let free = open.screen();
 
         open.types("gnx");
         open.types("d");

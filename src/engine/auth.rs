@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 use std::io::Read;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
-use std::path::PathBuf;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -54,30 +54,28 @@ pub(crate) fn ensure_keys_dir() -> std::io::Result<PathBuf> {
 /// The owner's key: made once per run dir (a reboot clears it).
 pub(crate) fn owner_key() -> Option<String> {
     let path = ensure_keys_dir().ok()?.join("owner");
-    if let Ok(key) = std::fs::read_to_string(&path)
-        && !key.trim().is_empty()
-    {
-        return Some(key.trim().to_string());
+    if let Some(key) = read_key(&path) {
+        return Some(key);
+    }
+
+    // 2 callers at once: the 2nd waits here, then reads the key of the 1st
+    let _lock = super::lock(&path.with_extension("lock"), true).ok()?;
+
+    if let Some(key) = read_key(&path) {
+        return Some(key);
     }
 
     let key = random_hex()?;
 
-    // 2 processes at once: the 1st write wins, the other reads it
-    match std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&path)
-    {
-        Ok(mut file) => {
-            std::io::Write::write_all(&mut file, key.as_bytes()).ok()?;
-            Some(key)
-        }
-        Err(_) => std::fs::read_to_string(&path)
-            .ok()
-            .map(|key| key.trim().to_string())
-            .filter(|key| !key.is_empty()),
-    }
+    super::write_private(&path, key.as_bytes()).ok()?;
+
+    Some(key)
+}
+
+fn read_key(path: &Path) -> Option<String> {
+    let key = std::fs::read_to_string(path).ok()?;
+
+    Some(key.trim().to_string()).filter(|key| !key.is_empty())
 }
 
 /// The token of AGENT on THREAD, kept for the run dir's life: a host that starts again gives the same one.

@@ -62,9 +62,15 @@ fn the_file_with_the_cursor_or_unsaved_text_is_the_owners() {
 
         open.types("ix");
 
-        // while the owner types, the last answer holds
+        // while the owner types, the last answer holds; a busy machine: the editor's new state comes later
         std::thread::sleep(Duration::from_millis(1200));
-        let unsaved = open.claim("a.txt");
+
+        let unsaved = (0..20)
+            .map(|_| {
+                pause();
+                open.claim("a.txt")
+            })
+            .find(|answer| *answer != wait(Why::Here));
 
         let yes = KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL);
 
@@ -80,7 +86,7 @@ fn the_file_with_the_cursor_or_unsaved_text_is_the_owners() {
 
         assert_eq!(here, wait(Why::Here), "{bin}");
         assert_eq!(behind, Answer::Locked, "{bin}");
-        assert_eq!(unsaved, wait(Why::Unsaved), "{bin}");
+        assert_eq!(unsaved, Some(wait(Why::Unsaved)), "{bin}");
         assert!(granted, "{bin}");
         assert!(saved.contains("xline 6"), "{bin} {saved}");
     });

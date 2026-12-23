@@ -437,12 +437,10 @@ fn host_keys_never_collide_and_a_set_key_drops_the_older_one() {
 #[test]
 fn a_build_without_its_checkout_keeps_notes_in_the_data_dir() {
     let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let gone = crate::infra::fixture::temp_dir("app-dir").join("gone");
 
     assert_eq!(super::values::app_dir_of(here), here);
-    assert_eq!(
-        super::values::app_dir_of(std::path::Path::new("/home/runner/work/codehead/codehead")),
-        crate::engine::data_dir()
-    );
+    assert_eq!(super::values::app_dir_of(&gone), crate::engine::data_dir());
 }
 
 #[test]

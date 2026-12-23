@@ -74,7 +74,9 @@ const SAMPLES: &[(&str, &[&str])] = &[
 
 #[test]
 fn every_language_sample_gets_its_long_comments_only() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/engine/comments/fixtures");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(file!())
+        .with_file_name("fixtures");
 
     for (name, want) in SAMPLES {
         let text = std::fs::read_to_string(dir.join(format!("{name}.txt"))).unwrap();

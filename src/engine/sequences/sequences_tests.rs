@@ -286,7 +286,9 @@ fn slugs_and_titles() {
 /// Built-in steps and sequences name the agent's tool as it is listed now: `sequence`, not `sequence`.
 #[test]
 fn builtin_texts_name_the_sequence_tool() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/engine/sequences/builtin");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(file!())
+        .with_file_name("builtin");
 
     let files = ["steps", "sequences"]
         .iter()
