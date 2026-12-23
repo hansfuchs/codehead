@@ -84,11 +84,16 @@ impl<'site, 'fold> Body<'site, 'fold> {
         self.line(row);
     }
 
-    /// TEXT at the object's column, wrapped.
+    /// TEXT at the object's column, wrapped; each line keeps its indent.
     pub(super) fn deep(&mut self, text: &str, style: Style) {
-        let prefix = self.prefix(2 + VERB);
+        for line in text.replace('\t', "    ").split('\n') {
+            let words = line.trim_start_matches(' ');
+            let indent = (line.len() - words.len()).min(self.room() / 2);
+            let prefix = self.prefix(2 + VERB + indent);
 
-        self.rows.extend(markdown::plain(text, self.site.width, style, &prefix));
+            self.rows
+                .extend(markdown::plain(words, self.site.width, style, &prefix));
+        }
     }
 
     pub(super) fn markdown(&mut self, text: &str) {
@@ -143,7 +148,9 @@ impl<'site, 'fold> Body<'site, 'fold> {
 
     /// The last LIMIT lines of CALL's output; part PART opens its last `MOST`, a longer one links its kept file.
     pub(super) fn output(&mut self, part: usize, call: &Call, limit: usize) {
-        let output = call.whole(&self.site.thread.id);
+        let raw = call.whole(&self.site.thread.id);
+        let formatted = super::json::pretty(&raw);
+        let output: &str = formatted.as_deref().unwrap_or(&raw);
         let open = self.is_open(part, false);
         let most = if open { MOST } else { limit };
 
@@ -205,6 +212,8 @@ impl<'site, 'fold> Body<'site, 'fold> {
 
     /// TEXT at the object's column, its lines after LIMIT behind part PART.
     pub(super) fn long(&mut self, part: usize, text: &str, limit: usize) {
+        let formatted = super::json::pretty(text);
+        let text = formatted.as_deref().unwrap_or(text);
         let count = text.lines().count();
 
         // a rest of 2 lines would cost 1 for its own line

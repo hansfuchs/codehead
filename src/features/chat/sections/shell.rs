@@ -150,7 +150,7 @@ pub(super) fn command(call: &Call, body: &mut Body<'_, '_>) {
     let programs = programs(call.command());
 
     if call.command().is_empty() || programs.is_empty() {
-        let input = serde_json::to_string_pretty(&call.input).unwrap_or_default();
+        let input = super::json::show(&call.input);
 
         body.label("input");
         body.deep(

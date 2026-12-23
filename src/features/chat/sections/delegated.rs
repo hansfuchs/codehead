@@ -111,7 +111,8 @@ fn steps(sub: &Sub, body: &mut Body<'_, '_>) {
 }
 
 fn told(report: &str, body: &mut Body<'_, '_>) {
-    let rows = memo::markdown(report, body.site.width, &body.prefix(2));
+    let fenced = super::json::pretty(report).map(|text| format!("```json\n{text}\n```"));
+    let rows = memo::markdown(fenced.as_deref().unwrap_or(report), body.site.width, &body.prefix(2));
 
     cut_part(body, REST, rows, REPORT);
 }

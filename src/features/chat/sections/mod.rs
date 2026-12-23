@@ -8,6 +8,7 @@ mod diff;
 mod edited;
 mod git;
 mod house;
+mod json;
 mod message;
 mod pace;
 mod prose;

@@ -256,7 +256,12 @@ fn assert_code_blocks(thread: &Thread, open: &HashSet<usize>) {
             dump.contains("▾ ran        Show data") && dump.contains("command") && dump.contains("file.json"),
             "{dump}"
         );
-        assert!(dump.contains("output  1 line") && dump.contains("{\"a\": 1}"), "{dump}");
+
+        // JSON of 1 line: formatted
+        assert!(
+            dump.contains("output  3 lines") && dump.contains("  \"a\": 1\n"),
+            "{dump}"
+        );
         assert!(
             dump.contains("− let a = 1;") && dump.contains("+ let a = 2;") && !dump.contains("─┐"),
             "{dump}"
