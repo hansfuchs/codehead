@@ -511,3 +511,29 @@ pub(crate) fn delete_refused(width: u16, height: u16) -> ratatui::buffer::Buffer
 
     drawn
 }
+
+#[test]
+fn ctrl_r_reads_the_files_again_and_signs_nothing_in() {
+    let dir = dir(
+        "ctrl-r",
+        &[("work", "name = \"work\"\nsubscriptions = [\"claude@work\"]\n")],
+    );
+    let mut tab = SpacesTab::new(dir.clone());
+    let stops = tab.page.as_ref().unwrap().stops().len();
+
+    std::fs::write(
+        dir.join("work.toml"),
+        "name = \"office\"\nsubscriptions = [\"claude@work\"]\n",
+    )
+    .unwrap();
+
+    for _ in 0..stops {
+        tab.key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL));
+
+        assert!(tab.take_sign_in().is_none());
+
+        tab.key(press(KeyCode::Down));
+    }
+
+    assert_eq!(tab.spaces[0].name, "office");
+}

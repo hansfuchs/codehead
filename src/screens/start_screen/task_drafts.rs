@@ -1,6 +1,6 @@
 use crate::features::code::Place;
 
-use super::{App, Draft, Field, Paster, PathBuf, Where, claude, drafts};
+use super::{App, Draft, Field, Paster, PathBuf, claude, drafts};
 
 impl App {
     /// The task as it is now.
@@ -17,6 +17,7 @@ impl App {
             id: self.draft_selection.draft_id.clone(),
             saved: 0,
             place,
+            repo: self.cfg.repo.as_ref().map_or_default(|repo| repo.display().to_string()),
             title: self.compose.title.text(),
             prompt: self.compose.prompt.text(),
             notes: self.note_list.selected.clone(),
@@ -59,24 +60,61 @@ impl App {
     }
 
     /// After every key, paste, click: the task to its draft file, if it changed. 0 title and 0 prompt: 0 file.
-    pub(super) fn backup(&mut self) {
+    /// False: the task is not on disk.
+    pub(super) fn backup(&mut self) -> bool {
         if self.cfg.copy_mode || self.outcome.is_some() {
-            return;
+            return true;
         }
 
         let draft = self.draft();
         let content = draft.content();
         if content == self.draft_selection.draft_saved {
-            return;
+            return true;
         }
 
         if draft.is_empty() {
             drafts::remove(&self.cfg.drafts, &self.draft_selection.draft_id);
         } else if let Err(error) = drafts::save(&self.cfg.drafts, &draft) {
-            self.toast(format!("draft not saved: {error}"), true);
+            self.draft_failed(error);
+            return false;
         }
 
+        self.draft_selection.draft_error = None;
         self.draft_selection.draft_saved = content;
+
+        true
+    }
+
+    /// A draft that is not on disk: the same error shows once, not at each key.
+    fn draft_failed(&mut self, error: String) {
+        if self.draft_selection.draft_error.as_ref() != Some(&error) {
+            self.toast(format!("draft not saved: {error}"), true);
+            self.draft_selection.draft_error = Some(error);
+        }
+    }
+
+    /// The task on screen to disk before something replaces it: its error shows each time. False: it stays on screen.
+    fn backup_now(&mut self) -> bool {
+        self.draft_selection.draft_error = None;
+        self.backup()
+    }
+
+    /// The task on screen stays a draft of its own, the form goes on with a new id. False: the write failed.
+    pub(super) fn keep_draft(&mut self) -> bool {
+        if self.draft().is_empty() {
+            return true;
+        }
+
+        if !self.backup_now() {
+            return false;
+        }
+
+        self.draft_selection.draft_id = drafts::new_id();
+        self.draft_selection.draft_kept = false;
+        self.draft_selection.draft_author.clear();
+        self.draft_selection.drafts = drafts::load(&self.cfg.drafts, &self.draft_selection.draft_id);
+
+        true
     }
 
     /// The thread started: its draft goes.
@@ -123,15 +161,15 @@ impl App {
         self.issues.pick = None;
         self.task_access = super::app_state::TaskAccessState::default();
 
-        self.repository.where_i = if self.cfg.branch.is_some() {
-            self.repository
-                .wheres
-                .iter()
-                .position(|choice| *choice == Where::NewWorktree)
-                .unwrap_or(0)
-        } else {
-            0
-        };
+        self.repository.where_i = 0;
+
+        // `-b` is for the 1st task
+        self.cfg.branch = None;
+        self.compose.sidebar.device = None;
+        self.sequence_selection.agent_sequences.clear();
+        self.sequence_selection.sequence_switch = None;
+        self.draft_selection.place_wanted = None;
+        self.read_where();
 
         self.compose.picks = super::state_initialization::first_picks(&self.cfg.picks, &self.agent_list.agents);
 
@@ -150,13 +188,17 @@ impl App {
     }
 
     /// "n" of the menu: empties the form. The task on screen stays a draft, its file is written already (`backup`).
-    pub(super) fn new_task(&mut self) {
-        self.backup();
+    /// False: the write failed, the task stays on screen.
+    pub(super) fn new_task(&mut self) -> bool {
+        if !self.backup_now() {
+            return false;
+        }
 
         // a new id first: clear_task drops the draft of the id on screen
         self.draft_selection.draft_id = drafts::new_id();
         self.clear_task();
         self.draft_selection.drafts = drafts::load(&self.cfg.drafts, &self.draft_selection.draft_id);
+        true
     }
 
     /// The drafts row's button in focus: 0 view drafts (1+ drafts), 1 save as draft, 2 files.
@@ -179,6 +221,7 @@ impl App {
         }
 
         // every repo, the latest (last) row current
+        self.draft_selection.draft_armed = None;
         self.draft_selection.drafts_repo.i = 0;
         self.draft_selection.drafts_menu = Some((self.draft_selection.drafts.len() - 1, 0));
     }
@@ -191,7 +234,16 @@ impl App {
             return;
         };
 
-        self.draft_selection.draft_id.clone_from(&draft.id);
+        if !self.backup_now() {
+            return;
+        }
+
+        self.draft_selection.draft_id = if open_elsewhere(&draft) {
+            drafts::new_id()
+        } else {
+            draft.id.clone()
+        };
+
         self.draft_selection.draft_kept = draft.kept;
         self.draft_selection.draft_author.clone_from(&draft.author);
         self.compose.title.set_text(&draft.title);
@@ -199,20 +251,55 @@ impl App {
         self.note_list.selected = draft
             .notes
             .iter()
-            .filter(|note| self.note_list.notes.files.contains(note))
+            .filter(|note| !self.cfg.notes.exists() || self.note_list.notes.abs(note).exists())
             .cloned()
             .collect();
-        self.load_choices(&draft);
+        self.issues.pick = None;
+
+        let missing = self.load_repo(&draft).or(self.load_choices(&draft));
+
         self.load_attached(&draft);
         self.compose.target = None;
         self.compose.field = Field::Prompt;
         self.draft_selection.draft_saved = self.draft().content();
         self.draft_selection.drafts = drafts::load(&self.cfg.drafts, &self.draft_selection.draft_id);
-        self.toast(format!("draft loaded: {}", draft.name()), false);
+
+        match missing {
+            Some(text) => self.toast(text, true),
+            None => self.toast(format!("draft loaded: {}", draft.name()), false),
+        }
     }
 
-    /// DRAFT's agents, checkout, access.
-    fn load_choices(&mut self, draft: &drafts::Draft) {
+    /// DRAFT's repo becomes the task's. What is missing of it: the toast's text.
+    fn load_repo(&mut self, draft: &drafts::Draft) -> Option<String> {
+        let current = self.draft();
+        if draft.repo == current.repo && (!draft.repo.is_empty() || draft.place == current.place) {
+            return None;
+        }
+
+        let path = PathBuf::from(&draft.repo);
+        let clone = self
+            .repository
+            .repos
+            .iter()
+            .find(|repo| repo.path == path && !path.exists())
+            .and_then(|repo| repo.url.clone());
+        if draft.repo.is_empty() || (clone.is_none() && !path.exists()) {
+            return Some(format!("the draft is from {}: check the repo", draft.place));
+        }
+
+        self.set_repo(super::repo_pick::Entry {
+            name: draft.place.clone(),
+            path,
+            git: true,
+            clone,
+        });
+
+        None
+    }
+
+    /// DRAFT's agents, checkout, access. A place that is gone: the toast's text.
+    fn load_choices(&mut self, draft: &drafts::Draft) -> Option<String> {
         let picks: Vec<String> = draft
             .picks
             .iter()
@@ -224,18 +311,44 @@ impl App {
             self.compose.picks = picks;
         }
 
-        if let Some(index) = self
-            .repository
-            .wheres
-            .iter()
-            .position(|choice| format!("{choice:?}") == draft.place_choice)
-        {
-            self.repository.where_i = index;
-        }
-
         self.repository.checkout = draft.checkout;
         self.repository.stash = draft.stash;
         self.task_access.own = draft.access.clone();
+        self.cfg.branch = None;
+        self.draft_selection.place_wanted = Some(draft.place_choice.clone()).filter(|place| !place.is_empty());
+
+        let missing = self.take_place();
+        let reading = self
+            .cfg
+            .repo
+            .as_ref()
+            .is_some_and(|repo| self.repository.where_reads.reads(repo));
+        if missing.is_some() && reading {
+            // the branches are not all here yet: `tick` looks again
+            return None;
+        }
+
+        self.draft_selection.place_wanted = None;
+
+        missing
+    }
+
+    /// The where row on the loaded draft's place. Not in the list: the default, and the toast's text.
+    pub(super) fn take_place(&mut self) -> Option<String> {
+        let wanted = self.draft_selection.place_wanted.as_ref()?;
+        let found = self
+            .repository
+            .wheres
+            .iter()
+            .position(|choice| format!("{choice:?}") == *wanted);
+
+        self.repository.where_i = found.unwrap_or(0);
+
+        found.is_none().then(|| {
+            let branch = wanted.trim_start_matches("Branch(\"").trim_end_matches("\")");
+
+            format!("the draft's place is gone: {branch}. Check where the thread works")
+        })
     }
 
     /// DRAFT's lines of the editor, files, sessions.
@@ -266,4 +379,11 @@ impl App {
             })
             .collect();
     }
+}
+
+/// Another running codehead has DRAFT open (its id names the process): both would write 1 file.
+fn open_elsewhere(draft: &Draft) -> bool {
+    let owner = draft.id.split('-').nth(1).and_then(|pid| pid.parse::<u32>().ok());
+
+    !draft.kept && owner.is_some_and(|pid| pid != std::process::id() && crate::infra::process_environ::alive(pid))
 }

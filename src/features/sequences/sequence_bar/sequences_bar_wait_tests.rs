@@ -245,6 +245,7 @@ fn a_step_inside_a_loop_that_went_round_says_its_round() {
 
     bar.nodes[3].branch = Some(crate::engine::sequences::Branch {
         when: Vec::new(),
+        whole: false,
         yes: None,
         otherwise: Some((0, 3)),
     });

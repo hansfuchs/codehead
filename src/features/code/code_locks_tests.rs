@@ -254,3 +254,62 @@ fn a_file_claimed_beside_a_long_run_stays_locked_for_its_edit() {
     assert!(opened && held);
     assert_eq!(locks.locked_in(file()).len(), 0);
 }
+
+#[test]
+fn a_waiting_sweep_keeps_its_earlier_start() {
+    let mut locks = Locks::new();
+    let now = Instant::now();
+    let early = SystemTime::UNIX_EPOCH + seconds(10);
+
+    locks.sweep(dir(), early, now);
+    locks.sweep(dir(), early + seconds(50), now + seconds(1));
+
+    assert_eq!(locks.stale_in(dir())[0].since, Some(early));
+}
+
+/// A slow editor is asked again meanwhile: its answer still ends the wait.
+#[test]
+fn a_slow_answer_counts_for_every_time_it_was_asked() {
+    let mut locks = Locks::new();
+    let now = Instant::now();
+
+    locks.reread(file(), now);
+    let first = locks.due(now, |_| true);
+    let again = locks.due(now + seconds(2), |_| true);
+
+    locks.fresh(&first[0]);
+
+    assert_eq!(again.len(), 1);
+    assert_eq!(locks.stale_in(dir()).len(), 0);
+}
+
+#[test]
+fn a_turn_silent_for_long_is_hidden_and_still_known() {
+    let mut locks = Locks::new();
+    let now = Instant::now();
+    let kira = who("KIRA");
+
+    locks.started(kira.clone(), dir(), now);
+    let wall = locks.turns[0].wall;
+    let later = now + Duration::from_mins(20);
+
+    locks.tick(later);
+    let shown = locks.turns.len();
+    let known = locks.seen(&kira, later).map(|turn| turn.wall);
+
+    locks.tick(later + Duration::from_mins(20));
+    locks.started(kira.clone(), dir(), later);
+    let once = locks.turns.len() + locks.quiet.len();
+
+    assert_eq!((shown, known, once), (0, Some(wall), 1));
+}
+
+#[test]
+fn the_owners_yes_does_not_count_while_the_editor_gives_no_answer() {
+    let mut locks = Locks::new();
+    let claimed = locks.claim(&who("KIRA"), dir(), file(), Owner::default(), Instant::now());
+
+    assert!(claimed.is_err());
+    assert_eq!(locks.ask(dir()).map(|(_, _, ask)| ask.why), Some(Why::Busy));
+    assert!(locks.answerable(dir()).is_none());
+}

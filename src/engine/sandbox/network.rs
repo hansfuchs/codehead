@@ -137,13 +137,13 @@ pub(crate) fn open_proxy_port() -> Option<u16> {
     }
 }
 
-/// A short key of ALLOW: its proxy's name.
-fn key(allow: &Allowlist) -> u64 {
-    use std::hash::{Hash, Hasher};
+/// A short key of VALUE (an allowlist, a key set): its proxy's name.
+pub(super) fn key(value: &impl std::hash::Hash) -> u64 {
+    use std::hash::Hasher;
 
     let mut hasher = std::hash::DefaultHasher::new();
 
-    allow.hash(&mut hasher);
+    value.hash(&mut hasher);
     hasher.finish()
 }
 

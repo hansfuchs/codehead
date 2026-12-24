@@ -4,17 +4,18 @@ use toml_edit::{DocumentMut, Item, Table, value};
 
 use super::{KINDS, Row, TrackersTab, text_index, texts};
 use crate::infra::trackers::{Kind, States};
-use crate::ui::textarea::TextArea;
 
 impl TrackersTab {
     /// Kind to the next (FORWARD) or the one before: the file written at once.
     pub(super) fn cycle_kind(&mut self, forward: bool) {
         let at = KINDS.iter().position(|kind| *kind == self.kind).unwrap_or(0);
         let next = if forward { at + 1 } else { at + KINDS.len() - 1 };
-        let values = self.texts.each_ref().map(TextArea::text);
+        let team = self.texts[0].text();
 
         self.kind = KINDS[next % KINDS.len()];
-        self.texts = texts(self.kind, values.each_ref().map(String::as_str));
+
+        // state names are the old kind's own (a Linear state is no GitHub label)
+        self.texts = texts(self.kind, [&team, "", "", ""]);
         self.check_key();
         self.save();
     }
@@ -33,7 +34,7 @@ impl TrackersTab {
         };
 
         let result = match self.kind {
-            None => remove(&repo),
+            None => remove(&repo, &mut self.removed),
             Some(kind) => write(&repo, kind, self),
         };
 
@@ -62,20 +63,28 @@ impl TrackersTab {
     }
 }
 
-fn remove(repo: &Path) -> Result<String, String> {
+fn remove(repo: &Path, removed: &mut String) -> Result<String, String> {
     let path = crate::infra::trackers::config_path(repo);
     if !path.is_file() {
         return Ok("0 tracker".into());
     }
 
+    *removed = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     std::fs::remove_file(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     Ok("0 tracker: .codehead/tracker.toml removed".into())
 }
 
 fn write(repo: &Path, kind: Kind, tab: &TrackersTab) -> Result<String, String> {
     let path = crate::infra::trackers::config_path(repo);
-    let old = std::fs::read_to_string(&path).unwrap_or_default();
-    let mut doc = old.parse::<DocumentMut>().unwrap_or_default();
+
+    let old = match std::fs::read_to_string(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => tab.removed.clone(),
+        read => read.map_err(|error| format!("{}: {error}", path.display()))?,
+    };
+
+    let mut doc = old
+        .parse::<DocumentMut>()
+        .map_err(|error| format!("{}: {error}", path.display()))?;
     let field = |row: Row| text_index(row).map_or_default(|i| tab.texts[i].text().trim().to_string());
 
     if !doc.get("tracker").is_some_and(Item::is_table) {
@@ -106,7 +115,8 @@ fn write(repo: &Path, kind: Kind, tab: &TrackersTab) -> Result<String, String> {
         std::fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     }
 
-    std::fs::write(&path, doc.to_string()).map_err(|error| format!("{}: {error}", path.display()))?;
+    crate::engine::write_atomic(&path, doc.to_string().as_bytes())
+        .map_err(|error| format!("{}: {error}", path.display()))?;
 
     Ok(format!("{} saved: .codehead/tracker.toml", kind.label()))
 }

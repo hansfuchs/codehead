@@ -16,7 +16,7 @@ use crate::engine::store::{self, Kind};
 use crate::ui::graphics::Preview;
 use crate::ui::theme;
 
-/// An image preview: path, mtime, cols, rows.
+/// An image preview: path, stamp, cols, rows.
 type ImageKey = (PathBuf, u64, u16, u16);
 
 /// Image encodes kept (back and forth between files: 0 new encode).
@@ -259,6 +259,10 @@ mod select_tests;
 #[path = "files_web_tests.rs"]
 mod web_tests;
 
+#[cfg(test)]
+#[path = "files_state_tests.rs"]
+mod state_tests;
+
 mod draw;
 mod draw_helpers;
 mod key;
@@ -272,7 +276,7 @@ pub(crate) use sources::Source;
 #[cfg(test)]
 pub(crate) use sources::agent_files;
 pub(crate) use sources::load;
-use sources::mtime;
+use sources::{mtime, stamp};
 
 mod selection;
 mod text_select;
@@ -302,9 +306,9 @@ struct ImageCacheState {
     image_kick: bool,
 }
 struct TextPreviewState {
-    /// Preview: rows per (path, width, mtime), scroll.
+    /// Preview: rows per (path, width, stamp), scroll.
     cache: HashMap<(PathBuf, u16, u64), std::rc::Rc<Vec<crate::ui::markdown::Row>>>,
-    /// File text for the filter: per (path, mtime), the first 256 KiB.
+    /// File text for the filter: per (path, stamp; a repo file: 0), the first 256 KiB.
     texts: HashMap<(PathBuf, u64), String>,
     scroll: usize,
     /// Preview renders (markdown, code highlight): off the UI thread.

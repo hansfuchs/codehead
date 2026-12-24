@@ -12,7 +12,7 @@ mod sign_in;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 
 use editor::{Editor, Note, PAGE_ROWS, Step};
 pub(crate) use form::{Exit, SpaceForm};
@@ -85,6 +85,13 @@ impl SpacesTab {
         }
 
         self.subs.clear();
+        self.agents = None;
+
+        if self.form.is_some() {
+            self.open = self.spaces.len();
+            return;
+        }
+
         self.open(self.open.min(self.spaces.len()));
     }
 
@@ -99,13 +106,21 @@ impl SpacesTab {
 
     /// Entry AT opens: a space's page (0 input), or the `+ new space` page.
     pub(crate) fn open(&mut self, at: usize) {
+        if at == self.open && self.form.is_some() {
+            return;
+        }
+
         if at != self.open {
             self.rail_note.clear();
         }
 
         self.open = at;
         self.armed = false;
-        self.form = None;
+
+        if let Some(mut form) = self.form.take() {
+            form.cancel();
+        }
+
         self.page = self.spaces.get(at).cloned().map(|space| self.page_of(space));
     }
 
@@ -129,7 +144,7 @@ impl SpacesTab {
     pub(crate) fn enter(&mut self) {
         self.rail_note.clear();
 
-        if self.open >= self.spaces.len() {
+        if self.open >= self.spaces.len() && self.form.is_none() {
             self.form = Some(SpaceForm::new(&self.dir));
         }
     }
@@ -187,6 +202,12 @@ impl SpacesTab {
             let exit = form.key(key);
 
             self.form_ended(exit);
+            return true;
+        }
+
+        if key.code == KeyCode::Char('r') && key.modifiers.contains(KeyModifiers::CONTROL) && !self.holds_esc() {
+            self.reload();
+            self.page.iter_mut().for_each(|page| page.done("reloaded"));
             return true;
         }
 

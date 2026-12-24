@@ -24,20 +24,24 @@ const LOCKFILES: [&str; 12] = [
 
 const SCAN_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// Lines the branch adds against BASE, per path: (line number, text). Untracked files: every line.
-pub(crate) fn added_lines(dir: &Path, base: &str) -> BTreeMap<String, Vec<(u32, String)>> {
-    let diff = git(
-        dir,
-        &["diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", base],
-    );
-    let mut added = parse_added(&diff);
+/// Added lines per path: (line number, text).
+pub(crate) type Added = BTreeMap<String, Vec<(u32, String)>>;
 
-    let untracked = git(dir, &["ls-files", "--others", "--exclude-standard", "-z"]);
+/// Lines the branch adds against BASE, untracked files whole. Err: git failed, so nothing is known.
+pub(crate) fn added_lines(dir: &Path, base: &str) -> Result<Added, String> {
+    let git = |args: &[&str]| crate::infra::git::run(dir, args, None, None);
+    let mut args = vec!["-c", "core.quotePath=false", "diff", "-U0", "--no-renames"];
+
+    args.extend(crate::infra::git::OWN_DIFF);
+    args.extend([base, "--"]);
+
+    let mut added = parse_added(&git(&args)?);
+    let untracked = git(&["ls-files", "--others", "--exclude-standard", "-z"])?;
 
     // regular files only, 0 symlinked parent: a link to a key outside reads 0 of it
     for path in untracked.split('\0').filter(|path| !path.is_empty()) {
         let Some(text) =
-            crate::infra::agent_files::read_regular(dir, path).and_then(|bytes| String::from_utf8(bytes).ok())
+            crate::infra::agent_files::read_head(dir, path).and_then(|bytes| String::from_utf8(bytes).ok())
         else {
             continue;
         };
@@ -47,12 +51,12 @@ pub(crate) fn added_lines(dir: &Path, base: &str) -> BTreeMap<String, Vec<(u32, 
         added.insert(path.to_string(), lines.collect());
     }
 
-    added
+    Ok(added)
 }
 
 /// `+` lines of a `-U0` DIFF with their new line numbers.
-pub(crate) fn parse_added(diff: &str) -> BTreeMap<String, Vec<(u32, String)>> {
-    let mut added: BTreeMap<String, Vec<(u32, String)>> = BTreeMap::new();
+pub(crate) fn parse_added(diff: &str) -> Added {
+    let mut added = Added::new();
     let mut path: Option<String> = None;
     let mut next = 0u32;
 
@@ -63,7 +67,7 @@ pub(crate) fn parse_added(diff: &str) -> BTreeMap<String, Vec<(u32, String)>> {
         if line.starts_with("diff --git ") {
             header = true;
         } else if let Some(name) = line.strip_prefix("+++ ").filter(|_| header) {
-            path = name.strip_prefix("b/").map(String::from);
+            path = crate::infra::git::header_path(name);
         } else if let Some(hunk) = line.strip_prefix("@@ ") {
             header = false;
             next = hunk_start(hunk);
@@ -85,8 +89,19 @@ fn hunk_start(hunk: &str) -> u32 {
         .unwrap_or(1)
 }
 
+/// The scan's own rules. A `.gitleaks.toml` of the branch never chooses what is found in the branch.
+const GITLEAKS_CONFIG: &str = "[extend]\nuseDefault = true\n";
+
+/// Files gitleaks reads its rules from when they are in the scanned folder.
+const GITLEAKS_FILES: [&str; 2] = [".gitleaks.toml", ".gitleaksignore"];
+
 /// gitleaks over ADDED lines only, at their line numbers: a secret the base already had is not the branch's.
-pub(crate) fn secrets(added: &BTreeMap<String, Vec<(u32, String)>>) -> Run {
+pub(crate) fn secrets(added: &Result<Added, String>) -> Run {
+    let added = match added {
+        Ok(added) => added,
+        Err(error) => return Run::skipped(Kind::Secrets, error.clone()),
+    };
+
     if !crate::infra::paths::on_path("gitleaks") {
         return Run::skipped(Kind::Secrets, "gitleaks not installed");
     }
@@ -96,16 +111,7 @@ pub(crate) fn secrets(added: &BTreeMap<String, Vec<(u32, String)>>) -> Run {
         Err(error) => return Run::skipped(Kind::Secrets, error.to_string()),
     };
 
-    // a path git named, relative and below the tree only: never a write outside the scratch dir
-    let plain = |path: &str| {
-        Path::new(path)
-            .components()
-            .all(|part| matches!(part, std::path::Component::Normal(_)))
-    };
-
-    for (path, lines) in added.iter().filter(|(path, _)| plain(path)) {
-        write_sparse(&scratch.join("tree").join(path), lines);
-    }
+    write_tree(&scratch, added);
 
     let report = scratch.join("report.json");
     let mut command = run::low_priority(&scratch, "gitleaks");
@@ -116,6 +122,9 @@ pub(crate) fn secrets(added: &BTreeMap<String, Vec<(u32, String)>>) -> Run {
             "tree",
             "--no-banner",
             "--redact",
+            "--ignore-gitleaks-allow",
+            "--config",
+            "rules.toml",
             "--exit-code",
             "0",
             "--report-format",
@@ -136,8 +145,31 @@ pub(crate) fn secrets(added: &BTreeMap<String, Vec<(u32, String)>>) -> Run {
     }
 }
 
+/// The scan's rules and ADDED as files below `tree` of SCRATCH.
+fn write_tree(scratch: &Path, added: &Added) {
+    // a path git named, relative and below the tree only: never a write outside the scratch dir
+    let plain = |path: &str| {
+        Path::new(path)
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+    };
+
+    // host file: a new scratch dir of codehead, before the scan runs
+    let _ = std::fs::write(scratch.join("rules.toml"), GITLEAKS_CONFIG);
+
+    for (path, lines) in added
+        .iter()
+        .filter(|(path, _)| plain(path) && !GITLEAKS_FILES.contains(&path.as_str()))
+    {
+        write_sparse(&scratch.join("tree").join(path), lines);
+    }
+}
+
 fn secrets_run(report: &str, seconds: f64) -> Run {
-    let findings: Vec<serde_json::Value> = serde_json::from_str(report).unwrap_or_default();
+    let Ok(findings) = serde_json::from_str::<Vec<serde_json::Value>>(report) else {
+        return Run::skipped(Kind::Secrets, "gitleaks: its report cannot be read");
+    };
+
     let markers: Vec<Marker> = findings
         .iter()
         .map(|finding| Marker {
@@ -213,7 +245,7 @@ pub(crate) fn lockfiles_key(dir: &Path, lockfiles: &[String]) -> String {
         path.hash(&mut hasher);
 
         // the agent names and shapes the file: a link or a FIFO never reads
-        crate::infra::agent_files::read_regular(dir, path)
+        crate::infra::agent_files::read_head(dir, path)
             .unwrap_or_default()
             .hash(&mut hasher);
     }
@@ -287,28 +319,51 @@ fn vulnerabilities(dir: &Path, lockfile: &Path) -> Result<BTreeSet<String>, Stri
 
     command.args(["--format", "json", "--lockfile"]).arg(lockfile);
 
-    let output = run::collect_command(command, "osv-scanner", SCAN_TIMEOUT)?;
+    // its stdout apart and uncut: the report is 1 JSON value, the log goes to stderr
+    let output = crate::infra::process::run(command, None, SCAN_TIMEOUT)?;
 
-    if !matches!(output.exit, Some(0 | 1 | 128)) {
-        return Err(format!("osv-scanner failed: {}", last_line(&output.text)));
-    }
-
-    Ok(vulnerability_ids(&output.text))
+    scanned(
+        output.code,
+        &String::from_utf8_lossy(&output.stdout),
+        &String::from_utf8_lossy(&output.stderr),
+    )
 }
 
-/// The ids in osv-scanner's JSON TEXT (log lines before the JSON skipped).
-pub(crate) fn vulnerability_ids(text: &str) -> BTreeSet<String> {
-    let json = text.find('{').map_or("", |start| &text[start..]);
-    let report: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+/// What a finished osv-scanner (exit CODE) found. Err: it failed, or its report cannot be read.
+fn scanned(code: Option<i32>, stdout: &str, stderr: &str) -> Result<BTreeSet<String>, String> {
+    match code {
+        Some(128) => Ok(BTreeSet::new()),
+        Some(0) if stdout.trim().is_empty() => Ok(BTreeSet::new()),
+        Some(0 | 1) => vulnerability_ids(stdout)
+            .filter(|ids| code == Some(0) || !ids.is_empty())
+            .ok_or_else(|| "osv-scanner: its report cannot be read".to_string()),
+        _ => Err(format!("osv-scanner failed: {}", last_line(stderr))),
+    }
+}
 
-    report["results"]
+/// The ids in osv-scanner's JSON TEXT (log lines around the JSON skipped). None: 0 JSON in it.
+pub(crate) fn vulnerability_ids(text: &str) -> Option<BTreeSet<String>> {
+    let start = if text.starts_with('{') {
+        0
+    } else {
+        text.find("\n{")? + 1
+    };
+
+    let report: serde_json::Value = serde_json::Deserializer::from_str(&text[start..])
+        .into_iter()
+        .next()?
+        .ok()?;
+
+    let ids = report["results"]
         .as_array()
         .into_iter()
         .flatten()
         .flat_map(|result| result["packages"].as_array().into_iter().flatten())
         .flat_map(|package| package["vulnerabilities"].as_array().into_iter().flatten())
         .filter_map(|vulnerability| vulnerability["id"].as_str().map(String::from))
-        .collect()
+        .collect();
+
+    Some(ids)
 }
 
 fn failed_tool(kind: Kind, tool: &str, output: &run::Output) -> Run {

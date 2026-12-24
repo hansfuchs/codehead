@@ -2,10 +2,36 @@
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Position;
+use ratatui::style::Modifier;
+
+/// Max. blank columns between a text that is cut and the end of its column.
+const EDGE: usize = 3;
 
 /// Chars of a URL (RFC 3986 unreserved + reserved, `%`).
 fn url_char(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || "-._~:/?#[]@!$&'()*+,;=%".contains(ch)
+}
+
+/// URL without the marks of the text around it; a `)` stays when the URL has its `(`.
+pub(crate) fn trimmed(url: &str) -> &str {
+    let mut url = url;
+
+    loop {
+        let marks = ['.', ',', ';', ':', '>', '"', '\'', ']', '!', '?'];
+        let cut = url.trim_end_matches(marks);
+        let open = cut.matches(')').count() > cut.matches('(').count();
+
+        let cut = if open {
+            cut.strip_suffix(')').unwrap_or(cut)
+        } else {
+            cut
+        };
+        if cut.len() == url.len() {
+            return url;
+        }
+
+        url = cut;
+    }
 }
 
 /// The text of row Y of BUF as chars, 1 per cell (wide chars: their 2nd cell skipped).
@@ -69,6 +95,26 @@ fn at_end(chars: &[char], end: usize) -> bool {
         .all(|ch| ch.is_whitespace() || matches!(ch, '│' | '┃' | '▐' | '█' | '░' | '┆'))
 }
 
+/// The URL of row Y that ends at column END goes on in the next row, whose run starts at column NEXT.
+fn goes_on(buf: &Buffer, y: u16, end: usize, next: usize) -> bool {
+    let area = buf.area;
+    let cell = |x: usize, y: u16| &buf[(area.x + x as u16, y)];
+    let last = cell(end - 1, y);
+    let underlined = |x, y| cell(x, y).modifier.contains(Modifier::UNDERLINED);
+
+    // a link has a look of its own: the rest of it has it too
+    if underlined(end - 1, y) {
+        return underlined(next, y + 1);
+    }
+
+    // plain text: cut only where its column ends (a code block: its background)
+    let room = (end..area.width as usize)
+        .take_while(|&x| cell(x, y).symbol().trim().is_empty() && cell(x, y).bg == last.bg)
+        .count();
+
+    room <= EDGE
+}
+
 /// The URL at AT in BUF, joined with the rows above / below when cut at a row end. Trailing `.,;:)'` drop.
 pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
     let area = buf.area;
@@ -88,7 +134,7 @@ pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
     while start_of_row && yy > area.y && !text.contains("://") {
         let up = row(buf, yy - 1);
         let Some((ps, pe)) = last_run(&up) else { break };
-        if !at_end(&up, pe) {
+        if !at_end(&up, pe) || !goes_on(buf, yy - 1, pe, first_run(&row(buf, yy)).map_or(0, |first| first.0)) {
             break;
         }
 
@@ -111,7 +157,7 @@ pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
         // a URL-like piece (or a cut right after a URL separator) goes on the URL; a new URL or a plain word does not
         let urlish = piece.contains(['/', '?', '=', '&', '#', '%', '_', '~'])
             || text.ends_with(['/', '-', '_', '.', '=', '&', '?', '#']);
-        if piece.contains("://") || !urlish {
+        if piece.contains("://") || !urlish || !goes_on(buf, yy, last_run(&row(buf, yy)).map_or(1, |last| last.1), ns) {
             break;
         }
 
@@ -121,16 +167,9 @@ pub(crate) fn at(buf: &Buffer, at: Position) -> Option<String> {
     }
 
     let i = text.find("https://").or_else(|| text.find("http://"))?;
-    let url = text[i..].trim_end_matches(['.', ',', ';', ':', ')', '\'', ']', '!', '?']);
+    let url = trimmed(&text[i..]);
 
-    // a ( before the URL: a ) in it stays only when the URL has its own (
-    let url = if url.contains('(') {
-        url.to_string()
-    } else {
-        url.trim_end_matches(')').to_string()
-    };
-
-    (url.len() > "https://".len()).then_some(url)
+    (url.len() > "https://".len()).then(|| url.to_string())
 }
 
 #[cfg(test)]

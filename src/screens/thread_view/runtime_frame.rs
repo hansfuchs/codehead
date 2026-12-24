@@ -150,6 +150,7 @@ impl Runtime {
 
         self.dirty |= self.view.poll_merge_sources();
         self.dirty |= self.view.poll_handoff();
+        self.dirty |= self.view.poll_threads_overlay();
     }
 }
 

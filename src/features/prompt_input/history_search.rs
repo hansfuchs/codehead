@@ -245,7 +245,12 @@ fn fish(history: &str) -> Vec<String> {
     history
         .lines()
         .filter_map(|line| line.strip_prefix("- cmd: "))
-        .map(|command| command.replace("\\n", "\n").replace("\\\\", "\\"))
+        // `\\` first: the `\\n` of an escaped `C:\new` holds no line break
+        .map(|command| {
+            let parts: Vec<String> = command.split("\\\\").map(|part| part.replace("\\n", "\n")).collect();
+
+            parts.join("\\")
+        })
         .collect()
 }
 

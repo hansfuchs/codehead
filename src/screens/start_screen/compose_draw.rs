@@ -88,7 +88,7 @@ impl App {
     /// Agent card. Picked: a tint of the agent color, the order right of the name (2+ picks). CUR: the accent pill.
     pub(super) fn draw_card(&self, frame: &mut Frame, area: Rect, agent: &Agent, cur: bool) {
         let color = agents::color(agent.color.as_deref());
-        let order = self.compose.picks.iter().position(|pick| *pick == agent.name);
+        let order = self.start_order(&agent.name);
 
         let title = match order {
             Some(index) if self.compose.picks.len() > 1 => Some(Span::styled(

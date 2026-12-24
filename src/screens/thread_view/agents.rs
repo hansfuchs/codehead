@@ -82,6 +82,7 @@ impl View {
     /// The box order after the members change: new ones at the front when @named, else at the end; each spawns.
     pub(super) fn sync_order(&mut self) {
         let first = self.agents.order.is_empty();
+        let focused = self.focused_agent();
 
         self.agents.order.retain(|name| self.agents.members.contains(name));
 
@@ -90,14 +91,36 @@ impl View {
         }
 
         self.agents.front.retain(|name| !self.agents.members.contains(name));
+        self.keep_focus(focused);
 
         if first {
             self.stream.dirty = true;
         }
     }
 
+    fn focused_agent(&self) -> Option<String> {
+        let focus = self.agents.agents_focus.as_ref()?;
+
+        self.agents.order.get(focus.at).cloned()
+    }
+
+    /// The box's order changed: AGENT, highlighted before, stays it. AGENT gone: 0 armed remove, 0 replace picker.
+    fn keep_focus(&mut self, agent: Option<String>) {
+        let at = agent.and_then(|agent| self.agents.order.iter().position(|name| *name == agent));
+
+        let Some(focus) = self.agents.agents_focus.as_mut() else {
+            return;
+        };
+
+        match at {
+            Some(at) => focus.at = at,
+            None => *focus = super::AgentsFocus::default(),
+        }
+    }
+
     /// NAMED were addressed: to the front of the box; one out of view spawns.
     pub(super) fn bring_front(&mut self, named: &[String]) {
+        let focused = self.focused_agent();
         let shown: HashSet<String> = self
             .agents
             .slots
@@ -109,6 +132,8 @@ impl View {
         for name in named.iter().rev() {
             bring_agent_front(self, name, &shown);
         }
+
+        self.keep_focus(focused);
     }
 
     /// A spawn for 1 agent: an animation no other agent of the thread plays now.

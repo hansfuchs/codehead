@@ -206,7 +206,7 @@ impl Session {
         }
 
         if self.neovim().is_none() {
-            self.run(move |keyboard| reread(keyboard, &stale));
+            self.refresh_helix(stale);
             return;
         }
 
@@ -222,6 +222,19 @@ impl Session {
         let (keyboard, told) = (self.keyboard.clone(), self.told.clone());
 
         self.aside(move |socket| sync_neovim(socket, &keyboard, &told, &stale));
+    }
+
+    /// 1 read again at a time: a slow Helix never gets a line of them.
+    fn refresh_helix(&self, stale: Vec<Stale>) {
+        let known = self.told.clone();
+        if std::mem::replace(&mut told(&known).queued, true) {
+            return;
+        }
+
+        self.run(move |keyboard| {
+            reread(keyboard, &stale);
+            told(&known).queued = false;
+        });
     }
 
     /// The editor has what codehead wants it to have.

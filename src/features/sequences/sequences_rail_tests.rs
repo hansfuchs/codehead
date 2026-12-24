@@ -90,6 +90,25 @@ fn thorough_draws_its_kinds_and_the_else_arc() {
     );
 }
 
+/// A cell goes to the terminal as is: an escape sequence in a repo's sequence would run there.
+#[test]
+fn a_control_character_in_a_label_is_drawn_blank() {
+    let node = crate::engine::sequences::Resolved {
+        title: "a\u{1b}]52;c;eA==\u{7}b".into(),
+        ..Default::default()
+    };
+
+    let row = crate::features::sequences::sequence_bar::rail_row(&node, "○", Style::default());
+    let area = Rect::new(0, 0, 40, 1);
+    let mut buf = Buffer::empty(area);
+
+    draw(&mut buf, area, &[row], &[], None, false, 0);
+    let drawn = text(&buf, area).concat();
+
+    assert!(drawn.contains("]52;c;eA=="), "{drawn:?}");
+    assert!(!drawn.chars().any(char::is_control), "{drawn:?}");
+}
+
 #[test]
 fn a_guest_step_shows_its_agent_as_a_tag() {
     let node = crate::engine::sequences::Resolved {

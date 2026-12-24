@@ -138,24 +138,40 @@ pub(crate) fn authorize(role: &Role, mut request: Value) -> Result<Value, String
     }
 }
 
-/// The token this process sends: an agent's (its env), else the owner's key.
-pub(crate) fn client_token() -> Option<String> {
-    // tests: the owner of their own run dir (an agent's token in the env is another host's)
-    if cfg!(test) {
-        return owner_key();
-    }
+/// KEY: the owner key of the box that runs THREAD's host. None: its host runs here.
+pub(crate) fn keep_box_key(thread: &str, key: Option<&str>) -> Result<(), String> {
+    let path = thread_key_file(thread, "box").ok_or_else(|| format!("{thread}: 0 keys dir"))?;
 
-    std::env::var(TOKEN_VAR)
-        .ok()
-        .filter(|token| !token.is_empty())
+    match key.filter(|key| !key.is_empty()) {
+        Some(key) => {
+            super::write_private(&path, key.as_bytes()).map_err(|error| format!("{}: {error}", path.display()))
+        }
+        None => match std::fs::remove_file(&path) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {error}", path.display())),
+            _ => Ok(()),
+        },
+    }
+}
+
+/// The token this process sends to THREAD's host: an agent's (its env), else the owner key of the host's machine.
+fn client_token(thread: &str) -> Option<String> {
+    // tests: the owner of their own run dir (an agent's token in the env is another host's)
+    let agent = if cfg!(test) {
+        None
+    } else {
+        std::env::var(TOKEN_VAR).ok().filter(|token| !token.is_empty())
+    };
+
+    agent
+        .or_else(|| read_key(&thread_key_file(thread, "box")?))
         .or_else(owner_key)
 }
 
-/// COMMAND with this process's token.
-pub(crate) fn signed(command: &Value) -> Value {
+/// COMMAND to THREAD's host with this process's token.
+pub(crate) fn signed(thread: &str, command: &Value) -> Value {
     let mut command = command.clone();
 
-    if let (Some(fields), Some(token)) = (command.as_object_mut(), client_token()) {
+    if let (Some(fields), Some(token)) = (command.as_object_mut(), client_token(thread)) {
         fields.insert("token".into(), Value::String(token));
     }
 
@@ -163,13 +179,22 @@ pub(crate) fn signed(command: &Value) -> Value {
 }
 
 fn tokens_path(thread: &str) -> Option<PathBuf> {
+    thread_key_file(thread, "json")
+}
+
+/// The file of THREAD with EXTENSION in the keys dir. None: THREAD is not an id.
+fn thread_key_file(thread: &str, extension: &str) -> Option<PathBuf> {
     let safe = !thread.is_empty()
         && thread
             .chars()
             .all(|letter| letter.is_ascii_alphanumeric() || letter == '-');
 
-    safe.then(|| ensure_keys_dir().ok().map(|dir| dir.join(format!("{thread}.json"))))
-        .flatten()
+    safe.then(|| {
+        ensure_keys_dir()
+            .ok()
+            .map(|dir| dir.join(format!("{thread}.{extension}")))
+    })
+    .flatten()
 }
 
 fn read_tokens(path: &std::path::Path) -> BTreeMap<String, String> {

@@ -9,7 +9,12 @@ const MIN_STACKED_HEIGHT: u16 = 20;
 
 impl View {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect) {
+        self.text_preview.select.drawn = false;
         draw_view(self, frame, area);
+
+        if !self.text_preview.select.drawn {
+            self.text_preview.select.forget();
+        }
 
         // the list column on the section bg, as the sidebars
         if !self.files.is_empty() {

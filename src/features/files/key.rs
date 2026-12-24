@@ -1,8 +1,17 @@
-use super::{Act, Entry, KeyCode, KeyEvent, KeyModifiers, PathBuf, View, share, store};
+use super::{Act, Entry, KeyCode, KeyEvent, KeyModifiers, PathBuf, Source, View, share, store};
 
 impl View {
     pub(crate) fn key(&mut self, key: KeyEvent) -> Act {
         key_view(self, key)
+    }
+
+    /// TEXT pasted into the filter. False: it has not the keys.
+    pub(crate) fn paste(&mut self, text: &str) -> bool {
+        if self.filter_input.filtering {
+            change_filter(self, |filter| filter.paste(text));
+        }
+
+        self.filter_input.filtering
     }
 
     fn close_filter(&mut self) {
@@ -16,10 +25,10 @@ fn clear_filter(view: &mut View) {
     view.rebuild();
 }
 
-fn type_in_filter(key: KeyEvent, view: &mut View) {
+fn change_filter(view: &mut View, change: impl FnOnce(&mut crate::ui::textarea::TextArea)) {
     let before = view.filter_input.filter.text();
 
-    view.filter_input.filter.key(key);
+    change(&mut view.filter_input.filter);
 
     if view.filter_input.filter.text() != before {
         view.rebuild();
@@ -42,9 +51,7 @@ fn key_view(view: &mut View, key: KeyEvent) -> Act {
             KeyCode::Enter => view.filter_input.filtering = false,
             KeyCode::Down => view.step(1),
             KeyCode::Up => view.step(-1),
-            _ => {
-                type_in_filter(key, view);
-            }
+            _ => change_filter(view, |filter| _ = filter.key(key)),
         }
 
         return Act::None;
@@ -117,7 +124,13 @@ fn list_key(view: &mut View, key: KeyEvent, armed: Option<std::time::Instant>, p
                 return Act::Toast("S again: commit + push the thread's home repo files".into());
             }
 
-            let paths: Vec<PathBuf> = view.files.iter().map(|entry| entry.path.clone()).collect();
+            // never `Source::Tree`: other threads' and the owner's own files of the repo
+            let paths: Vec<PathBuf> = view
+                .files
+                .iter()
+                .filter(|entry| matches!(entry.source, Source::Agent | Source::Note))
+                .map(|entry| entry.path.clone())
+                .collect();
             let title = store::load(&view.id).map_or_default(|thread| thread.title);
             let run = move || share(&home, &paths, &title).unwrap_or_else(|error| format!("share: {error}"));
 

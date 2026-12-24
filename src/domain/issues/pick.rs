@@ -78,15 +78,25 @@ pub(crate) fn task_text(
         }
     }
 
-    if !images.is_empty() {
-        text.push_str("\nAttachments (read these files):\n");
+    let _ = write!(text, "\nPR description: add `{reference}` so the tracker links the PR.");
 
-        for (url, file) in images {
-            let _ = writeln!(text, "- {} (from {url})", file.display());
-        }
+    if images.is_empty() {
+        return text;
     }
 
-    let _ = write!(text, "\nPR description: add `{reference}` so the tracker links the PR.");
+    text.push_str("\n\nImages:\n");
+
+    for (url, file) in images {
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        let _ = writeln!(text, "- {url} is {name}");
+    }
+
+    // last: the chat reads each line under it as a file
+    let _ = write!(text, "\n{}", crate::domain::chat::ATTACHMENTS);
+
+    for (_, file) in images {
+        let _ = write!(text, "\n- {}", file.display());
+    }
 
     text
 }

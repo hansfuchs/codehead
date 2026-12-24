@@ -61,19 +61,22 @@ fn hunk_line(
     bar(vec![Span::styled(crate::ui::thread_card::fit(&label, inner), style)])
 }
 
-fn conflict_line(width: usize, conflicts: &[String]) -> Line<'static> {
+fn conflict_line(width: usize, step: &str, conflicts: &[String]) -> Line<'static> {
     let files = if conflicts.is_empty() {
         "0 conflicts".to_string()
     } else {
         format!("{} conflicts: {}", conflicts.len(), conflicts.join(", "))
     };
 
+    let head = format!(" {step} stopped ");
+    let rest = width.saturating_sub(head.len());
+
     Line::from(vec![
-        Span::styled(" rebase stopped ", theme::pill()),
+        Span::styled(head, theme::pill()),
         Span::styled(
             crate::ui::thread_card::fit(
-                &format!(" {files} · S: the agents resolve · continue · abort"),
-                width.saturating_sub(16),
+                &format!(" {files} · ctrl+.: the agents resolve · continue · abort"),
+                rest,
             ),
             theme::fg(theme::pal().attention()),
         ),
@@ -479,7 +482,7 @@ fn line_view(view: &View, i: usize) -> Line<'static> {
         Body::Conflict => {
             let conflicts = view.changes.stopped.clone().unwrap_or_default();
 
-            conflict_line(width, &conflicts)
+            conflict_line(width, view.changes.stopped_step(), &conflicts)
         }
         Body::Blank => Line::raw(""),
         Body::Group(group, cat) => group_line(view, width, group, cat),

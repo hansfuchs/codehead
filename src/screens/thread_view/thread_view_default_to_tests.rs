@@ -51,10 +51,10 @@ fn a_message_without_a_name_goes_to_the_agents_of_the_last_one() {
 
     assert_eq!(view.default_to(), ["ada"]);
 
-    // @name of a known agent: the host routes (0 `to`)
+    // @name of a known agent: to that agent (the host brings it in)
     view.agents.names = vec![("cleo".into(), Color::Reset)];
     view.send_prompt("@cleo join");
     let last = view.ops.borrow().last().cloned().unwrap();
 
-    assert!(last["to"].is_null(), "{last:?}");
+    assert_eq!(last["to"], serde_json::json!(["cleo"]), "{last:?}");
 }

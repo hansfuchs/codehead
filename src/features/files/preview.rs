@@ -1,4 +1,4 @@
-use super::{Entry, ImageKey, Path, Preview, Source, View, mtime};
+use super::{Entry, ImageKey, Path, Preview, Source, View, mtime, stamp};
 
 impl View {
     /// The encode of KEY out (the cache, the terminal's kitty store); a new request runs at once.
@@ -157,7 +157,7 @@ fn apply_view(view: &mut View, mut files: Vec<Entry>) -> bool {
 
 /// A shared handle on the cached rows: a frame takes the rows in view only, never a copy of the whole file's.
 fn preview_lines_view(view: &mut View, file: &Path, width: u16) -> Option<std::rc::Rc<Vec<crate::ui::markdown::Row>>> {
-    let key = (file.to_path_buf(), width, mtime(file));
+    let key = (file.to_path_buf(), width, stamp(file));
     if let Some(lines) = view.text_preview.cache.get(&key) {
         return Some(lines.clone());
     }

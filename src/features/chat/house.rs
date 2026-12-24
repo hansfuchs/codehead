@@ -1,5 +1,6 @@
 //! codehead's own checks after a turn (`Kind::Checks`): 1 new item per round, so 0 row further up changes.
 
+use super::note_words::red_words;
 use super::{Item, Level, Note, Thread};
 use crate::engine::checks::{Kind, Run, State};
 
@@ -26,7 +27,16 @@ impl House {
 
     /// A round without its end: its host is gone.
     pub(crate) fn is_lost(&self) -> bool {
-        self.ended > 0 && self.runs.is_empty() || self.is_running() && !crate::engine::checks::alive(self.pid)
+        self.ended > 0 && self.runs.is_empty() || self.is_running() && !self.host_lives()
+    }
+
+    /// Its host still runs: 0 later process with the same pid.
+    fn host_lives(&self) -> bool {
+        // the machine's start is known to the second, and the clock can be set
+        let slack = 60_000;
+        let later = |started| started > self.started + slack;
+
+        crate::engine::checks::alive(self.pid) && !crate::infra::process_environ::started(self.pid).is_some_and(later)
     }
 
     pub(crate) fn red(&self) -> impl Iterator<Item = (usize, &Run)> {
@@ -36,13 +46,11 @@ impl House {
     /// `lint is red`, `lint and tests are red`: the band's 2nd line.
     fn red_sentence(&self) -> String {
         let names: Vec<&str> = self.red().map(|(_, run)| run.kind.label()).collect();
-
-        match names.as_slice() {
-            _ if self.moved => String::new(),
-            [] => String::new(),
-            [one] => format!("{one} {} red", if *one == "tests" { "are" } else { "is" }),
-            [rest @ .., last] => format!("{} and {last} are red", rest.join(", ")),
+        if self.moved || names.is_empty() {
+            return String::new();
         }
+
+        red_words(&names)
     }
 }
 
@@ -153,11 +161,24 @@ fn house_mut(item: &mut Item) -> Option<&mut House> {
 
 /// UNDER without what it said of the checks, with SENTENCE.
 fn with_checks(under: &str, sentence: &str) -> String {
+    let kinds = [
+        Kind::Test,
+        Kind::Lint,
+        Kind::Types,
+        Kind::Format,
+        Kind::Secrets,
+        Kind::Deps,
+    ]
+    .map(Kind::label);
+
+    // `lint, types and tests are red`: its first names are parts of their own
     let of_checks = |part: &&str| {
-        matches!(
-            *part,
-            STILL | "the checks are older than the last edit" | "no check has run yet"
-        ) || part.ends_with(" is red")
+        kinds.contains(part)
+            || matches!(
+                *part,
+                STILL | "the checks are older than the last edit" | "no check has run yet"
+            )
+            || part.ends_with(" is red")
             || part.ends_with(" are red")
     };
 

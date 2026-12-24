@@ -55,20 +55,6 @@ fn rows_of(drawn: &Drawn) -> Vec<String> {
         .collect()
 }
 
-fn turn_end() -> Kind {
-    Kind::TurnEnd {
-        cost: 0.0,
-        input: 0,
-        output: 0,
-        cache_read: 0,
-        cache_write: 0,
-        ctx: 0,
-        window: 0,
-        ms: 1,
-        error: None,
-    }
-}
-
 fn guard_event() -> Event {
     event_of(
         Some("ada"),
@@ -131,7 +117,7 @@ fn the_band_stands_under_the_last_message_of_the_turn() {
         event_of(Some("ada"), Kind::TurnStart),
         status("review", "please read the plan"),
         says("here is the plan"),
-        event_of(Some("ada"), turn_end()),
+        event_of(Some("ada"), turn_end(None)),
     ];
     let rows = rows_of(&drawn_in(Look::Lines, &turn));
     let last = rows.last().unwrap();
@@ -234,4 +220,33 @@ fn a_guard_note_wraps_again_after_a_resize() {
             "{dump}"
         );
     }
+}
+
+#[test]
+fn the_words_name_every_file_author_and_check() {
+    use crate::features::chat::note_words::{edited_by, listed, red_words, unproven_sentence};
+
+    assert_eq!(
+        edited_by("owner: Makefile, src/a.rs:4-6, 10-12, +3 more · @bob: justfile"),
+        (vec!["owner", "@bob"], vec!["Makefile", "a.rs", "justfile"], 3)
+    );
+    assert_eq!(unproven_sentence("tests ✗ 2 failed"), "tests are red");
+    assert_eq!(red_words(&["lint"]), "lint is red");
+    assert_eq!(listed(&["ada", "bob", "eve"]), "ada, bob and eve");
+}
+
+/// "done" on red or old checks says so in its line, before the agent's own words.
+#[test]
+fn a_done_line_shows_what_is_not_verified() {
+    let line = |text: &str| rows_of(&drawn_in(Look::Lines, &[status("done", text)])).join("\n");
+
+    let red = line("shipped · not verified: tests ✗ 2 failed, checks stale");
+    let bare = line("not verified: lint ✗");
+    let running = line("shipped · not verified: checks run");
+    let proven = line("shipped");
+
+    assert!(red.contains("ada is done, but tests are red, the checks are"), "{red}");
+    assert!(bare.contains("ada is done, but lint is red ─"), "{bare}");
+    assert!(running.contains("ada is done: shipped"), "{running}");
+    assert!(proven.contains("ada is done: shipped"), "{proven}");
 }

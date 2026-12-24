@@ -150,3 +150,84 @@ fn up_from_the_first_row_leaves_and_the_rows_draw() {
     assert!(screen.contains("review label"));
     assert!(screen.contains("GitHub saved: .codehead/tracker.toml"));
 }
+
+/// `none` on the way through the kinds: the owner's other keys and comments come back with the next kind.
+#[test]
+fn a_step_over_none_keeps_the_owners_other_keys() {
+    let repo = repo("over-none");
+    let path = crate::infra::trackers::config_path(&repo);
+
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "# ours\nextra = 1\n[tracker]\nkind = \"github\"\n").unwrap();
+    let mut tab = TrackersTab::new();
+
+    tab.set_repo(Some(&repo));
+    press(&mut tab, KeyCode::Left);
+
+    assert!(!path.exists());
+
+    press(&mut tab, KeyCode::Right);
+    let text = file(&repo);
+
+    assert!(text.contains("# ours") && text.contains("extra = 1"), "{text}");
+}
+
+/// A file with a typo stays as it is.
+#[test]
+fn a_broken_tracker_file_is_not_replaced() {
+    let repo = repo("broken");
+    let path = crate::infra::trackers::config_path(&repo);
+
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "[tracker\nkind").unwrap();
+    let mut tab = TrackersTab::new();
+
+    tab.set_repo(Some(&repo));
+    press(&mut tab, KeyCode::Enter);
+
+    assert_eq!(file(&repo), "[tracker\nkind");
+    assert!(tab.error && tab.note.contains("tracker.toml"), "{}", tab.note);
+}
+
+/// Linear's `Done` is no GitHub label: a new kind starts with its own names.
+#[test]
+fn another_kind_drops_the_state_names() {
+    let repo = repo("other-kind");
+    let path = crate::infra::trackers::config_path(&repo);
+
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        "[tracker]\nkind = \"linear\"\nteam = \"ENG\"\n[tracker.states]\nstarted = \"In Progress\"\nreview = \"In Review\"\ndone = \"Done\"\n",
+    )
+    .unwrap();
+
+    let mut tab = TrackersTab::new();
+
+    tab.set_repo(Some(&repo));
+
+    for _ in 0..KINDS.len() {
+        press(&mut tab, KeyCode::Right);
+
+        if tab.kind == Some(Kind::Github) {
+            break;
+        }
+    }
+
+    assert_eq!(tab.kind, Some(Kind::Github));
+    assert!(!file(&repo).contains("Done"), "{}", file(&repo));
+}
+
+#[test]
+fn a_half_typed_key_is_gone_after_another_section() {
+    let mut tab = TrackersTab::new();
+
+    tab.secret = "lin_ha".into();
+    tab.editing = true;
+
+    assert!(tab.holds_esc());
+
+    tab.enter();
+
+    assert_eq!((tab.secret.as_str(), tab.holds_esc()), ("", false));
+}

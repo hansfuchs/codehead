@@ -79,9 +79,11 @@ mod mouse_overlays;
 mod mouse_stream;
 mod outside;
 mod panes;
+mod pending;
 mod prompt_draft;
 mod prompt_submit;
 mod quick_menu;
+mod replace;
 pub(crate) mod runtime;
 mod runtime_frame;
 mod runtime_messages;
@@ -137,7 +139,7 @@ use runtime::to_main;
 pub(crate) use runtime::{code_key_frame, open_1st_frame};
 pub(crate) use runtime::{run, run_with};
 use shell_command::{busiest_checkout, cd_target, git_push, shell};
-use stream_geometry::{back_for, content_cols, drawn_cols, item_ts, top_anchor, word_at};
+use stream_geometry::{back_for, content_cols, cut_columns, drawn_cols, item_ts, top_anchor, word_at};
 use subscription::subscribe;
 
 pub(crate) enum Exit {
@@ -230,13 +232,15 @@ enum Msg {
     /// All live text of an agent so far: (agent, text).
     Live(String, String),
     /// The owner's shell command ended: (command, output, exit code, dir).
-    Shell(String, String, i32, PathBuf),
+    Shell(Box<shell::Logged>),
     /// Shell mode's dir: the thread's checkout with the most line changes.
     ShellCwd(PathBuf),
     /// The log's events before the tail the view opened with (a big log: read in the background).
     Head(Vec<store::Event>),
     /// A 1-off action off the UI thread ended: its toast.
     Toast(String),
+    /// The host refused a sandbox move: the error.
+    SandboxRefused(String),
     /// The poll of the thread's tracker issue (status back, new comments).
     Issue(Box<crate::domain::issues::Poll>),
     /// commit thread / all prepared the commit (checks, staging, message) or failed.
@@ -273,7 +277,7 @@ enum Region {
 }
 
 /// A row of the context menu: a key for the region in focus, a quick command (its id), the shell history search.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Ctx {
     Key(KeyEvent),
     /// A command of the view in focus with 0 key of its own.
@@ -281,6 +285,8 @@ enum Ctx {
     /// A ship step of the changes panel (its index).
     Step(usize),
     Menu(usize),
+    /// This agent does not go on after its usage limit.
+    ResumeOff(String),
     Hist,
 }
 

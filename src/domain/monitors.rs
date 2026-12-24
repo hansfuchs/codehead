@@ -27,17 +27,10 @@ impl Watch {
     }
 }
 
-/// Ends the processes running COMMAND below a codehead host, never the owner's own. Returns the number ended.
-pub(crate) fn kill(command: &str) -> usize {
-    let needle = command
-        .lines()
-        .map(str::trim)
-        .find(|line| line.len() >= 6)
-        .unwrap_or_default();
-    if needle.is_empty() {
-        return 0;
-    }
-
+/// Ends the processes running COMMAND below THREAD's host, never the owner's own. Returns the number ended.
+///
+/// shortcut: 2 agents of 1 thread with the same command: both end. Give a watch its session's pid when that bites.
+pub(crate) fn kill(thread: &str, command: &str) -> usize {
     let Ok(out) = Command::new("ps")
         .args(["-axwwo", "pid=,ppid=,pgid=,command="])
         .stdin(Stdio::null())
@@ -47,7 +40,7 @@ pub(crate) fn kill(command: &str) -> usize {
     };
 
     let table = processes(&String::from_utf8_lossy(&out.stdout));
-    let pids = agent_processes(&table, needle, std::process::id());
+    let pids = agent_processes(&table, command, thread, std::process::id());
 
     for target in targets(&table, &pids) {
         match target {
@@ -116,31 +109,64 @@ pub(crate) fn processes(text: &str) -> Vec<Process> {
         .collect()
 }
 
-/// The pids of TABLE that run NEEDLE below a codehead host. A shell's `eval '…'` holds each `'` of it as `'\''`.
-pub(crate) fn agent_processes(table: &[Process], needle: &str, me: u32) -> Vec<u32> {
-    let quoted = needle.replace('\'', r"'\''");
+/// The parts of COMMAND a `ps` row shows as they are: it has 1 space for many, and `?` for a tab or a line's end.
+fn parts(command: &str) -> Vec<String> {
+    command
+        .split(['\n', '\r', '\t'])
+        .map(|part| part.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|part| !part.is_empty())
+        .collect()
+}
+
+/// ROW runs all PARTS of a command, in order, and 0 more words after the last (`cargo test` is no `cargo test -p x`).
+fn runs(row: &str, parts: &[String]) -> bool {
+    let mut rest = row;
+
+    for part in parts {
+        let Some((_, after)) = rest.split_once(part.as_str()) else {
+            return false;
+        };
+
+        rest = after;
+    }
+
+    rest.trim_start()
+        .chars()
+        .next()
+        .is_none_or(|next| "'\"\\;&|<>)?".contains(next))
+}
+
+/// The pids of TABLE that run COMMAND below THREAD's host. A shell's `eval '…'` holds each `'` of it as `'\''`.
+pub(crate) fn agent_processes(table: &[Process], command: &str, thread: &str, me: u32) -> Vec<u32> {
+    let plain = parts(command);
+    let quoted = parts(&command.replace('\'', r"'\''"));
+
+    // `ls` or `:` is in too many rows
+    if plain.iter().all(|part| part.len() < 6) {
+        return Vec::new();
+    }
 
     table
         .iter()
         .filter(|process| {
             process.pid != me
-                && (process.command.contains(needle) || process.command.contains(&quoted))
+                && (runs(&process.command, &plain) || runs(&process.command, &quoted))
                 && !process.command.starts_with("ps ")
-                && below_host(table, process.pid)
+                && below_host(table, process.pid, thread)
         })
         .map(|process| process.pid)
         .collect()
 }
 
-/// PID has a codehead host among its parents. At most 64 steps: a cycle (a pid reused) never loops.
-fn below_host(table: &[Process], pid: u32) -> bool {
+/// PID has THREAD's codehead host among its parents. At most 64 steps: a cycle (a pid reused) never loops.
+fn below_host(table: &[Process], pid: u32, thread: &str) -> bool {
     let mut current = pid;
 
     for _ in 0..64 {
         let Some(process) = table.iter().find(|process| process.pid == current) else {
             return false;
         };
-        if is_host(process) {
+        if is_host(process, thread) {
             return true;
         }
 
@@ -154,11 +180,11 @@ fn below_host(table: &[Process], pid: u32) -> bool {
     false
 }
 
-fn is_host(process: &Process) -> bool {
+fn is_host(process: &Process, thread: &str) -> bool {
     let mut words = process.command.split_whitespace();
     let program = words.next().unwrap_or_default();
 
-    program.rsplit('/').next() == Some("codehead") && words.next() == Some("host")
+    program.rsplit('/').next() == Some("codehead") && words.next() == Some("host") && words.next() == Some(thread)
 }
 
 pub(crate) fn task_id(output: &Value) -> Option<String> {
@@ -232,7 +258,8 @@ fn parse_watch(now: u64, watches: &mut HashMap<String, Watch>, row: &Value) {
     // without a `timeout` a notice ends it; codex sends 0 notice: 30 min at most, else its host stays up for good
     let timeout = millis(&input["timeout_ms"])
         .or_else(|| background.then(|| millis(&input["timeout"])).flatten())
-        .or((monitor || codex).then_some(1_800_000));
+        .or((monitor || codex).then_some(1_800_000))
+        .filter(|_| input["persistent"].as_bool() != Some(true));
     let expires = timeout.map(|timeout| row["at"].as_u64().unwrap_or(now).saturating_add(timeout));
     if expires.is_some_and(|expires| expires <= now) {
         return;

@@ -73,7 +73,8 @@ pub(super) fn scroll_overview(
 ) -> usize {
     let tab = merge.tab().expect("a tab");
     let held = |row: &super::super::Row| row.stops.iter().any(|(_, _, stop)| Some(*stop) == focus);
-    let first = rows.iter().position(held);
+    let input = rows.iter().position(|row| row.input > 0);
+    let first = input.or_else(|| rows.iter().position(held));
     let total: usize = rows.iter().map(|row| (row.input as usize).max(1)).sum();
 
     let end = first.map_or(0, |i| {

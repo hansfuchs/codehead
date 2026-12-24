@@ -1,3 +1,5 @@
+use crate::infra::gh;
+
 use super::{Frame, Menu, Merge, Rect, Stop, UnicodeWidthStr, shift};
 
 pub(super) fn draw_dropdown(merge: &mut Merge, frame: &mut Frame, focused: bool) {
@@ -56,7 +58,7 @@ pub(super) fn draw_dropdown(merge: &mut Merge, frame: &mut Frame, focused: bool)
 pub(super) fn menu_anchor(merge: &Merge, menu: &Menu) -> Rect {
     let anchor_stop = match menu {
         Menu::Status(..) => Stop::Status,
-        Menu::Mine { thread, comment, .. } => Stop::Comment(*thread, *comment),
+        Menu::Mine { kind, id, .. } => comment_stop(merge, *kind, *id),
         Menu::Labels { .. } => Stop::AddLabel,
     };
 
@@ -69,6 +71,23 @@ pub(super) fn menu_anchor(merge: &Merge, menu: &Menu) -> Rect {
         },
         |(area, _)| *area,
     )
+}
+
+/// Where the comment stands now: a read in between may move it.
+fn comment_stop(merge: &Merge, kind: gh::Kind, id: u64) -> Stop {
+    let threads = merge.tab_ref().and_then(|tab| tab.pr.as_ref()).map(|pr| &pr.threads);
+
+    threads
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .find_map(|(i, thread)| {
+            std::iter::once(&thread.root)
+                .chain(&thread.replies)
+                .position(|comment| comment.kind == kind && comment.id == id)
+                .map(|position| Stop::Comment(i, position))
+        })
+        .unwrap_or(Stop::NewComment)
 }
 
 pub(super) fn menu_content(merge: &Merge, tab: &super::super::Tab, menu: &Menu) -> MenuContent {
@@ -85,7 +104,9 @@ pub(super) fn menu_content(merge: &Merge, tab: &super::super::Tab, menu: &Menu) 
             *cursor,
             String::new(),
         ),
-        Menu::Mine { cur, armed, .. } => comment_menu_content(*cur, *armed),
+        Menu::Mine { cur, armed, .. } => {
+            comment_menu_content(*cur, armed.is_some_and(|at| at.elapsed() < super::super::ARM))
+        }
         Menu::Labels { cur, filter } => label_menu_content(merge, tab, *cur, filter),
     }
 }

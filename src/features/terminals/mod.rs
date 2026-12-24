@@ -17,7 +17,6 @@ pub(crate) use layout::{Layout, SHEET_ROWS, Shape, Wants, has_column, layout};
 use crate::domain::terminals::{self, Terminal, Terminals};
 use crate::infra::config;
 use crate::ui::dissolve::Dissolve;
-use alacritty_terminal::index::Point;
 use ratatui::layout::Rect;
 use std::path::{Path, PathBuf};
 
@@ -51,8 +50,8 @@ pub(crate) enum Outcome {
 enum Drag {
     /// The pane's edge: its place and the shape when the drag began; not MOVED it is a click.
     Size { edge: u16, shape: Shape, moved: bool },
-    /// A selection from here.
-    Text(Point),
+    /// A selection in the output.
+    Text,
     /// The program in the terminal gets the drag.
     Program,
 }
@@ -67,7 +66,8 @@ enum Hit {
     /// `enter` of the end question, `esc`.
     EndIt,
     KeepIt,
-    Again,
+    /// A new try of the terminal with this number.
+    Again(usize),
     Float,
 }
 

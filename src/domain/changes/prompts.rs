@@ -130,7 +130,11 @@ pub(crate) fn files_label(paths: &[String]) -> String {
 }
 /// Blocking: a commit message for DIR's staged diff. WHY: the thread's requests. Empty WHY or ID: 0 thread.
 pub(crate) fn draft_message(id: &str, dir: &Path, why: &str) -> Result<String, String> {
-    let diff = git(dir, &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"])?;
+    let mut args = vec!["diff", "--cached", "-U2"];
+
+    args.extend(crate::infra::git::OWN_DIFF);
+
+    let diff = git(dir, &args)?;
     if diff.trim().is_empty() {
         return Err("0 staged changes".into());
     }

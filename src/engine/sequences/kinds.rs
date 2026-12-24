@@ -60,6 +60,8 @@ pub(crate) enum Kind {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Branch {
     pub when: Vec<(usize, String)>,
+    /// Every fact names a step that is there, and there is at least 1: else nothing holds, the owner decides.
+    pub whole: bool,
     pub yes: Option<usize>,
     pub otherwise: Option<(usize, u32)>,
 }
@@ -236,7 +238,14 @@ pub(super) fn branch(node: &Node, at: &impl Fn(&str) -> Option<usize>, errors: &
         ));
     }
 
-    Branch { when, yes, otherwise }
+    let whole = !when.is_empty() && when.len() == facts.as_ref().map_or(0, BTreeMap::len);
+
+    Branch {
+        when,
+        whole,
+        yes,
+        otherwise,
+    }
 }
 
 /// Errors of the if steps' facts, once every step is resolved: a fact names a step above, of a kind that has it.

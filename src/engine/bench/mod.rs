@@ -16,7 +16,7 @@ mod verdict;
 pub(crate) use checkout::branch_checkouts;
 pub(crate) use config::{Bench, Config};
 pub(crate) use notes::{confirm, nudge};
-pub(crate) use trigger::{after_turn, due, gate_items, request};
+pub(crate) use trigger::{after_turn, due, gate_items, request, running};
 pub(crate) use verdict::{Outcome, pr_rows};
 
 /// What a bench measures. Lower is better for each.

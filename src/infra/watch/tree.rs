@@ -11,7 +11,8 @@ pub(super) const PER_DIR: bool = cfg!(not(target_os = "macos"));
 /// The ignore check of a batch: (work tree, relative paths) → the ignored ones.
 pub(super) type Check<'check> = dyn FnMut(&Path, &[PathBuf]) -> HashSet<PathBuf> + 'check;
 
-/// The dirs of WORK from REL down, without ignored dirs, `.git`, nested repos and links. Verdicts go into the cache.
+/// The dirs of WORK from REL down, without ignored dirs, `.git` and links. Of a nested repo only its top: there its
+/// `.git` can go away. Verdicts go into the cache.
 pub(super) fn tree_dirs(watch: &mut Watch, work: &Path, rel: &Path, check: &mut Check<'_>) -> Vec<PathBuf> {
     let mut kept = Vec::new();
     let mut level = vec![rel.to_path_buf()];
@@ -29,7 +30,7 @@ pub(super) fn tree_dirs(watch: &mut Watch, work: &Path, rel: &Path, check: &mut 
         let verdicts = watch.ignores.entry(work.to_path_buf()).or_default();
 
         for child in &children {
-            verdicts.insert(child.clone(), ignored.contains(child));
+            verdicts.insert(child.clone(), ignored.contains(child) || nested(work, child));
         }
 
         level = children.into_iter().filter(|child| !ignored.contains(child)).collect();
@@ -46,8 +47,17 @@ pub(super) fn tree_dirs(watch: &mut Watch, work: &Path, rel: &Path, check: &mut 
     kept
 }
 
-/// The subdirs of REL in WORK, relative to WORK: 0 link, 0 `.git`, 0 dir with its own `.git`.
+/// REL in WORK is a repo or worktree of its own.
+fn nested(work: &Path, rel: &Path) -> bool {
+    !rel.as_os_str().is_empty() && work.join(rel).join(".git").exists()
+}
+
+/// The subdirs of REL in WORK, relative to WORK: 0 link, 0 `.git`, 0 dir of a nested repo.
 fn child_dirs(work: &Path, rel: &Path) -> Vec<PathBuf> {
+    if nested(work, rel) {
+        return Vec::new();
+    }
+
     let Ok(entries) = std::fs::read_dir(work.join(rel)) else {
         return Vec::new();
     };
@@ -55,7 +65,7 @@ fn child_dirs(work: &Path, rel: &Path) -> Vec<PathBuf> {
     entries
         .flatten()
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .filter(|entry| entry.file_name() != ".git" && !entry.path().join(".git").exists())
+        .filter(|entry| entry.file_name() != ".git")
         .map(|entry| rel.join(entry.file_name()))
         .collect()
 }
@@ -99,7 +109,17 @@ pub(super) fn watch_came(watch: &mut Watch, came: &[PathBuf], check: &mut Check<
         // a known dir's path again: it was removed and made again (a branch switch), its new inode needs a watch
         let no_tree = !watch.trees.contains_key(&work);
         let real_dir = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
-        if no_tree || !real_dir || path.join(".git").exists() || ignored(watch, &work, &rel, check) {
+        if no_tree || !real_dir {
+            continue;
+        }
+
+        // the cache has every nested repo as ignored: only git knows if it is
+        let skip = if nested(&work, &rel) {
+            !check(&work, std::slice::from_ref(&rel)).is_empty()
+        } else {
+            ignored(watch, &work, &rel, check)
+        };
+        if skip {
             continue;
         }
 
@@ -133,6 +153,30 @@ pub(super) fn retree_ops(watch: &mut Watch, paths: &[PathBuf], check: &mut Check
         .collect();
 
     works.into_iter().flat_map(|work| retree(watch, &work, check)).collect()
+}
+
+/// The nested repos in PATHS whose `.git` went away: normal dirs now.
+pub(super) fn freed(paths: &[PathBuf]) -> impl Iterator<Item = PathBuf> {
+    paths
+        .iter()
+        .filter(|path| path.file_name().is_some_and(|name| name == ".git") && !path.exists())
+        .filter_map(|path| path.parent().map(Path::to_path_buf))
+}
+
+/// The ops after lost events: every tree walked again, every dir watched again (it can be a new one with an old name).
+pub(super) fn rescan_ops(watch: &mut Watch, check: &mut Check<'_>) -> Vec<notify::PathOp> {
+    let works: Vec<PathBuf> = watch.trees.keys().cloned().collect();
+    let mut ops = Vec::new();
+
+    for work in works {
+        ops.extend(retree(watch, &work, check));
+
+        let dirs = watch.trees.get(&work).into_iter().flatten();
+
+        ops.extend(dirs.map(|dir| notify::PathOp::watch_non_recursive(dir.clone())));
+    }
+
+    ops
 }
 
 fn retree(watch: &mut Watch, work: &Path, check: &mut Check<'_>) -> Vec<notify::PathOp> {

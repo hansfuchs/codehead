@@ -8,15 +8,20 @@ fn scripts_the_claude_settings_run_are_read_only() {
 
     std::fs::write(home.join("status.sh"), "").unwrap();
     std::fs::write(home.join("hook.sh"), "").unwrap();
+    std::fs::write(home.join("braces.sh"), "").unwrap();
+    std::fs::write(home.join("quoted.sh"), "").unwrap();
     std::fs::write(
         &settings,
-        r#"{"statusLine":{"command":"~/status.sh"},"hooks":{"Stop":[{"hooks":[{"command":"bash \"$HOME/hook.sh\" --x"}]}]}}"#,
+        r#"{"statusLine":{"command":"~/status.sh"},"hooks":{"Stop":[{"hooks":[{"command":"bash \"$HOME/hook.sh\" --x"},{"command":"bash ${HOME}/braces.sh"},{"command":"\"$HOME\"/quoted.sh"}]}]}}"#,
     )
     .unwrap();
 
     let scripts = claude_scripts(&settings, &home);
 
-    assert_eq!(scripts, [home.join("hook.sh"), home.join("status.sh")]);
+    assert_eq!(
+        scripts,
+        ["hook.sh", "braces.sh", "quoted.sh", "status.sh"].map(|name| home.join(name))
+    );
 
     let _ = std::fs::remove_dir_all(&home);
 }

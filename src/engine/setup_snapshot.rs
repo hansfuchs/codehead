@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::engine::store::Thread;
 use crate::infra::sandbox::{Tier, container};
 
-/// The snapshot key of DIR: its repo and its merge-base with the default branch, else HEAD. None: 0 commit.
+/// The snapshot key of DIR: its repo, its merge-base with the default branch (else HEAD), its setup. None: 0 commit.
 pub(crate) fn key_of(dir: &Path) -> Option<String> {
     let git = |args: &[&str]| super::remote::git_in(dir, args).ok().filter(|out| !out.is_empty());
     let base = ["origin/HEAD", "origin/main", "origin/master"]
@@ -17,7 +17,29 @@ pub(crate) fn key_of(dir: &Path) -> Option<String> {
     let repo = crate::domain::threads::repo_root(dir).unwrap_or_else(|| dir.to_path_buf());
     let short: String = base.chars().take(12).collect();
 
-    Some(format!("{}-{short}", super::remote::repo_key(&repo)).to_ascii_lowercase())
+    let setup = container::fnv(setup_of(dir).as_bytes()) & 0xffff_ffff;
+
+    Some(format!("{}-{short}-{setup:08x}", super::remote::repo_key(&repo)).to_ascii_lowercase())
+}
+
+/// What a snapshot of DIR is made from: its image, its setup script.
+/// shortcut: not the files a Dockerfile copies, hash them when a build context changes without its Dockerfile
+fn setup_of(dir: &Path) -> String {
+    let read = |name: &str| crate::infra::agent_files::read_text(dir, name);
+
+    let image = match container::source(dir, &crate::infra::config::container_image()) {
+        container::Source::Image(image) | container::Source::Default(image) => image,
+        container::Source::Dockerfile { file, .. } => file
+            .strip_prefix(dir)
+            .ok()
+            .and_then(|name| read(&name.to_string_lossy()))
+            .unwrap_or_default(),
+    };
+
+    let script = crate::infra::worktree_setup::script(dir, "setup")
+        .map_or_default(|(argv, label, _)| read(&label).unwrap_or_else(|| argv.join(" ")));
+
+    format!("{image}\0{script}")
 }
 
 /// The image tag of KEY's container snapshot.

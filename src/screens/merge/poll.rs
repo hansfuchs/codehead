@@ -25,6 +25,10 @@ fn poll_merge(merge: &mut Merge, visible: bool) -> bool {
         apply_result(merge, result);
     }
 
+    if let Some(tab) = merge.tab() {
+        dirty |= super::key_helpers::reopen(tab);
+    }
+
     if let Some(view) = merge.tab().and_then(|tab| {
         if tab.sub == Sub::Changes {
             tab.changes.as_mut()
@@ -73,27 +77,30 @@ fn read_missing(merge: &mut Merge) {
     }
 }
 
-fn apply_associated_requests(merge: &mut Merge, result: Result<Vec<PrRef>, String>) {
+fn apply_associated_requests(merge: &mut Merge, mut list: Vec<PrRef>, error: Option<String>) {
     merge.assoc_busy = false;
 
-    match result {
-        Ok(list) => {
-            crate::screens::merge::pr_list::remember(&merge.thread_id, &list);
+    // a failed read says nothing about the PRs it did not find: the known ones stay
+    if error.is_some() {
+        let new = list.into_iter().filter(|pr| !merge.prs.contains(pr));
 
-            if list != merge.prs {
-                merge.version += 1;
-            }
-
-            let keep = merge.current().cloned();
-
-            merge.prs = list;
-            merge.cur = keep
-                .and_then(|kept| merge.prs.iter().position(|pr| *pr == kept))
-                .unwrap_or(0);
-            merge.assoc_error = None;
-        }
-        Err(error) => merge.assoc_error = Some(error),
+        list = merge.prs.iter().cloned().chain(new).collect();
     }
+
+    merge.assoc_error = error;
+
+    if list == merge.prs {
+        return;
+    }
+
+    let keep = merge.current().cloned();
+
+    crate::screens::merge::pr_list::remember(&merge.thread_id, &list);
+    merge.version += 1;
+    merge.prs = list;
+    merge.cur = keep
+        .and_then(|kept| merge.prs.iter().position(|pr| *pr == kept))
+        .unwrap_or(0);
 }
 
 fn apply_operation_result(labels: &HashMap<String, Vec<gh::Label>>, pr: &PrRef, op: &Op, tab: &mut Tab) -> String {
@@ -183,8 +190,8 @@ fn apply_result(merge: &mut Merge, result: Res) {
         Res::Pr(pr, read) => {
             apply_pull_request(merge, pr, read);
         }
-        Res::Prs(prs) => {
-            apply_associated_requests(merge, prs);
+        Res::Prs(prs, error) => {
+            apply_associated_requests(merge, prs, error);
         }
         Res::Op(pr, op, done) => {
             let tab = merge.tabs.entry(pr.clone()).or_default();
@@ -197,7 +204,10 @@ fn apply_result(merge: &mut Merge, result: Res) {
                     merge.note = Some(apply_operation_result(&merge.labels, &pr, &op, tab));
                     merge.read(pr);
                 }
-                Err(error) => merge.note = Some(format!("gh: {error}")),
+                Err(error) => {
+                    super::key_helpers::take_back(tab, op);
+                    merge.note = Some(format!("gh: {error}"));
+                }
             }
         }
         Res::Labels(repo, labels) => match labels {

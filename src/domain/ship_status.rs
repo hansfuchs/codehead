@@ -32,8 +32,8 @@ pub(crate) enum End {
     Drafted(String),
     /// Checks passed, every change went to N commits for other threads on the checkout.
     Committed(usize),
-    /// The check failed: its failures went to the agent.
-    CheckFailed,
+    /// The check failed: the message with its failures, empty once a view of the thread sent it to the agent.
+    CheckFailed(String),
     /// A step broke (git, the side model): the error.
     Broke(String),
 }
@@ -76,7 +76,7 @@ impl Status {
                     crate::domain::naming::counted(*others, "commit")
                 )
             }
-            Some((_, End::CheckFailed)) => format!("commit: {} failed · failures sent to the agent", self.check),
+            Some((_, End::CheckFailed(_))) => format!("commit: {} failed · failures sent to the agent", self.check),
             Some((_, End::Broke(error))) => format!("commit: {} failed: {error}", self.step.label()),
         }
     }
@@ -150,6 +150,14 @@ pub(crate) fn take_message(thread: &str) -> Option<String> {
 
         status.ended = Some((*at, End::Drafted(String::new())));
         (!message.is_empty()).then_some(message)
+    })
+}
+
+/// The failures of THREAD's failed check, once: its view sends them to the agent.
+pub(crate) fn take_failures(thread: &str) -> Option<String> {
+    with(|ships| match &mut ships.get_mut(thread)?.ended {
+        Some((_, End::CheckFailed(message))) => Some(std::mem::take(message)).filter(|text| !text.is_empty()),
+        _ => None,
     })
 }
 

@@ -30,6 +30,7 @@ pub(crate) fn owner_fields(thread: &Thread) -> Value {
         "access": thread.access,
         "title_set": thread.owner_choices.title_set,
         "state": thread.state,
+        "unsandboxed": thread.unsandboxed,
     })
 }
 
@@ -41,6 +42,10 @@ pub(crate) fn apply_owner_fields(thread: &mut Thread, fields: &Value) {
 
     if let Ok(access) = serde_json::from_value(fields["access"].clone()) {
         thread.access = access;
+    }
+
+    if let Ok(unsandboxed) = serde_json::from_value(fields["unsandboxed"].clone()) {
+        thread.unsandboxed = unsandboxed;
     }
 
     if let Some(state) = fields["state"].as_str() {
@@ -68,6 +73,8 @@ pub(crate) fn merged(local: &Thread, from_box: &Thread) -> Thread {
     thread.worktree_pending.clone_from(&local.worktree_pending);
     thread.access.clone_from(&local.access);
     thread.state.clone_from(&local.state);
+    thread.unsandboxed.clone_from(&local.unsandboxed);
+    thread.archived_tip.clone_from(&local.archived_tip);
     thread.parent.clone_from(&local.parent);
     thread.relation.clone_from(&local.relation);
     thread.chain.clone_from(&local.chain);

@@ -101,12 +101,17 @@ impl States {
         }
     }
 
-    /// The name of the phase before PHASE (its label goes off when PHASE comes).
-    pub(crate) fn before(&self, phase: super::Phase) -> &str {
-        match phase {
-            super::Phase::Started => "",
-            super::Phase::Review => &self.started,
-            super::Phase::Done => &self.review,
-        }
+    /// The names of the phases before PHASE (their labels go off when PHASE comes: a phase can be left out).
+    pub(crate) fn before(&self, phase: super::Phase) -> Vec<&str> {
+        let names = match phase {
+            super::Phase::Started => vec![],
+            super::Phase::Review => vec![self.started.as_str()],
+            super::Phase::Done => vec![self.started.as_str(), self.review.as_str()],
+        };
+
+        names
+            .into_iter()
+            .filter(|name| !name.is_empty() && *name != self.name(phase))
+            .collect()
     }
 }

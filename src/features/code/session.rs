@@ -101,7 +101,8 @@ impl Session {
 
         worn.palette = Some(palette);
 
-        if worn.write() {
+        // a reload reads the repo's own config too: one written since the start is a new question, not a command to run
+        if worn.write() && super::repo_config::check(&self.dir, self.editor.clone()).is_ok() {
             crate::infra::spawn::reload(self.pty.pid);
         }
     }
@@ -158,7 +159,7 @@ impl Session {
         let now = Instant::now();
         let mut locks = locks();
         let Some((who, file, why)) = locks
-            .ask(self.root())
+            .answerable(self.root())
             .map(|(turn, held, ask)| (turn.who.clone(), held.file.clone(), ask.why))
         else {
             return false;

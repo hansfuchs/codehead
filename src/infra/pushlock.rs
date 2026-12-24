@@ -28,7 +28,7 @@ impl Drop for Guard {
 }
 
 /// FILE locked now (0 wait). False: another process holds it.
-fn try_lock(file: &std::fs::File) -> bool {
+pub(crate) fn try_lock(file: &std::fs::File) -> bool {
     use std::os::fd::AsRawFd;
 
     // SAFETY: flock(2) on an fd FILE owns; the lock ends when FILE closes.

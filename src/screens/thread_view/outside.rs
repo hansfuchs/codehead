@@ -49,10 +49,14 @@ pub(super) fn suspended<B: Backend>(
         cursor::Show
     );
     let _ = terminal::disable_raw_mode();
-    let status = std::process::Command::new(&argv[0])
-        .args(&argv[1..])
-        .envs(env.iter().cloned())
-        .status();
+
+    let status = crate::infra::terminal::sparing_ctrl_c(|| {
+        std::process::Command::new(&argv[0])
+            .args(&argv[1..])
+            .envs(env.iter().cloned())
+            .status()
+    });
+
     let _ = terminal::enable_raw_mode();
     let _ = execute!(
         out,

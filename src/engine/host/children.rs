@@ -11,7 +11,8 @@ impl Host {
             && self.asks.is_empty()
             && self.resume.is_empty()
             && !self.subagents.any()
-            && !self.setup_running;
+            && !self.setup_running
+            && !self.background_runs();
 
         if !idle {
             self.kid.idle_at = None;
@@ -43,7 +44,7 @@ impl Host {
         });
         let lead = thread.agents.first().cloned().unwrap_or_default();
 
-        let (state, agent, text) = match (&self.kid.failed, last) {
+        let (state, agent, text) = match (self.kid.failed.values().next(), last) {
             (Some(failure), _) => ("failed", lead, failure.clone()),
             (None, Some((agent, text))) => ("done", agent, text),
             (None, None) => ("done", lead, "0 text from its agents".into()),
@@ -76,9 +77,18 @@ impl Host {
         self.deliver_later();
     }
 
-    /// Sub-threads of this thread run: the host stays (it holds messages, it watches them).
-    pub(crate) fn has_kids(&self) -> bool {
-        self.thread().is_ok_and(|thread| !thread.kids.is_empty())
+    /// A step's check, the after-turn checks, a bench or a summary of this thread run: their end needs this process.
+    pub(super) fn background_runs(&self) -> bool {
+        self.checks_running > 0
+            || !self.carrying.is_empty()
+            || crate::engine::checks::running(&self.id)
+            || crate::engine::bench::running(&self.id)
+    }
+
+    /// Sub-threads run, or this one did work its parent still waits for: the host stays.
+    pub(super) fn family_waits(&self) -> bool {
+        self.thread()
+            .is_ok_and(|thread| !thread.kids.is_empty() || (thread.of.is_some() && self.kid.turns > 0))
     }
 }
 

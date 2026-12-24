@@ -103,7 +103,12 @@ pub(crate) fn forward_call(id: &str, call: &Call) -> Option<Value> {
     let request = match (call.tool.as_str(), sub) {
         ("git", "push") => json!({"op": "push", "args": args, "agent": call.agent, "cwd": call.cwd}),
         ("git", "fetch" | "pull" | "ls-remote") => {
-            let reply = send(id, &json!({"op": "sync", "remote": remote_name(&call.args)}));
+            let remote = match remote_name(sub, &call.args) {
+                Ok(remote) => remote,
+                Err(error) => return Some(json!({"ok": false, "error": error})),
+            };
+
+            let reply = send(id, &json!({"op": "sync", "remote": remote}));
 
             // synced: the box's git reads the clone's copy of the forge refs
             return (reply["ok"].as_bool() != Some(true)).then_some(reply);
@@ -115,13 +120,11 @@ pub(crate) fn forward_call(id: &str, call: &Call) -> Option<Value> {
     Some(send(id, &request))
 }
 
-/// The 1st word after the subcommand that is not an option, else `origin`.
-pub(crate) fn remote_name(args: &[String]) -> String {
-    args.iter()
-        .skip(1)
-        .find(|arg| !arg.starts_with('-'))
-        .cloned()
-        .unwrap_or_else(|| "origin".into())
+/// The remote that git SUB with ARGS (SUB first) names, else `origin`. Err: an option codehead does not know.
+pub(crate) fn remote_name(sub: &str, args: &[String]) -> Result<String, String> {
+    let named = crate::engine::remote_rules::git_operand(sub, args.get(1..).unwrap_or_default())?;
+
+    Ok(named.unwrap_or_else(|| "origin".into()))
 }
 
 /// REQUEST to the relay of thread ID (the box's end of the upstream socket).

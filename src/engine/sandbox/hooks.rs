@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::infra::agent_files::{inside, read_text, write_inside};
+use crate::infra::branch_pin;
 use crate::infra::sandbox::Policy;
 
 /// The dir in a shared git dir: the sandbox's hooks and their config.
@@ -14,7 +16,7 @@ pub(super) fn attach(checkouts: &[PathBuf], policy: &mut Policy) {
             continue;
         };
 
-        let repo = crate::infra::branch_pin::repo_hooks(checkout, &common);
+        let repo = branch_pin::repo_hooks(checkout, &common);
         let Some(config) = seed(&common, &repo) else {
             continue;
         };
@@ -30,31 +32,43 @@ pub(super) fn attach(checkouts: &[PathBuf], policy: &mut Policy) {
 
 /// The shared git dir of CHECKOUT, its symlinks resolved (git matches `gitdir:` on both).
 fn common_dir(checkout: &Path) -> Option<PathBuf> {
+    super::git::repo_root(checkout)?;
+
     let common = crate::infra::git::line(checkout, &["rev-parse", "--path-format=absolute", "--git-common-dir"])?;
 
     PathBuf::from(common).canonicalize().ok()
 }
 
-/// Writes the sandbox config of COMMON and links each hook of REPO its hooks dir lacks. None: 0 dir made.
+/// Writes the sandbox config of COMMON and a call of each hook of REPO its hooks dir lacks. None: 0 dir made.
 pub(super) fn seed(common: &Path, repo: &Path) -> Option<PathBuf> {
     let hooks = common.join(DIR).join("hooks");
     let config = common.join(DIR).join("config");
     let text = format!("[core]\n\thooksPath = \"{}\"\n", quoted(&hooks));
 
-    std::fs::create_dir_all(&hooks).ok()?;
+    // the agent writes this dir: a link it planted here would lead the host's write out of COMMON
+    let (hooks_rel, config_rel) = (format!("{DIR}/hooks/any"), format!("{DIR}/config"));
 
-    if std::fs::read_to_string(&config).ok().as_deref() != Some(text.as_str()) {
-        std::fs::write(&config, &text).ok()?;
+    inside(common, &hooks_rel)?;
+    std::fs::create_dir_all(&hooks).ok()?;
+    inside(common, &hooks_rel)?;
+
+    if read_text(common, &config_rel).as_deref() != Some(text.as_str()) {
+        write_inside(common, &config_rel, text.as_bytes()).ok()?;
     }
 
-    let names = crate::infra::branch_pin::HOOKS.iter().chain(&["post-checkout"]);
+    let names = branch_pin::HOOKS.iter().chain(&["post-checkout"]);
 
     for name in names {
         let source = repo.join(name);
-        let link = hooks.join(name);
+        let own = hooks.join(name);
 
-        if link.symlink_metadata().is_err() && crate::infra::branch_pin::is_exec(&source) {
-            let _ = std::os::unix::fs::symlink(&source, &link);
+        // the links of an earlier version ran the hook with the wrong `$0`
+        if std::fs::read_link(&own).is_ok_and(|target| target == source) {
+            let _ = std::fs::remove_file(&own);
+        }
+
+        if branch_pin::is_exec(&source) {
+            let _ = branch_pin::write_hook(&own, &format!("#!/bin/sh\n{}", branch_pin::chained(&source)));
         }
     }
 

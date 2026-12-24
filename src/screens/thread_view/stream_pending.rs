@@ -4,8 +4,8 @@ impl View {
         let mut extra: Vec<Line<'static>> = Vec::new();
         let right = self.stream.look == chat::Look::Bubbles;
 
-        for (_, at, err) in &self.prompt.pending {
-            pending_message(&mut extra, right, *at, err.as_deref());
+        for sent in &self.prompt.pending {
+            pending_message(&mut extra, right, sent);
         }
 
         if let Some((new, old, _)) = &self.prompt.queued {
@@ -21,16 +21,18 @@ impl View {
 }
 
 /// A sent message's status below its bubble (the bubble: in the stream, `append_pending`).
-fn pending_message(extra: &mut Vec<Line<'static>>, right: bool, at: std::time::Instant, err: Option<&str>) {
-    let status = match err {
+fn pending_message(extra: &mut Vec<Line<'static>>, right: bool, sent: &super::pending::Pending) {
+    let waited = Duration::from_millis(crate::engine::now_ms().saturating_sub(sent.sent));
+
+    let status = match &sent.error {
         Some(error) => Line::styled(
             format!("send failed: {error}  "),
             Style::default().fg(theme::pal().error()),
         ),
-        None if at.elapsed() > Duration::from_secs(90) => {
+        None if waited > Duration::from_secs(90) => {
             Line::styled("unconfirmed · check the host log before a retry  ", theme::muted())
         }
-        None => Line::styled(format!("sending… {}s  ", at.elapsed().as_secs()), theme::muted()),
+        None => Line::styled(format!("sending… {}s  ", waited.as_secs()), theme::muted()),
     };
 
     extra.push(if right { status.right_aligned() } else { status });

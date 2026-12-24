@@ -17,10 +17,10 @@ fn prune_keeps_the_marks_of_threads_that_are_there() {
 
     let pruned = prune_seen(&mut seen, &threads);
 
-    assert!(pruned);
+    assert_eq!(pruned, ["gone"]);
     assert_eq!(seen.len(), 2);
     assert!(seen.contains_key("listed") && seen.contains_key(&sub));
-    assert!(!prune_seen(&mut seen, &threads), "0 change: 0 write");
+    assert!(prune_seen(&mut seen, &threads).is_empty(), "0 change: 0 write");
 
     let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir(&sub));
 }
@@ -68,4 +68,41 @@ fn the_newest_mark_of_an_open_main_thread_is_the_last_opened() {
     for id in [older, last, archived, sub] {
         let _ = std::fs::remove_dir_all(crate::engine::store::thread_dir(&id));
     }
+}
+
+/// 2 codehead windows: each writes its own mark into the file as it is now, never its old copy of all.
+#[test]
+fn marks_written_at_once_all_stay() {
+    let ids: Vec<String> = (0..8)
+        .map(|i| format!("seen-race-{}-{i}", std::process::id()))
+        .collect();
+
+    std::thread::scope(|scope| {
+        for id in &ids {
+            scope.spawn(|| mark_seen_now(id));
+        }
+    });
+
+    let seen = read_seen();
+
+    assert!(ids.iter().all(|id| seen.contains_key(id)), "{seen:?}");
+}
+
+/// The 64 KB tail of a log starts inside a character: the last item is still found.
+#[test]
+fn the_last_item_is_found_when_the_tail_starts_inside_a_character() {
+    let path = crate::infra::fixture::temp_dir("card-tail").join("events.jsonl");
+    let last = serde_json::to_string(&crate::engine::store::Event {
+        ts: 7,
+        agent: None,
+        kind: crate::engine::store::Kind::Text { text: "done".into() },
+    })
+    .unwrap();
+
+    let found = [0, 1].map(|shift| {
+        std::fs::write(&path, format!("{}{}\n{last}\n", "x".repeat(shift), "ü".repeat(40_000))).unwrap();
+        read_last_item(&path, std::fs::metadata(&path).unwrap().len())
+    });
+
+    assert_eq!(found, [Some(7), Some(7)]);
 }

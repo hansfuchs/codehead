@@ -4,6 +4,7 @@ mod bwrap;
 pub(crate) mod container;
 pub(crate) mod docker;
 mod hidden;
+mod http;
 pub(crate) mod ssh_agent;
 pub(crate) use hidden::{SECRETS, SESSION_ENV, session_sockets};
 mod proxy;
@@ -15,7 +16,8 @@ mod seccomp;
 mod tier;
 mod upstream;
 
-pub(crate) use proxy::{Allowlist, bridge_main, serve_tcp, serve_unix};
+pub(crate) use http::percent_decode;
+pub(crate) use proxy::{Allowlist, bridge_main, local as local_address, serve_tcp, serve_unix};
 pub(crate) use tier::{Tier, current as tier, valid_host, valid_name};
 
 use std::path::{Path, PathBuf};

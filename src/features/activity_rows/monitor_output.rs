@@ -31,6 +31,18 @@ pub(super) struct OutputPane {
     pub(super) chosen: bool,
 }
 
+/// Rows of NEW below what OLD held. By size, not by row count: past `TAIL_BYTES` the count stays about the same.
+fn added_rows(old: Option<&Tail>, new: Option<&Tail>) -> usize {
+    let (Some(old), Some(new)) = (old, new) else {
+        return 0;
+    };
+
+    let added = usize::try_from(new.size.saturating_sub(old.size)).unwrap_or(usize::MAX);
+    let kept = &new.text.as_bytes()[..new.text.len().saturating_sub(added)];
+
+    new.text.lines().count() - String::from_utf8_lossy(kept).lines().count()
+}
+
 impl OutputPane {
     /// PATH: the file to show (None: the box is closed, or the watch has none). True: the text changed.
     pub(super) fn tick(&mut self, path: Option<&str>) -> bool {
@@ -86,15 +98,13 @@ impl OutputPane {
     }
 
     fn show(&mut self, fresh: Option<Tail>) {
-        let before = self.lines.len();
-
         self.lines = fresh
             .as_ref()
             .map_or_default(|end| crate::ui::ansi::to_lines(&printable(&end.text)));
 
         // scrolled up: the rows on screen stay, the new ones come in below
         if self.above > 0 {
-            self.above += self.lines.len().saturating_sub(before);
+            self.above += added_rows(self.shown.as_ref(), fresh.as_ref());
         }
 
         self.shown = fresh;

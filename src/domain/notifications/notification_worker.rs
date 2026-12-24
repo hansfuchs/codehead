@@ -163,6 +163,25 @@ pub(super) fn read_thread(thread: &store::Thread, cache: &mut Cache) {
         cache.replies.insert(thread.id.clone(), (at, reply_notes(thread)));
     }
 }
+/// The cached notes of THREAD under its title and dir of now: a rename changes 0 log.
+pub(super) fn notes_of(thread: &store::Thread, cache: &Cache) -> Vec<Note> {
+    let id = &thread.id;
+    let replies = cache.replies.get(id).into_iter().flat_map(|cached| &cached.1);
+    let logged = cache.logs.get(id).into_iter().flat_map(|log| &log.notes);
+    let dir = thread.work_dir();
+
+    replies
+        .chain(logged)
+        .chain(cache.prs.get(id).into_iter().flatten())
+        .cloned()
+        .map(|note| Note {
+            title: thread.title.clone(),
+            dir: dir.clone(),
+            ..note
+        })
+        .collect()
+}
+
 /// The notes of every thread from the caches (0 read); a change wakes the UI.
 pub(super) fn publish(threads: &HashMap<String, store::Thread>, cache: &Cache) {
     let mut all = cache.system.clone();
@@ -173,20 +192,11 @@ pub(super) fn publish(threads: &HashMap<String, store::Thread>, cache: &Cache) {
     ids.sort_by_key(|id| std::cmp::Reverse(threads[*id].updated));
 
     for id in ids {
-        all.extend(
-            cache
-                .replies
-                .get(id)
-                .into_iter()
-                .flat_map(|cached| cached.1.iter().cloned()),
-        );
+        all.extend(notes_of(&threads[id], cache));
 
         if let Some(log) = cache.logs.get(id) {
-            all.extend(log.notes.iter().cloned());
             last.insert(id.clone(), log.latest);
         }
-
-        all.extend(cache.prs.get(id).into_iter().flatten().cloned());
     }
 
     if let Ok(mut latest) = LAST.get_or_init(|| Mutex::new(HashMap::new())).lock() {

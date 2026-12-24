@@ -10,7 +10,12 @@ pub(crate) fn subscribers_get_live_text_then_chunks_and_wakes() {
 
     // 0 token: refused; the owner's key: subscribed
     writeln!(writer, "{}", json!({"op": "subscribe"})).unwrap();
-    writeln!(writer, "{}", crate::engine::auth::signed(&json!({"op": "subscribe"}))).unwrap();
+    writeln!(
+        writer,
+        "{}",
+        crate::engine::auth::signed("", &json!({"op": "subscribe"}))
+    )
+    .unwrap();
 
     let Ok(Input::Subscribe(subscriber)) = rx.recv_timeout(Duration::from_secs(10)) else {
         panic!("0 subscribe")

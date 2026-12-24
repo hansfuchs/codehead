@@ -1,11 +1,12 @@
 use std::path::Path;
+use std::time::Duration;
 
 use serde_json::json;
 
 use super::relay::{Line, apply_line, changes_files, setup_done};
 use super::upstream::remote_name;
-use super::{Remote, check_read, records, repo_key, start_tier};
-use crate::engine::store::Thread;
+use super::{Remote, check_read, on_box, records, refuse_on_box, repo_key, start_max, start_tier};
+use crate::engine::store::{self, Thread};
 use crate::infra::sandbox::Tier;
 
 fn thread() -> Thread {
@@ -17,6 +18,14 @@ fn thread() -> Thread {
         branch: Some("feat".into()),
         ..Thread::default()
     }
+}
+
+fn stored(title: &str) -> Thread {
+    let thread = Thread::new(title, "", Path::new("/r"), Vec::new());
+
+    thread.save().unwrap();
+
+    thread
 }
 
 #[test]
@@ -94,11 +103,12 @@ fn the_host_git_rpc_reads_only() {
 fn a_fetch_names_its_remote_else_origin() {
     let args = |list: &[&str]| list.iter().map(|arg| (*arg).to_string()).collect::<Vec<_>>();
 
-    assert_eq!(remote_name(&args(&["fetch"])), "origin");
-    assert_eq!(
-        remote_name(&args(&["pull", "--rebase", "upstream", "main"])),
-        "upstream"
-    );
+    let named = |list: &[&str]| remote_name(list[0], &args(list));
+
+    assert_eq!(named(&["fetch"]).unwrap(), "origin");
+    assert_eq!(named(&["pull", "--rebase", "upstream", "main"]).unwrap(), "upstream");
+    assert_eq!(named(&["fetch", "--depth", "1", "origin"]).unwrap(), "origin");
+    assert_eq!(named(&["fetch", "-j", "4"]).unwrap(), "origin");
 }
 
 #[test]
@@ -201,4 +211,109 @@ fn the_box_offset_counts_only_the_box_lines() {
     let stored = crate::engine::store::load("t-offset").and_then(|thread| thread.remote);
 
     assert_eq!(stored.map(|remote| remote.events), Some(line.len() as u64 + 1));
+}
+
+/// The box's host knows only its own owner key: a request to it carries that one, others carry this machine's.
+#[test]
+fn a_request_to_a_box_is_signed_with_the_boxs_key() {
+    use crate::engine::auth::{keep_box_key, owner_key, signed};
+
+    let ping = serde_json::json!({"op": "ping"});
+    let token = |thread: &str| signed(thread, &ping)["token"].as_str().map(String::from);
+
+    keep_box_key("box-key-thread", Some("key-of-the-box")).unwrap();
+
+    assert_eq!(token("box-key-thread").as_deref(), Some("key-of-the-box"));
+    assert_eq!(token("box-key-other"), owner_key());
+
+    keep_box_key("box-key-thread", None).unwrap();
+
+    assert_eq!(token("box-key-thread"), owner_key());
+}
+
+/// The owner took access away while the relay was down: the box has it before its host starts.
+#[test]
+fn the_box_record_takes_the_owners_fields_at_each_start() {
+    let mut local = stored("box-fields");
+    let id = local.id.clone();
+
+    store::update(&id, |record| record.unsandboxed = vec!["ada".into()]).unwrap();
+    local.title = "after".into();
+    local.unsandboxed = Vec::new();
+
+    let new = on_box::box_record(&local, Path::new("/box/tree"), Path::new("/box/clone"), None).unwrap();
+    let on_box_now = store::load(&id).unwrap();
+
+    assert!(!new);
+    assert_eq!((on_box_now.title.as_str(), on_box_now.unsandboxed.len()), ("after", 0));
+
+    std::fs::remove_dir_all(store::thread_dir(&id)).unwrap();
+
+    assert!(on_box::box_record(&local, Path::new("/box/tree"), Path::new("/box/clone"), None).unwrap());
+    assert_eq!(store::load(&id).unwrap().dir, "/box/tree");
+}
+
+/// Fields only this machine writes never come back from the box; an archived thread takes 0 line of it.
+#[test]
+fn a_box_line_keeps_the_archive_and_the_sandbox_choice() {
+    let mut local = thread();
+    let mut from_box = thread();
+
+    local.archived_tip = Some("abc".into());
+    from_box.unsandboxed = vec!["ada".into()];
+
+    let both = records::merged(&local, &from_box);
+
+    assert_eq!(both.archived_tip.as_deref(), Some("abc"));
+    assert_eq!(both.unsandboxed, local.unsandboxed);
+
+    let archived = stored("box-archived");
+
+    store::update(&archived.id, |record| record.state = "archived".into()).unwrap();
+    from_box.setup = Some("pending".into());
+    let line = format!("T {}", serde_json::to_string(&from_box).unwrap());
+
+    apply_line(&archived.id, &line, &mut Vec::new());
+
+    assert_eq!(store::load(&archived.id).unwrap().setup, None);
+}
+
+/// A box made again: its log is shorter than what was copied, the stream starts at 0.
+#[test]
+fn a_shorter_box_log_is_read_from_its_start() {
+    let path = crate::infra::fixture::temp_dir("box-log").join("events.jsonl");
+    let mut offset = 5000;
+
+    std::fs::write(&path, "one\ntwo\n").unwrap();
+
+    assert_eq!(on_box::read_lines(&path, &mut offset), ["one", "two"]);
+    assert_eq!(offset, 8);
+}
+
+#[test]
+fn a_repo_name_without_ascii_letters_still_gives_a_tag() {
+    assert!(repo_key(Path::new("/r/проект")).starts_with("repo-"));
+}
+
+/// The owner never sees a draft or a comment that an agent writes on a box: the tool says so.
+#[test]
+fn drafts_and_review_are_refused_on_a_box() {
+    assert!(refuse_on_box("thread_create", "").is_err());
+    assert!(refuse_on_box("review", "comment").is_err());
+    assert!(refuse_on_box("send", "").is_ok());
+}
+
+/// A provider boots a box first: up to 10 min, then the connect.
+#[test]
+fn a_provider_gets_the_time_its_boot_may_take() {
+    let started = |label: &str| {
+        let thread = stored("box-wait");
+
+        store::update(&thread.id, |record| record.sandbox = Some(label.into())).unwrap();
+        start_max(&thread.id)
+    };
+
+    assert!(started("provider:e2b").unwrap() > Duration::from_mins(10));
+    assert_eq!(started("ssh:box"), Some(Duration::from_secs(90)));
+    assert_eq!(started("os"), None);
 }

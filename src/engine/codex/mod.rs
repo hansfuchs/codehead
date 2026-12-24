@@ -55,6 +55,8 @@ struct State {
     thread: Option<String>,
     /// The running turn's id (`turn/interrupt` needs it).
     turn: Option<String>,
+    /// A stop came while `turn/start` was on its way: the turn ends as soon as its id is known.
+    stop: bool,
     busy: bool,
     queue: VecDeque<String>,
     /// Open asks: our id → the app server's JSON-RPC id, the kind.
@@ -62,7 +64,8 @@ struct State {
     /// Tool items of the running turn: item id → (name, input), for asks on them.
     items: HashMap<String, (String, Value)>,
     /// Token totals of the thread: at the running turn's start, the last seen.
-    base: TurnUse,
+    /// Base None: a resumed thread, its first total counts the turns before this session.
+    base: Option<TurnUse>,
     total: TurnUse,
     ctx: u64,
     window: u64,
@@ -238,7 +241,7 @@ fn state(stdin: Sender<String>, setup: Setup, name: String, tx: Sender<(String, 
         queue: VecDeque::new(),
         asks: HashMap::new(),
         items: HashMap::new(),
-        base: TurnUse::default(),
+        base: Some(TurnUse::default()),
         total: TurnUse::default(),
         ctx: 0,
         window: 0,
@@ -249,6 +252,7 @@ fn state(stdin: Sender<String>, setup: Setup, name: String, tx: Sender<(String, 
         name,
         pid: 0,
         dead: false,
+        stop: false,
     }
 }
 
@@ -319,16 +323,17 @@ impl super::harness::Driver for Conn {
             state.send(&json!({"id": rpc, "result": result}))?;
         }
 
-        state.queue.clear();
+        let busy = state.busy;
 
-        match (state.thread.clone(), state.turn.clone()) {
-            (Some(thread), Some(turn)) => state.request(
-                "turn/interrupt",
-                &json!({"threadId": thread, "turnId": turn}),
-                Pending::Interrupt,
-            ),
-            _ => Ok(()),
+        super::rpc_transport::drop_queue(&mut *state, busy);
+
+        if let Some(turn) = state.turn.clone() {
+            return state.stop_turn(&turn);
         }
+
+        state.stop = busy;
+
+        Ok(())
     }
 
     fn host_allows(&self) -> bool {
@@ -391,3 +396,7 @@ impl super::rpc_transport::Protocol for State {
         State::out(self, output);
     }
 }
+
+#[cfg(test)]
+#[path = "codex_stop_tests.rs"]
+mod stop_tests;

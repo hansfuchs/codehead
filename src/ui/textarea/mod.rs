@@ -252,31 +252,6 @@ pub(crate) fn without_empty_items(text: &str) -> &str {
     rest
 }
 
-/// `CODEHEAD_KEYLOG=<file>`: logs every key, for a report on keys the terminal sends in an unexpected way.
-fn keylog(key: &KeyEvent, now: Instant) {
-    static LOG: std::sync::OnceLock<Option<(std::sync::Mutex<std::fs::File>, Instant)>> = std::sync::OnceLock::new();
-
-    let log = LOG.get_or_init(|| {
-        let path = std::env::var_os("CODEHEAD_KEYLOG").filter(|path| !path.is_empty())?;
-        let file = std::fs::OpenOptions::new().create(true).append(true).open(path).ok()?;
-
-        Some((std::sync::Mutex::new(file), now))
-    });
-
-    if let Some((file, t0)) = log
-        && let Ok(mut file) = file.lock()
-    {
-        use std::io::Write;
-        let _ = writeln!(
-            file,
-            "{:>8.1}ms {:?} {:?}",
-            now.saturating_duration_since(*t0).as_secs_f64() * 1000.0,
-            key.code,
-            key.modifiers
-        );
-    }
-}
-
 fn cw(character: char) -> usize {
     character.width().unwrap_or(0)
 }

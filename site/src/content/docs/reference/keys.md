@@ -153,7 +153,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 | `ctrl+.` → `i` | interrupt the running turns |
 | `ctrl+.` / menu → IDE on the worktree | the code tab; 0 editor for it: the IDE (setting `editor`) on the thread's worktree, the window that has it open, else a new one (several repos: a picker) |
 | `pgup` `pgdn`, `shift+↑↓`, wheel | scroll the stream |
-| `F1`-`F5`, `alt+1`-`alt+5` | code / changes / chat / merge / files (the view bar on the top row), the keys go with it. The editor keeps `F2`-`F5`: use `alt+2`-`alt+5` there |
+| `F1`-`F5`, `alt+1`-`alt+5` | code / changes / chat / merge / files (the view bar on the top row), the keys go with it. |
 | `ctrl+.` → `\` | changes view: the chat on its right on / off (from 160 columns; on by default) |
 | `ctrl+f` | the search box above the prompt: the chat's messages, notes, shell, tool calls; `enter` / `↑` the next older match, `shift+enter` the next newer one (both wrap), `↓` the agents (with 2 or more; `←→` or a click: only its messages), `esc` closes. Another view: its search |
 | `tab` → the agents box, a click on an agent | the agents box (above the prompt, chat tab) has the keys: `←` `→` an agent, its menu right above its name (a click on a row runs it, a click on the agent again or out of the menu closes it): `sequence` (that agent's sequence box), `remove` (`d d`, or `enter` twice), `replace with` (an agent off the thread takes over, its sequence too); `1`-`3` pick a row, `esc` / `tab` back to the prompt |
@@ -164,7 +164,7 @@ With 1 [space](/docs/concepts/spaces/) or more:
 
 ## Changes view
 
-The classifier (setting `classify`; empty: the 1st installed harness on its side model;
+The classifier (setting `classify`; empty: the lead agent's harness, else the 1st installed one, on its side model;
 Claude Code or Codex) sorts the files into levels: critical (security, money, important
 business logic), high, medium, low. The same call groups the files that do 1 thing, in reading
 order, with a title + why per group and a why per file. It runs in the background (`classifying…`),
@@ -244,7 +244,7 @@ The old HEAD stays at `refs/codehead/uncommit/<thread>` (with a reflog: older un
 | `v` on a comment | resolved (it leaves the file view) |
 | `ctrl+.` → `C` | the comment (`ctrl+.` → every comment: all): 1 row (`+n lines`) / its whole text |
 | `ctrl+enter` (`⌘enter`, `alt+enter`) | send the open comments not sent yet as 1 message to the lead (`id [severity] file:line by author`: text each); they stay open until resolved |
-| `m` | the commit message (panel): `ctrl+g` drafts it from the staged diff (setting `rank` model), `ctrl+enter` commits (the keys go back to the review: panel `ctrl+.` → `p` `p` pushes), `esc` leaves it |
+| `m` | the commit message (panel): `ctrl+g` drafts it from the staged diff (setting `commit` model), `ctrl+enter` commits (the keys go back to the review: panel `ctrl+.` → `p` `p` pushes), `esc` leaves it |
 | `tab` → the repo tabs, `↑` on the 1st row | the repo tabs (several checkouts): `←→` a checkout |
 | panel `ctrl+.` → **ship** | the ship steps valid now, each with its state and its letter (`p` push, `t` push up to the picked commit, `b` fetch + rebase, `o` / `O` the agents open the PR / a draft, `g` push + `gh pr create`, `u` update the PR, `i` its description, `M` merge, `l` the CI log, `f` the whole ship; outward: the letter twice), right of the panel; `↑↓` `j` `k`, `enter` runs, an outward step asks first (`enter enter`), `esc` closes. Steps: push (`git push -u origin HEAD`, `n ahead`) · push up to the newest picked commit (its older unpushed commits go along; a question lists them first) · fetch + rebase on the base (`origin/<default>`, `n behind`) · push + open the pull request (`gh pr create --fill`) · merge the PR when its checks pass (`gh pr merge --squash --auto`, `✓ ✗ ●`) · CI failed: the latest failed run's log (last 150 lines) to the agents of your last message. A rebase stopped on conflicts: only its steps: the agents resolve · continue · abort |
 | `ctrl+.` → `V` | the reviewer (setting `review`) reads the uncommitted diff (not in a commit or "all changes"): findings show under their line (`⚠ severity · title`) |

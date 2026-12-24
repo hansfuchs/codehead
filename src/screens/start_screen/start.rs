@@ -194,42 +194,78 @@ pub(crate) fn target_label(target: &Target) -> String {
     }
 }
 
+/// The newest stash of REPO; "": none.
+fn stash_top(repo: &str) -> String {
+    Command::new("git")
+        .args(["-C", repo, "rev-parse", "--quiet", "--verify", "refs/stash"])
+        .stdin(Stdio::null())
+        .output()
+        .map_or_default(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+fn run(argv: &[String]) -> Result<(), String> {
+    match Command::new(&argv[0])
+        .args(&argv[1..])
+        // git's own words, not a translation: `would be overwritten` below
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .output()
+    {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(format!(
+            "{}: {}",
+            argv.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        )),
+        Err(error) => Err(format!("{}: {error}", argv.join(" "))),
+    }
+}
+
 fn prepare_target(start: &Start, plan: &Plan) -> Result<(), String> {
     let repo = start.repo.display().to_string();
 
     if let Some(argv) = &plan.prep {
-        let run = |argv: &[String]| match Command::new(&argv[0]).args(&argv[1..]).stdin(Stdio::null()).output() {
-            Ok(output) if output.status.success() => Ok(()),
-            Ok(output) => Err(format!(
-                "{}: {}",
-                argv.join(" "),
-                String::from_utf8_lossy(&output.stderr).trim()
-            )),
-            Err(error) => Err(format!("{}: {error}", argv.join(" "))),
-        };
         let mut res = run(argv);
 
-        if res.is_err() && plan.stash {
-            let stash: Vec<String> = [
-                "git",
-                "-C",
-                &repo,
-                "stash",
-                "push",
-                "--include-untracked",
-                "-m",
-                &format!("codehead: before switch to {}", target_label(start.target)),
-            ]
-            .map(String::from)
-            .to_vec();
+        let blocked = res
+            .as_ref()
+            .is_err_and(|error: &String| error.contains("would be overwritten"));
 
-            res = run(&stash).and_then(|()| run(argv));
+        if blocked && plan.stash {
+            res = switch_stashed(&repo, argv, target_label(start.target).as_ref());
         }
 
         res?;
     }
 
     Ok(())
+}
+
+/// ARGV with REPO's changes in a stash. It fails for another reason too: the changes go back.
+fn switch_stashed(repo: &str, argv: &[String], label: &str) -> Result<(), String> {
+    let before = stash_top(repo);
+    let message = format!("codehead: before switch to {label}");
+    let stash = [
+        "git",
+        "-C",
+        repo,
+        "stash",
+        "push",
+        "--include-untracked",
+        "-m",
+        &message,
+    ]
+    .map(String::from);
+
+    run(&stash).and_then(|()| run(argv)).map_err(|mut error| {
+        let pop = ["git", "-C", repo, "stash", "pop", "--index"].map(String::from);
+
+        if stash_top(repo) != before && run(&pop).is_err() {
+            error.push_str(" · your changes are in `git stash list`");
+        }
+
+        error
+    })
 }
 
 #[cfg(test)]

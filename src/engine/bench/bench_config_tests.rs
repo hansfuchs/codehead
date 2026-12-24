@@ -61,3 +61,11 @@ fn slugs_are_toml_keys() {
     assert_eq!(slug("--"), "bench");
     assert_eq!(slug("go test -bench ./..."), "go_test_bench");
 }
+
+#[test]
+fn a_name_that_is_no_bare_key_survives_a_save() {
+    let text = "[bench.\"parse.large file\"]\ncmd = \"true\"\n";
+    let config = parse(text).unwrap();
+
+    assert_eq!(parse(&render(&config)).unwrap(), config);
+}

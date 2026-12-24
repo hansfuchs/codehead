@@ -70,10 +70,13 @@ fn body_of(i: usize, view: &mut View) -> String {
     text_of(i, view)
 }
 
-/// The text of file I for the filter (cached per mtime).
+/// The text of file I for the filter (cached per stamp).
 fn text_of(i: usize, view: &mut View) -> String {
     let entry = &view.files[i];
-    let key = (entry.path.clone(), entry.at);
+
+    // shortcut: a repo file is read 1x per view, a stamp per file and key press once its stale text shows
+    let version = if entry.at == 0 { 0 } else { super::stamp(&entry.path) };
+    let key = (entry.path.clone(), version);
     if let Some(text) = view.text_preview.texts.get(&key) {
         return text.clone();
     }

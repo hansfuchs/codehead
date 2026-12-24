@@ -152,3 +152,27 @@ fn a_missing_file_and_a_watch_without_one_say_so() {
 
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_scrolled_pane_keeps_its_rows_past_the_read_limit() {
+    let dir = fixture("limit");
+    let path = dir.join("b1.output");
+    let file = path.to_str().unwrap();
+
+    std::fs::write(&path, rows_text(20_000)).unwrap();
+
+    let mut pane = OutputPane::default();
+
+    settle(&mut pane, file);
+    pane.scroll(2);
+
+    assert_eq!(drawn(&mut pane, 60, 4)[1..], ["row 19996", "row 19997", "row 19998"]);
+
+    std::fs::write(&path, rows_text(20_005)).unwrap();
+    pane.read_at = None;
+    settle(&mut pane, file);
+
+    assert_eq!(drawn(&mut pane, 60, 4)[1..], ["row 19996", "row 19997", "row 19998"]);
+
+    std::fs::remove_dir_all(dir).unwrap();
+}

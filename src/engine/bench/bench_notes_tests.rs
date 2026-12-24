@@ -69,3 +69,45 @@ fn the_missing_bench_note_asks_the_owner_first_and_names_the_bottom_layer() {
     assert!(note.contains("@owner"));
     assert!(note.contains("bottom layer"));
 }
+
+#[test]
+fn confirm_keeps_a_bench_file_that_does_not_parse() {
+    let dir = repo("broken");
+    let file = config::path(&dir);
+
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "[bench.parse]\ncmd = \n").unwrap();
+
+    let answer = confirm(&dir, &serde_json::json!({"bench": {"x": {"cmd": "true"}}}));
+
+    assert!(answer.unwrap_err().contains("bench.toml"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "[bench.parse]\ncmd = \n");
+}
+
+#[test]
+fn two_red_benches_of_different_trees_are_told_once() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let id = format!("bench-told-{}", std::process::id());
+
+    let red = |name: &str, tree: &str| super::super::Outcome {
+        name: name.into(),
+        tree: tree.into(),
+        state: State::Fail,
+        ..Default::default()
+    };
+
+    checks::ledger_update(&id, |ledger| {
+        ledger.benches = vec![red("parse", "t1"), red("draw", "t2")];
+    });
+
+    let first = regression_note(&id, &checks::load(&id).unwrap());
+    let second = regression_note(&id, &checks::load(&id).unwrap());
+
+    checks::ledger_update(&id, |ledger| ledger.benches[1].tree = "t3".into());
+
+    let third = regression_note(&id, &checks::load(&id).unwrap()).unwrap();
+
+    assert!(first.is_some());
+    assert_eq!(second, None);
+    assert_eq!(third.lines().count(), 2, "{third}");
+}

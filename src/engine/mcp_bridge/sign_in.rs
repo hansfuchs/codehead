@@ -97,6 +97,7 @@ pub(crate) fn sign_in(server: &Server) -> Result<(), String> {
         client_secret,
         token_endpoint: endpoints.token.clone(),
         resource: endpoints.resource.clone(),
+        server_url: url.clone(),
         ..Default::default()
     }
     .with_tokens(&answer, crate::engine::now_ms())?;
@@ -305,6 +306,9 @@ pub(crate) fn authorize_url(
     format!("{}{joiner}{}", endpoints.authorization, query.join("&"))
 }
 
+/// Max. wait for the request of 1 browser connection.
+const IDLE: std::time::Duration = std::time::Duration::from_secs(1);
+
 /// The code of the browser's redirect to LISTENER (its STATE checked), within `WAIT`.
 fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, String> {
     let (tx, rx) = mpsc::channel();
@@ -329,6 +333,8 @@ fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, String> {
 fn answer_callback(mut stream: std::net::TcpStream, state: &str) -> Option<Result<String, String>> {
     let mut line = String::new();
 
+    // a browser opens idle connections ahead of time: the callback comes on another one
+    stream.set_read_timeout(Some(IDLE)).ok()?;
     BufReader::new(&stream).read_line(&mut line).ok()?;
     let target = line.split_whitespace().nth(1).unwrap_or_default();
 

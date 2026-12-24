@@ -149,3 +149,19 @@ fn add_subscription_refuses_a_key_of_another_space() {
     assert!(taken.is_err());
     assert_eq!(personal.subscriptions, vec!["codex@personal".to_string()]);
 }
+
+/// The settings page holds the space as it was: a repo a thread added since then stays.
+#[test]
+fn save_keeps_what_another_writer_added_to_a_list() {
+    let dir = temp_dir("spaces-file-merge");
+
+    std::fs::write(dir.join("work.toml"), "roots = [\"/a\", \"/b\"]\n").unwrap();
+    let before = load(&dir).unwrap().remove(0);
+    let mut after = before.clone();
+
+    std::fs::write(dir.join("work.toml"), "roots = [\"/a\", \"/b\", \"/adopted\"]\n").unwrap();
+    after.roots = vec!["/b".into(), "/c".into()];
+    save(&dir, &before, &after).unwrap();
+
+    assert_eq!(load(&dir).unwrap()[0].roots, ["/b", "/adopted", "/c"]);
+}

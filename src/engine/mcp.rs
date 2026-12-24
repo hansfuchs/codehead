@@ -46,6 +46,10 @@ pub(crate) fn call(thread: &str, agent: &str, name: &str, args: &Value) -> Resul
         return Ok(reply["text"].as_str().unwrap_or_default().to_string());
     }
 
+    if super::remote::on_box() {
+        super::remote::refuse_on_box(name, op)?;
+    }
+
     match (name, op) {
         ("send", _) => send_message(thread, agent, args),
         ("agents", _) => Ok(list_thread_agents(thread, agent)),

@@ -60,10 +60,32 @@ pub(crate) fn read(thread: &str) -> Vec<Entry> {
         .unwrap_or_default()
 }
 
-pub(crate) fn write(thread: &str, entries: &[Entry]) {
-    if let Ok(bytes) = serde_json::to_vec_pretty(entries) {
-        let _ = crate::engine::write_atomic(&path(thread), &bytes);
+/// EDIT on THREAD's entries under the stash lock: views and agents write the same file. Err: 0 change written.
+pub(crate) fn update<T>(thread: &str, edit: impl FnOnce(&mut Vec<Entry>) -> Result<T, String>) -> Result<T, String> {
+    let failed = |error: &dyn std::fmt::Display| format!("the stash is not writable: {error}");
+    let file = path(thread);
+    let _lock = crate::engine::lock(&file.with_extension("lock"), true).map_err(|error| failed(&error))?;
+    let before: Vec<Entry> = crate::engine::read_record(&file);
+    let mut all = before.clone();
+    let done = edit(&mut all)?;
+
+    if all != before {
+        let bytes = serde_json::to_vec_pretty(&all).map_err(|error| failed(&error))?;
+
+        crate::engine::write_atomic(&file, &bytes).map_err(|error| failed(&error))?;
     }
+
+    Ok(done)
+}
+
+/// An entry whose id FITS leaves the stash. Ok: how many went and how many stay.
+pub(crate) fn remove(thread: &str, fits: impl Fn(&str) -> bool) -> Result<(usize, usize), String> {
+    update(thread, |all| {
+        let before = all.len();
+
+        all.retain(|entry| !fits(&entry.id));
+        Ok((before - all.len(), all.len()))
+    })
 }
 
 /// The stash file's change time (the view re-reads on a change: an agent named an entry).
@@ -134,32 +156,22 @@ pub(crate) fn set_name(thread: &str, id: &str, name: &str) -> Result<String, Str
         return Err("empty name".into());
     }
 
-    let mut all = read(thread);
-    let entry = all
-        .iter_mut()
-        .find(|entry| entry.id == id)
-        .ok_or_else(|| format!("0 stash entry {id}"))?;
+    update(thread, |all| {
+        let entry = all
+            .iter_mut()
+            .find(|entry| entry.id == id)
+            .ok_or_else(|| format!("0 stash entry {id}"))?;
 
-    entry.name = name.chars().take(60).collect();
-    let done = format!("stash entry {id} named “{}”", entry.name);
-
-    write(thread, &all);
-
-    Ok(done)
+        entry.name = name.chars().take(60).collect();
+        Ok(format!("stash entry {id} named “{}”", entry.name))
+    })
 }
 
 /// MCP `stash_restored`: entry ID of THREAD is back in the worktree: it leaves the stash.
 pub(crate) fn restored(thread: &str, id: &str) -> Result<String, String> {
-    let mut all = read(thread);
-    let before = all.len();
-
-    all.retain(|entry| entry.id != id);
-
-    if all.len() == before {
+    if remove(thread, |entry| entry == id)?.0 == 0 {
         return Err(format!("0 stash entry {id}"));
     }
-
-    write(thread, &all);
 
     Ok(format!("stash entry {id} removed"))
 }

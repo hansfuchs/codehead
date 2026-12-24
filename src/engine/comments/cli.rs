@@ -51,8 +51,10 @@ fn top(dir: &Path) -> PathBuf {
 
 /// The lines added from REV to the worktree, untracked files whole.
 fn since_rev(dir: &Path, rev: &str, paths: &[&str], repo: &Repo) -> Results {
-    let mut args = vec!["diff", "-U0", "--no-renames", "--no-ext-diff", "--relative", rev, "--"];
+    let mut args = vec!["diff", "-U0", "--no-renames", "--relative"];
 
+    args.extend(crate::infra::git::OWN_DIFF);
+    args.extend([rev, "--"]);
     args.extend(paths);
 
     let diff = crate::infra::git::run(dir, &args, None, None).unwrap_or_else(|error| fail(&error));

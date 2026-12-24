@@ -144,7 +144,7 @@ pub(super) fn renew(items: &mut Vec<Item>, more: Vec<Item>, involved: bool) {
 }
 
 /// Unix s → ISO 8601 UTC (`2026-11-19T19:00:41Z`): civil from days (H. Hinnant).
-pub(super) fn iso_of(secs: u64) -> String {
+pub(crate) fn iso_of(secs: u64) -> String {
     let days = (secs / 86_400) as i64 + 719_468;
     let era = days.div_euclid(146_097);
     let doe = days - era * 146_097;

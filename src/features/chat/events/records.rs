@@ -13,6 +13,7 @@ pub(super) fn record_prompt(thread: &mut Thread, event: &Event, _agent: String) 
 pub(super) fn record_text(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Text { text } = &event.kind else { return };
 
+    thread.summarized(&agent);
     thread.open_run.remove(&agent);
 
     // the limit message itself, again on a retry, is no sign of being back
@@ -67,6 +68,7 @@ pub(super) fn record_answer(thread: &mut Thread, event: &Event, agent: String) {
 pub(super) fn record_turn_start(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::TurnStart = &event.kind else { return };
 
+    thread.summarized(&agent);
     thread.settle_bands(&agent);
     thread.close_red(&agent);
     thread.open_run.remove(&agent);
@@ -119,7 +121,7 @@ pub(super) fn record_join(thread: &mut Thread, event: &Event, agent: String) {
 pub(super) fn record_leave(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Leave = &event.kind else { return };
 
-    push_leave(thread, agent);
+    push_leave(event, agent, thread);
 }
 pub(super) fn record_moved(thread: &mut Thread, event: &Event, agent: String) {
     let Kind::Moved { repo, branch, from } = &event.kind else {

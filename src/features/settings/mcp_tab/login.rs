@@ -14,12 +14,17 @@ impl McpTab {
     }
 
     /// The sign-in's CLI ended (false: it failed or did not start); the row shows "checking" until the refresh tells.
-    pub(crate) fn login_ended(&mut self, name: &str, result: Result<bool, String>) {
+    pub(crate) fn login_ended(&mut self, login: &Login, result: Result<bool, String>) {
+        let name = login.name.as_str();
         let refresh_running = self.jobs.refreshing;
+
+        // codehead's own server: `enter` probes it, 0 harness lists it
+        let own = login.argv.get(1).is_some_and(|word| word == "mcp-login");
 
         self.enter();
 
         match result {
+            Ok(true) if own => say(format!("{name}: signed in"), false, self),
             Ok(true) => {
                 mark_checking(self, name);
                 self.checking = Some((name.to_string(), refresh_running));
@@ -44,6 +49,7 @@ pub(super) fn login_mcp_tab(mcp_tab: &mut McpTab, harness: &str, name: String) {
                 format!("Open {} and sign in to {name} there.", harness_label(harness)),
             ],
             login: None,
+            edit: None,
         });
         return;
     };

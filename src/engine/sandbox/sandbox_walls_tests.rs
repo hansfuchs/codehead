@@ -370,3 +370,38 @@ fn bwrap_mounts_a_tmpfs_on_another_spaces_folder_and_binds_only_the_own_inside()
         assert_eq!(bound, vec![fixture.client.as_path()], "{template:?}: {args:?}");
     }
 }
+
+/// 1 broken space file: nobody knows the other spaces' folders, so all of $HOME hides. The thread's own checkout stays.
+#[test]
+fn broken_space_files_close_the_walls() {
+    let fixture = fixture("broken");
+    let spaces = known_spaces(Err("spaces/work.toml: typo".into()), fixture.own());
+    let ground = Ground {
+        spaces: &spaces,
+        ..fixture.ground()
+    };
+
+    let walls = of(fixture.own(), Template::Open, &ground);
+
+    assert!(
+        walls.hide.contains(&real(&crate::infra::config::expand("~"))),
+        "{walls:?}"
+    );
+    assert!(!walls.hide.iter().any(|dir| fixture.app.starts_with(dir)), "{walls:?}");
+}
+
+/// A thread in the home folder holds every repo below it: a job in a repo is of the repo's own thread.
+#[test]
+fn a_job_belongs_to_the_thread_with_the_closest_checkout() {
+    let fixture = fixture("deepest");
+    let mut records = fixture.threads.clone();
+
+    records.rotate_right(1);
+
+    let found = |dir: &Path| deepest(records.clone(), dir).map(|thread| thread.id);
+
+    assert_eq!(records[0].id, "loose");
+    assert_eq!(found(&fixture.app).as_deref(), Some("own"));
+    assert_eq!(found(&fixture.blog).as_deref(), Some("loose"));
+    assert_eq!(found(Path::new("/nowhere")), None);
+}

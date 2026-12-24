@@ -231,9 +231,9 @@ pub(crate) struct View {
     pending_cursor: Option<(String, usize)>,
     /// The source control panel (tab: the keys to it).
     scm: scm::Panel,
-    /// `d d`: the 1st `d` armed the delete of this row (panel: true, row index); any other key between: 0 delete.
-    del: Option<(bool, usize)>,
-    del_prev: Option<(bool, usize)>,
+    /// `d d`: the 1st `d` armed the delete of this item (its name); any other key between: 0 delete.
+    del: Option<String>,
+    del_prev: Option<String>,
     /// The commits a running push takes (oids, newest first): the PUSHING group, since when.
     pub(crate) pushing: Vec<String>,
     pub(crate) pushing_at: Option<Instant>,

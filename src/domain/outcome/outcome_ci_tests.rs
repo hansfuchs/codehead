@@ -35,3 +35,14 @@ fn a_watched_run_keeps_what_it_printed_last() {
 fn other_output_has_no_jobs() {
     assert_eq!(jobs("total 12\n-rw-r--r-- file\npass the salt\n"), []);
 }
+
+/// 2 workflows with a job of 1 name: the passed one never hides the failed one.
+#[test]
+fn jobs_of_1_name_in_2_workflows_both_show() {
+    let output = "test\tfail\t1m2s\thttps://github.com/o/r/actions/runs/1/job/1\t\n\
+                  test\tpass\t50s\thttps://github.com/o/r/actions/runs/2/job/2\t\n";
+
+    let seen: Vec<Seen> = jobs(output).into_iter().map(|job| job.seen).collect();
+
+    assert_eq!(seen, [Seen::Red, Seen::Green]);
+}

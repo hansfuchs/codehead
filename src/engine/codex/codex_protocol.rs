@@ -19,11 +19,23 @@ impl State {
     /// The running turn's tokens: the thread total since the turn's start.
     pub(crate) fn turn_use(&self) -> TurnUse {
         TurnUse {
-            input: self.total.input.saturating_sub(self.base.input),
-            output: self.total.output.saturating_sub(self.base.output),
-            cache_read: self.total.cache_read.saturating_sub(self.base.cache_read),
-            cache_write: self.total.cache_write.saturating_sub(self.base.cache_write),
             ctx: self.ctx,
+            ..without(self.total, self.base.unwrap_or(self.total))
+        }
+    }
+    pub(crate) fn stop_turn(&mut self, turn: &str) -> Result<(), String> {
+        let params = json!({"threadId": self.thread, "turnId": turn});
+
+        self.request("turn/interrupt", &params, Pending::Interrupt)
+    }
+    /// The running turn has its id. A stop that waited for it goes out now.
+    pub(crate) fn turn_known(&mut self, turn: &str) -> Result<(), String> {
+        self.turn = Some(turn.to_string());
+
+        if std::mem::take(&mut self.stop) {
+            self.stop_turn(turn)
+        } else {
+            Ok(())
         }
     }
     /// The next queued prompt, when the thread is up and idle.
@@ -39,7 +51,7 @@ impl State {
         };
 
         self.busy = true;
-        self.base = self.total;
+        self.base = self.base.map(|_| self.total);
 
         let mut params = json!({"threadId": tid, "input": [{"type": "text", "text": text, "text_elements": []}]});
 
@@ -104,6 +116,17 @@ impl State {
     }
 }
 
+/// The tokens of ALL without those of PART.
+pub(super) fn without(all: TurnUse, part: TurnUse) -> TurnUse {
+    TurnUse {
+        input: all.input.saturating_sub(part.input),
+        output: all.output.saturating_sub(part.output),
+        cache_read: all.cache_read.saturating_sub(part.cache_read),
+        cache_write: all.cache_write.saturating_sub(part.cache_write),
+        ctx: 0,
+    }
+}
+
 fn question_answers(allow: bool, input: &Value, ids: Vec<(String, String)>) -> Value {
     let mut answers = serde_json::Map::new();
 
@@ -156,6 +179,7 @@ fn handle_turn(err: Option<&str>, result: &Value, state: &mut State) -> Result<(
     if let Some(error) = err {
         // 0 turn: the turn end comes from here
         state.busy = false;
+        state.stop = false;
         state.turn = None;
         state.out(Out::Event(Kind::TurnEnd {
             cost: 0.0,
@@ -171,7 +195,7 @@ fn handle_turn(err: Option<&str>, result: &Value, state: &mut State) -> Result<(
 
         state.pump()?;
     } else if let Some(id) = result["turn"]["id"].as_str() {
-        state.turn = Some(id.to_string());
+        state.turn_known(id)?;
     }
 
     Ok(())
@@ -250,6 +274,10 @@ fn establish_thread(why: Pending, err: Option<&str>, result: &Value, state: &mut
         model,
     }));
     state.thread = Some(tid);
+
+    if why == Pending::Resume {
+        state.base = None;
+    }
 
     state.pump()
 }

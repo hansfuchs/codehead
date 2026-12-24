@@ -26,7 +26,7 @@ impl View {
                 self.ctx = None;
                 false
             }
-            Out::Run(action) => run_ctx_action(self, *action),
+            Out::Run(action) => run_ctx_action(self, action.clone()),
         }
     }
 
@@ -111,12 +111,12 @@ fn prompt_context(view: &View) -> (String, Vec<crate::ui::context_menu::Item<Ctx
         ));
     }
 
-    for (i, agent) in view.agents.members.iter().enumerate() {
+    for agent in &view.agents.members {
         if view.thread.waits_for_limit(agent) {
             items.push(Item::new(
                 format!("@{agent}: do not resume after its limit"),
                 "",
-                Ctx::Menu(super::issue::RESUME_OFF + i),
+                Ctx::ResumeOff(agent.clone()),
             ));
         }
     }
@@ -195,6 +195,10 @@ fn run_ctx_action(view: &mut View, action: Ctx) -> bool {
         }
         Ctx::Cmd(command) => run_ctx_command(view, command),
         Ctx::Menu(id) => view.menu_action(crate::screens::quick_menu::Action::Command(id)),
+        Ctx::ResumeOff(agent) => {
+            view.host("resume_off", super::json!({"op": "resume_off", "agent": agent}));
+            false
+        }
         Ctx::Hist => {
             let cmds = view.shell_cmds();
             let text = view.prompt.input.text();

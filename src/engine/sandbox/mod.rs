@@ -3,6 +3,7 @@
 mod docker;
 mod env_files;
 mod git;
+mod guards;
 mod harness;
 mod home;
 mod home_scan;

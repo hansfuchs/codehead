@@ -8,6 +8,8 @@ pub(super) struct StreamState {
     pub(super) width: u16,
     /// Rows scrolled up from the bottom (0: live).
     pub(super) back: usize,
+    /// Rows below the last one, as last drawn (sending…, a replace that waits): 0 while scrolled up.
+    pub(super) status_rows: usize,
     pub(super) open: HashSet<usize>,
     pub(super) all_runs: bool,
     /// Thoughts: how they show (setting), the open folds, ctrl+. → t: all open.
@@ -37,6 +39,7 @@ impl StreamState {
             dirty: true,
             width: 0,
             back: 0,
+            status_rows: 0,
             open: HashSet::new(),
             all_runs: false,
             thoughts: crate::infra::config::thoughts(),

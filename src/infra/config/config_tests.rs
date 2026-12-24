@@ -461,9 +461,93 @@ fn a_terminal_key_another_setting_has_is_refused() {
 
 #[test]
 fn the_terminals_place_and_size_are_read_and_checked() {
+    let number = parse("terminals_width = 12").expect("a number loads too");
     let file = parse("terminals = \"bottom\"\nterminals_width = \"12\"").expect("a file");
+
+    assert_eq!(number.get("terminals_width"), file.get("terminals_width"));
 
     assert_eq!(file.terminals.as_deref(), Some("bottom"));
     assert!(parse("terminals = \"left\"").is_err());
     assert!(parse("terminals_height = \"tall\"").is_err());
+}
+
+/// Each plain key that a save writes also reads: a key the parser does not know stops codehead's next start.
+#[test]
+fn every_plain_key_round_trips() {
+    let mut file = File::default();
+
+    let sample = |key: &str| {
+        let choices = [
+            "x", "on", "off", "auto", "os", "note", "lines", "folded", "read", "right", "haiku", "40", "f8", "alt+y",
+            ";", "codehead",
+        ];
+
+        choices
+            .into_iter()
+            .chain(["own=http://localhost:1/v1"])
+            .find(|value| validate(key, value).is_ok())
+    };
+
+    for key in PLAIN_KEYS.into_iter().filter(|key| !key.contains('.')) {
+        file.set(key, sample(key).map(String::from));
+
+        assert!(file.get(key).is_some(), "{key}: 0 sample value");
+    }
+
+    let text = document("", &file).unwrap();
+    let read = parse(&text).unwrap();
+
+    for key in PLAIN_KEYS {
+        assert_eq!(read.get(key), file.get(key), "{key}");
+    }
+
+    assert!(parse("density = 'loud'").is_err());
+    assert!(parse("[harness.claude]\nlogin_env = 'MY_TOKEN'").is_ok());
+}
+
+/// A typo in the settings while codehead runs: the sandbox keeps the rules it had, never the defaults.
+#[test]
+fn the_sandbox_keeps_its_last_good_settings() {
+    let with = |deny: &str| File {
+        sandbox_deny: Some(deny.into()),
+        ..File::default()
+    };
+    let mut last = None;
+
+    let first = values::last_good(Err("typo".into()), &mut last, || with("~/start"));
+    let good = values::last_good(Ok(with("~/new")), &mut last, File::default);
+    let after = values::last_good(Err("typo".into()), &mut last, File::default);
+
+    assert_eq!(first.sandbox_deny.as_deref(), Some("~/start"));
+    assert_eq!(good.sandbox_deny, after.sandbox_deny);
+    assert_eq!(after.sandbox_deny.as_deref(), Some("~/new"));
+}
+
+/// 1 of the 3 files changed outside codehead: 0 file is written, not 1 or 2 of them.
+#[test]
+fn a_save_of_the_layers_writes_all_files_or_none() {
+    let root = crate::infra::fixture::temp_dir("layers-atomic");
+    let home = root.join("home/codehead");
+    let local = root.join("codehead.toml");
+
+    std::fs::create_dir_all(home.join("devices")).unwrap();
+    std::fs::write(
+        &local,
+        format!("home = '{}'\ndevice = 'mbp'\n", root.join("home").display()),
+    )
+    .unwrap();
+    std::fs::write(home.join("settings.toml"), "prefix = 'task'\n").unwrap();
+    std::fs::write(home.join("devices/mbp.toml"), "editor = 'zed'\n").unwrap();
+    let layers = read_layers(&local).unwrap();
+    let mut edited = layers.merged();
+
+    edited.prefix = Some("feat".into());
+    edited.editor = Some("code".into());
+    std::fs::write(home.join("settings.toml"), "prefix = 'other'\n").unwrap();
+
+    assert!(save_layers(&layers, &edited).is_err());
+    assert_eq!(
+        std::fs::read_to_string(home.join("devices/mbp.toml")).unwrap(),
+        "editor = 'zed'\n"
+    );
 }

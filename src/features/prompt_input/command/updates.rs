@@ -19,7 +19,7 @@ fn update_items_command(command: &mut Command, items: Vec<Item>) {
         .1
         .get(command.cursor[depth])
         .and_then(|&i| command.items.get(i))
-        .map(|item| item.insert.clone());
+        .map(|item| (item.insert.clone(), item.id.clone()));
     let query = command.matched.0.clone();
 
     command.items = items;
@@ -33,7 +33,12 @@ fn update_items_command(command: &mut Command, items: Vec<Item>) {
     }
 
     command.cursor[depth] = keep
-        .and_then(|insert| matched.iter().position(|&i| command.items[i].insert == insert))
+        .and_then(|(insert, id)| {
+            matched
+                .iter()
+                .position(|&i| command.items[i].insert == insert && command.items[i].id == id)
+        })
         .unwrap_or_else(|| command.cursor[depth].min(matched.len().saturating_sub(1)));
+
     command.matched = (query, matched);
 }

@@ -255,3 +255,22 @@ fn a_patch_over_the_limit_keeps_the_header_of_its_largest_file() {
 
     assert_eq!(capped, format!("diff --git a/l b/l\n--- a/l\n+++ b/l\n{small}"));
 }
+
+#[test]
+fn the_first_commit_of_a_repo_is_told_with_its_files() {
+    let mut bench = Bench::new("first-commit");
+
+    fixture::sh(bench.dir(), "rm -rf .git && git init -q -b main");
+    bench.call("0", "ls", |_| {});
+
+    let commit = bench
+        .call("1", "git add -A && git commit -qm first", |bench| {
+            bench.git("add -A");
+            bench.git("commit -qm first");
+        })
+        .unwrap();
+
+    let head = commit.head.unwrap();
+
+    assert_eq!((head.commits, head.files, head.add, head.del), (1, 2, 6, 0));
+}

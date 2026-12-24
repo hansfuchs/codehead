@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 use std::ops::ControlFlow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -137,9 +137,23 @@ pub(crate) fn render(list: &[Shortcut]) -> String {
     out
 }
 
+/// Err: FILE is there and codehead cannot read it. A save would replace the owner's text with what was read of it: 0.
+fn check_readable(file: &Path) -> Result<(), String> {
+    let read = match std::fs::read_to_string(file) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        read => read.map_err(|error| error.to_string()),
+    };
+
+    read.and_then(|text| parse(&text))
+        .map(|_| ())
+        .map_err(|error| format!("{}: {error}", file.display()))
+}
+
 /// LIST into the file.
 pub(crate) fn save(list: &[Shortcut]) -> Result<(), String> {
     let file = path();
+
+    check_readable(&file)?;
 
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;

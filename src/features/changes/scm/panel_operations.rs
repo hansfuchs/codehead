@@ -35,12 +35,17 @@ impl View {
 
         let unstage = matches!(self.scm.rows.get(self.scm.at), Some(PRow::File(_, true)));
 
-        self.scm.picked.clear();
-        self.start_op(if unstage {
+        let (started, act) = self.try_op(if unstage {
             Op::UnstageFiles(paths)
         } else {
             Op::StageFiles(paths)
-        })
+        });
+
+        if started {
+            self.scm.picked.clear();
+        }
+
+        act
     }
 
     /// p: whole files into the stash.
@@ -50,18 +55,26 @@ impl View {
 
     /// Restore stash entry ID: its agent gets the patch.
     pub(in crate::features::changes) fn restore(&mut self, id: &str) -> Act {
-        self.stash_state.stash = crate::features::changes::stash::read(&self.id);
+        use crate::features::changes::stash;
 
-        let Some(entry) = self.stash_state.stash.iter_mut().find(|entry| entry.id == id) else {
-            return Act::None;
+        let kept = self.row_here();
+
+        let asked = stash::update(&self.id, |all| {
+            let entry = all.iter_mut().find(|entry| entry.id == id);
+
+            Ok(entry.map(mark_restoring))
+        });
+
+        self.stash_state.stash = stash::read(&self.id);
+        self.stash_state.stash_at = stash::stamp(&self.id);
+        self.back_on_row(kept);
+
+        let (msg, who) = match asked {
+            Ok(Some(asked)) => asked,
+            Ok(None) => return Act::None,
+            Err(error) => return Act::Toast(error),
         };
 
-        entry.restoring = true;
-        let msg = crate::features::changes::stash::restore_ask(entry);
-        let who = entry.agent.clone().unwrap_or_else(|| "the lead".into());
-
-        crate::features::changes::stash::write(&self.id, &self.stash_state.stash);
-        self.stash_state.stash_at = crate::features::changes::stash::stamp(&self.id);
         self.operation_state.outbox.push(msg);
 
         Act::Toast(format!("restore → {who}"))
@@ -113,15 +126,20 @@ fn commit(view: &mut View) -> Act {
         return Act::Toast("0 staged files · s: stage".into());
     }
 
+    let (started, act) = view.try_op(Op::Commit(msg.clone()));
+    if !started {
+        return act;
+    }
+
     view.scm.msg.set_text("");
     view.scm.msg_focus = false;
 
     // the keys back to the review: P (push), O (PR) work at once
     view.scm.focus = false;
     view.scm.drafting = None;
-    view.operation_state.committing = true;
+    view.operation_state.message = Some(msg);
 
-    view.start_op(Op::Commit(msg))
+    act
 }
 
 fn draft(view: &mut View) -> Act {
@@ -141,7 +159,7 @@ fn draft(view: &mut View) -> Act {
         let _ = tx.send(crate::features::changes::draft_message(&id, &dir, &why));
     });
 
-    view.scm.drafting = Some(rx);
+    view.scm.drafting = Some((view.scm.msg.text(), rx));
 
     Act::Toast("drafting the commit message…".into())
 }
@@ -170,13 +188,21 @@ fn jump_file_view(view: &mut View, i: usize) {
     }
 }
 
+/// ENTRY is on its way back: the ask for its agent, the agent.
+fn mark_restoring(entry: &mut crate::features::changes::stash::Entry) -> (String, String) {
+    entry.restoring = true;
+
+    (
+        crate::features::changes::stash::restore_ask(entry),
+        entry.agent.clone().unwrap_or_else(|| "the lead".into()),
+    )
+}
+
 fn panel_stash_view(view: &mut View) -> Act {
     let paths = targets(view);
     if paths.is_empty() {
         return Act::Toast("0 files · space: pick files".into());
     }
-
-    view.scm.picked.clear();
 
     let items = paths
         .into_iter()
@@ -192,7 +218,13 @@ fn panel_stash_view(view: &mut View) -> Act {
         })
         .collect();
 
-    view.stash_op(items)
+    let (started, act) = view.stash_op(items);
+
+    if started {
+        view.scm.picked.clear();
+    }
+
+    act
 }
 
 fn msg_key_view(view: &mut View, key: KeyEvent) -> Act {

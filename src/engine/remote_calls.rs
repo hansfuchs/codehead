@@ -200,7 +200,7 @@ pub(crate) fn check_git(args: &[String], remotes: &[String], default: &dyn Fn(&s
 
 /// Allows 0 flag that reads a host file, sends elsewhere or (gh api) writes.
 pub(crate) fn check_gh(args: &[String], repo: Option<&str>, space: Option<&Space>) -> Result<(), String> {
-    super::remote_rules::check_gh(args, repo, space)
+    super::gh_rules::check_gh(args, repo, space)
 }
 
 /// The GitHub `owner/name` of DIR's `origin`. None: 0 such remote.
@@ -257,6 +257,8 @@ impl Call {
     }
 
     fn spawn(&self) -> Result<Value, String> {
+        crate::infra::unguarded::check(&self.cwd)?;
+
         let bin = crate::infra::pushlock::real_bin(&self.tool).ok_or_else(|| format!("0 {} on PATH", self.tool))?;
         let mut command = Command::new(bin);
 

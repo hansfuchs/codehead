@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
+use unicode_width::UnicodeWidthStr;
 
 use crate::ui::theme;
 
@@ -71,14 +72,26 @@ impl ScreenSel {
     }
 }
 
+/// 1 character per cell: a wide one in both of its cells.
 fn row_chars(buf: &Buffer, area: Rect, y: u16) -> Vec<char> {
-    (area.x..area.right())
-        .map(|x| {
-            buf.cell((x, y))
-                .and_then(|cell| cell.symbol().chars().next())
-                .unwrap_or(' ')
-        })
-        .collect()
+    let mut chars = Vec::new();
+
+    for x in area.x..area.right() {
+        let symbol = buf.cell((x, y)).map_or(" ", |cell| cell.symbol());
+
+        if covered(buf, area, x, y) {
+            chars.extend(chars.last().copied());
+        } else {
+            chars.push(symbol.chars().next().unwrap_or(' '));
+        }
+    }
+
+    chars
+}
+
+/// The cell at (X, Y) is the 2nd one of a wide character.
+fn covered(buf: &Buffer, area: Rect, x: u16, y: u16) -> bool {
+    x > area.x && buf.cell((x - 1, y)).is_some_and(|cell| cell.symbol().width() > 1)
 }
 
 #[cfg(test)]
@@ -95,6 +108,7 @@ fn selection_text(selection: &ScreenSel, area: Rect, buf: &Buffer) -> Option<Str
         };
 
         let row: String = (x0..=x1)
+            .filter(|&x| !covered(buf, area, x, y))
             .filter_map(|x| buf.cell((x, y)).map(|cell| cell.symbol().to_string()))
             .collect();
 

@@ -1,5 +1,6 @@
 //! The lines between messages: a band when it is the owner's turn, a hairline for what happened.
 
+use super::note_words::{back_at, edited_by, in_sub, listed, names_in, offline, unproven_sentence, waited};
 use super::{
     Drawn, Fold, Hit, Item, Line, Modifier, Row, Span, Style, Thread, UnicodeWidthStr, clock, markdown, theme,
 };
@@ -62,19 +63,22 @@ impl Note {
         self.under.clear();
     }
 
-    fn add_under(&mut self, more: &str) {
+    /// KEY: its fold, when it had 0 text to open until now.
+    fn add_under(&mut self, more: &str, key: usize) {
         if !self.under.contains(more) {
             self.under = format!("{}\n{more}", self.under).trim().to_string();
+        }
+
+        if self.key == 0 && !self.under.is_empty() {
+            self.key = key;
         }
     }
 
     /// `ada, bob and eve`.
     fn add_agent(&mut self, agent: &str) {
-        self.agent = format!("{}, {agent}", self.agent.replace(" and ", ", "));
-        let names: Vec<&str> = self.agent.split(", ").collect();
-        let (last, first) = names.split_last().unwrap_or((&agent, &[]));
+        let names: Vec<&str> = names_in(&self.agent).chain([agent]).collect();
 
-        self.agent = format!("{} and {last}", first.join(", "));
+        self.agent = listed(&names);
     }
 
     /// The searched text.
@@ -129,7 +133,7 @@ impl Thread {
         });
 
         let note = if state == "done" {
-            Note::line(agent.clone(), format!("is done: {text}").trim_end_matches(": "))
+            Note::line(agent.clone(), done_head(text, unproven))
         } else {
             Note {
                 under: unproven_sentence(unproven),
@@ -337,10 +341,11 @@ impl Thread {
     pub(super) fn note_edits(&mut self, agent: String, summary: &str) {
         let (who, names, more) = edited_by(summary);
 
-        let whose = match who.strip_prefix('@') {
-            Some(name) => format!("{name}’s"),
-            None => "your".into(),
-        };
+        let whose: Vec<String> = who
+            .iter()
+            .map(|who| who.strip_prefix('@').map_or("your".into(), |name| format!("{name}’s")))
+            .collect();
+        let whose = listed(&whose.iter().map(String::as_str).collect::<Vec<_>>());
 
         let files = match (names.first(), names.len().saturating_sub(1) + more) {
             (None, _) => String::new(),
@@ -390,8 +395,11 @@ impl Thread {
         let told = (silent..self.items.len())
             .find(|i| matches!(&self.items[*i], Item::Note(note) if note.agent == agent && note.head == head));
 
+        let key = self.runs + 1;
+
         if let Some(note) = told.and_then(|i| self.note_mut(i)) {
-            note.add_under(&under);
+            note.add_under(&under, key);
+            self.runs = key;
             return;
         }
 
@@ -399,6 +407,11 @@ impl Thread {
             under,
             ..Note::line(agent, head)
         });
+    }
+
+    /// AGENT speaks, starts or ends a turn, or left: a compaction that said 0 end is over too.
+    pub(super) fn summarized(&mut self, agent: &str) {
+        self.notes.summarizing.remove(agent);
     }
 
     /// AGENT's harness is summarizing its memory now.
@@ -422,87 +435,6 @@ impl Thread {
     }
 }
 
-fn in_sub(sub: &str) -> String {
-    let title = sub.lines().next().unwrap_or_default();
-
-    if title.is_empty() {
-        String::new()
-    } else {
-        format!("in “{title}” ")
-    }
-}
-
-/// `back at 14:31`; another day: `back on Tuesday at 09:00`.
-fn back_at(at: u64, since: u64) -> String {
-    use crate::domain::chat::{day, weekday};
-
-    if day(at) == day(since) {
-        format!("back at {}", clock(at))
-    } else {
-        format!("back on {} at {}", weekday(at), clock(at))
-    }
-}
-
-fn waited(ms: u64) -> String {
-    let minutes = ms / 60_000;
-
-    match (minutes / 60, minutes % 60) {
-        (0, 0) => "a moment".into(),
-        (0, minutes) => format!("{minutes}m"),
-        (hours, minutes) => format!("{hours}h {minutes:02}m"),
-    }
-}
-
-/// `lint is red, the checks are older than the last edit` of the gate's `lint ✗, checks stale`.
-fn unproven_sentence(unproven: &str) -> String {
-    unproven
-        .split(", ")
-        .filter(|part| !part.is_empty())
-        .map(|part| match part {
-            "checks stale" => "the checks are older than the last edit".to_string(),
-            "checks run" => "codehead is still checking".to_string(),
-            "checks never ran" => "no check has run yet".to_string(),
-            _ => part
-                .split_once(" ✗")
-                .map_or_else(|| part.to_string(), |(name, _)| format!("{name} is red")),
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-/// Who edited and which files, of an edits SUMMARY (`owner: src/a.rs:4, b.rs (new), +3 more`).
-fn edited_by(summary: &str) -> (&str, Vec<&str>, usize) {
-    let (who, files) = summary.split_once(": ").unwrap_or(("owner", summary));
-    let mut names = Vec::new();
-    let mut more = 0;
-
-    for part in files.split(", ") {
-        if let Some(count) = part.strip_prefix('+').and_then(|part| part.strip_suffix(" more")) {
-            more += count.parse().unwrap_or(0);
-        } else if let Some(name) = part.split([':', ' ']).next().filter(|name| name.contains(['.', '/'])) {
-            names.push(name.rsplit('/').next().unwrap_or(name));
-        }
-    }
-
-    (who, names, more)
-}
-
-/// The network in an error text.
-fn offline(message: &str) -> bool {
-    [
-        "ENOTFOUND",
-        "ECONNREFUSED",
-        "ECONNRESET",
-        "ETIMEDOUT",
-        "EAI_AGAIN",
-        "Can't reach",
-        "Connection error",
-        "fetch failed",
-    ]
-    .iter()
-    .any(|sign| message.contains(sign))
-}
-
 pub(super) fn draw_note(drawn: &mut Drawn, note: &Note, fold: &Fold<'_>, width: usize) {
     if note.level == Level::Gone {
         return;
@@ -519,6 +451,21 @@ pub(super) fn draw_note(drawn: &mut Drawn, note: &Note, fold: &Fold<'_>, width: 
     if note.key > 0 {
         drawn.hits.insert(at, Hit::Run(note.key));
     }
+}
+
+/// `is done, but tests are red: TEXT`: the warning comes first, a narrow chat cuts the line's end.
+fn done_head(text: &str, unproven: &str) -> String {
+    // the line stays as it is: a round that still runs tells its own result
+    let settled: Vec<&str> = unproven.split(", ").filter(|part| *part != "checks run").collect();
+    let warning = unproven_sentence(&settled.join(", "));
+
+    let head = if warning.is_empty() {
+        "is done".to_string()
+    } else {
+        format!("is done, but {warning}")
+    };
+
+    format!("{head}: {text}").trim_end_matches(": ").to_string()
 }
 
 /// The rows of NOTE in WIDTH, OPEN: with what stands under a hairline.

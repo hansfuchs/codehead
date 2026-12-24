@@ -144,7 +144,7 @@ fn linked_names_each_worktree_and_peers_leave_the_own_one_out() {
         others,
         vec![Linked {
             git_dir: repo.common().join("worktrees/peer"),
-            checkout: repo.root.join("peer"),
+            checkout: Some(repo.root.join("peer")),
         }]
     );
 
@@ -170,6 +170,80 @@ fn a_stale_worktree_is_no_peer_unless_locked() {
     assert!(found.contains(&held));
     assert!(!policy.protect.contains(&gone.join("config.worktree")));
     assert!(policy.protect.contains(&held.join("config.worktree")));
+    assert!(!policy.write.contains(&repo.root.join("held")));
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}
+
+/// `worktrees/` is written by agents: an entry that names $HOME or another repo gives 0 write access to it.
+#[test]
+fn a_forged_worktree_entry_opens_no_other_folder() {
+    let repo = Repo::new("forged");
+    let victim = repo.base.join("victim");
+
+    crate::infra::fixture::sh(&repo.base, "git init -q victim && mkdir plain");
+
+    for (name, pointer) in [("repo", victim.join(".git")), ("plain", repo.base.join("plain/.git"))] {
+        let entry = repo.common().join("worktrees").join(name);
+
+        std::fs::create_dir_all(&entry).unwrap();
+        std::fs::write(entry.join("gitdir"), format!("{}\n", pointer.display())).unwrap();
+        std::fs::write(entry.join("locked"), "").unwrap();
+    }
+
+    let policy = build(&repo.inputs(Template::Read));
+
+    assert!(!policy.write.contains(&victim));
+    assert!(!policy.write.contains(&repo.base.join("plain")));
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}
+
+/// A `.git` file the agent wrote into a folder without a repo names another repo: 0 git dir of the thread.
+#[test]
+fn a_forged_git_file_gives_no_git_dirs() {
+    let repo = Repo::new("forged-file");
+    let folder = repo.base.join("folder");
+
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(".git"), format!("gitdir: {}\n", repo.common().display())).unwrap();
+
+    assert_eq!(super::super::git::git_dirs(&folder), Vec::<PathBuf>::new());
+    assert_eq!(super::super::git::repo_root(&folder), None);
+    assert_eq!(
+        super::super::git::repo_root(&repo.root.join("own")),
+        Some(repo.main.clone())
+    );
+
+    let _ = std::fs::remove_dir_all(&repo.base);
+}
+
+/// A submodule at `vendor/lib` has its git dir at `modules/vendor/lib`: its config and hooks are read only too.
+#[test]
+fn a_submodule_with_a_slash_in_its_name_is_guarded() {
+    let repo = Repo::new("submodule");
+
+    crate::infra::fixture::sh(&repo.base, "git init -q lib && git -C lib commit -q --allow-empty -m 1");
+    repo.git(&[
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        "../lib",
+        "vendor/lib",
+    ]);
+    super::super::git::ensure_guarded(&[repo.common()], &[]);
+
+    let module = repo.common().join("modules/vendor/lib");
+    let policy = build(&repo.inputs(Template::Read));
+
+    for name in ["config", "hooks", "commondir"] {
+        assert!(policy.protect.contains(&module.join(name)), "{name}");
+        assert!(module.join(name).exists(), "{name}");
+    }
+
+    assert_eq!(super::super::git::git_dirs(&repo.main.join("vendor/lib")), vec![module]);
 
     let _ = std::fs::remove_dir_all(&repo.base);
 }

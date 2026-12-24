@@ -196,7 +196,8 @@ impl Picker {
             }
             KeyCode::Left | KeyCode::BackTab => self.up(),
             KeyCode::Backspace if self.query.is_empty() => self.up(),
-            KeyCode::Backspace | KeyCode::Char('u' | 'w') if !self.query.is_empty() => self.delete(&key),
+            KeyCode::Backspace => self.delete(&key),
+            KeyCode::Char('u' | 'w') if !typed && !self.query.is_empty() => self.delete(&key),
             // ~ (0 filter): the home dir
             KeyCode::Char('~') if typed && self.query.is_empty() => self.go(&crate::infra::config::home()),
             KeyCode::Char(character) if typed => {
@@ -238,6 +239,11 @@ impl Picker {
     }
 
     /// A new filter: the cursor on the 1st match.
+    /// A pasted name goes to the filter.
+    pub(super) fn paste(&mut self, text: &str) {
+        self.set_query(format!("{}{text}", self.query));
+    }
+
     fn set_query(&mut self, query: String) {
         let at = self.current().map(|entry| entry.path.clone());
 
@@ -407,11 +413,7 @@ impl Picker {
         let room = (row.width as usize).saturating_sub(detail.width() + 3);
         let name = format!("{}/", entry.name);
 
-        let name: String = if name.width() > room {
-            name.chars().take(room.saturating_sub(1)).chain(['…']).collect()
-        } else {
-            name
-        };
+        let name = crate::ui::thread_card::fit(&name, room);
 
         let pad = room.saturating_sub(name.width());
         let line = Line::from(vec![

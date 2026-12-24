@@ -4,8 +4,8 @@ use serde_json::Value;
 
 /// Shell commands that destroy work or reach past the project.
 const RISKY: [&str; 22] = [
-    r"\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+(/|~|\$HOME|\.\.|\*)",
-    r"\bgit\s+push\b.*(\s-f\b|--force)",
+    r#"\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+(--\s+)?["']?(/|~|\$HOME|\$\{HOME|\.\.|\*)"#,
+    r#"\bgit\s+push\b.*(\s-[a-zA-Z]*f|--force|\s["']?\+\S)"#,
     r"\bgit\s+reset\s+--hard\b",
     r"\bgit\s+clean\s+-[a-zA-Z]*f",
     r"\bgit\s+branch\s+-D\b",
@@ -27,6 +27,18 @@ const RISKY: [&str; 22] = [
     r"\bgh\s+(repo\s+delete|release\s+delete)\b",
     r"\bterraform\s+destroy\b",
 ];
+
+/// git's options before its subcommand: `git -C repo push` is a `git push`.
+fn without_git_options(cmd: &str) -> std::borrow::Cow<'_, str> {
+    static OPTIONS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r#"\bgit(\s+(-[Cc]|--(git-dir|work-tree|namespace|exec-path|config-env))\s+("[^"]*"|'[^']*'|\S+)|\s+-\S*)+\s"#,
+        )
+        .expect("git options regex")
+    });
+
+    OPTIONS.replace_all(cmd, "git ")
+}
 
 fn patterns() -> &'static Vec<regex::Regex> {
     static PATTERNS: std::sync::OnceLock<Vec<regex::Regex>> = std::sync::OnceLock::new();
@@ -50,6 +62,8 @@ pub(crate) fn risky(input: &Value) -> bool {
                 .map(|parts| parts.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" "))
         })
         .unwrap_or_default();
+
+    let cmd = without_git_options(&cmd);
 
     !cmd.is_empty() && patterns().iter().any(|pattern| pattern.is_match(&cmd))
 }

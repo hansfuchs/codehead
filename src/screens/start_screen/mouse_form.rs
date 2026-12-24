@@ -28,8 +28,13 @@ fn form_pick_wheel(app: &mut App, event: MouseEvent) -> bool {
     true
 }
 
+/// The file picker over the agent form: keys only.
+fn file_picker_open(app: &App) -> bool {
+    matches!(&app.overlays.modal, Some(Modal::Agent(form)) if form.picker.is_some())
+}
+
 pub(super) fn mouse_agent_form(app: &mut App, event: MouseEvent, at: Position, down: bool) -> bool {
-    if form_pick_wheel(app, event) {
+    if file_picker_open(app) || form_pick_wheel(app, event) {
         return true;
     }
 

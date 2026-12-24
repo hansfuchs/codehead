@@ -23,6 +23,8 @@ pub(crate) struct Check {
 pub(super) fn record(thread: &mut Thread, i: usize, id: &str) {
     let Some(entry) = entry(thread, i, id) else { return };
 
+    keep_the_rest(&mut thread.checks, &entry.command);
+
     let covered: Vec<usize> = (0..thread.checks.len())
         .filter(|&at| covers(&entry.command, &thread.checks[at].command))
         .collect();
@@ -37,6 +39,27 @@ pub(super) fn record(thread: &mut Thread, i: usize, id: &str) {
         }
         None if entry.failed => thread.checks.push(entry),
         None => {}
+    }
+}
+
+/// Of a check with several programs, LATER ran only some: the others stay on it, as they ended then.
+fn keep_the_rest(checks: &mut [Check], later: &str) {
+    for check in checks {
+        let programs: Vec<&str> = check.command.split(" && ").collect();
+        let rest: Vec<&str> = programs
+            .iter()
+            .copied()
+            .filter(|program| !covers(later, program))
+            .collect();
+        if rest.is_empty() || rest.len() == programs.len() {
+            continue;
+        }
+
+        check.command = rest.join(" && ");
+
+        if check.failed {
+            check.detail = "failed, not run again".into();
+        }
     }
 }
 
@@ -80,7 +103,15 @@ fn errors(call: &Call) -> String {
 
 /// LATER tests all EARLIER tested: `cargo test` covers `cargo test --test tidy`, not the other way round.
 fn covers(later: &str, earlier: &str) -> bool {
-    let words: Vec<&str> = earlier.split_whitespace().collect();
+    earlier.split(" && ").all(|old| {
+        let words: Vec<&str> = old.split_whitespace().collect();
 
-    later.split_whitespace().all(|word| words.contains(&word))
+        later
+            .split(" && ")
+            .any(|new| new.split_whitespace().all(|word| words.contains(&word)))
+    })
 }
+
+#[cfg(test)]
+#[path = "chat_checks_tests.rs"]
+mod tests;

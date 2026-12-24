@@ -127,6 +127,7 @@ fn panel_message_mouse(event: MouseEvent, at: Position, view: &mut View) -> Opti
 fn panel_cursor_mouse(event: MouseEvent, view: &mut View) {
     view.scm.focus = true;
     view.scm.msg_focus = false;
+    view.filter_state.filtering = false;
 
     if let Some(&(_, i, _)) = view.scm.lines.iter().find(|(y, ..)| *y == event.row)
         && !matches!(view.scm.rows.get(i), Some(PRow::Pushing(_) | PRow::PushingCommit(_)))
@@ -179,6 +180,7 @@ fn panel_mouse_view(view: &mut View, event: MouseEvent) -> Act {
     }
 
     view.scm.focus = true;
+    view.filter_state.filtering = false;
 
     if let Some(act) = panel_button_mouse(at, view) {
         return act;

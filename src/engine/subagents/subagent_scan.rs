@@ -56,11 +56,12 @@ struct Metadata {
 
 impl Metadata {
     fn read(path: PathBuf, directory: &Path) -> Option<Self> {
-        let data: Value = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
-        let tool = data["toolUseId"].as_str()?.to_string();
         let name = path
             .file_name()
             .map_or_default(|name| name.to_string_lossy().into_owned());
+        let bytes = crate::infra::agent_files::read_regular(directory, &name)?;
+        let data: Value = serde_json::from_slice(&bytes).ok()?;
+        let tool = data["toolUseId"].as_str()?.to_string();
         let task = name
             .trim_start_matches("agent-")
             .trim_end_matches(".meta.json")

@@ -1,4 +1,4 @@
-use super::{KeyCode, KeyEvent, KeyModifiers, Pasted, View};
+use super::{KeyCode, KeyEvent, KeyModifiers, View};
 
 impl View {
     pub(super) fn key_controls(&mut self, key: KeyEvent) -> Option<bool> {
@@ -20,14 +20,7 @@ impl View {
 fn paste_clipboard(view: &mut View) -> bool {
     let pasted = view.prompt.paster.clipboard();
 
-    match pasted {
-        Pasted::Text(text) => view.prompt.input.paste(&text),
-        Pasted::File { path, marker } => {
-            view.prompt.input.insert(&marker);
-            view.prompt.attachments.push((marker, path));
-        }
-        Pasted::Nothing => view.toast("clipboard: 0 image, 0 text"),
-    }
+    view.prompt_paste(pasted);
 
     false
 }

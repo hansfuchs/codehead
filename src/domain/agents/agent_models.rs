@@ -79,6 +79,9 @@ pub(crate) fn set_effort(level: Option<&str>) -> Result<(), String> {
     set_effort_in(&claude_settings(), level)
 }
 pub(crate) fn set_effort_in(path: &Path, level: Option<&str>) -> Result<(), String> {
+    // a link (dotfiles) stays a link: its target is written
+    let path = &std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => "{}".into(),

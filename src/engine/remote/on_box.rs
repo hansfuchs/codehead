@@ -93,27 +93,51 @@ fn up(id: &str, input: &Value) -> Result<Value, String> {
     // the forge refs the relay pushed: origin/main for the changes view's base
     let _ = code::git(&checkout, &["fetch", "-q", "origin"], &[]);
 
-    if store::load(id).is_none() {
-        let port = crate::infra::worktree_setup::free_port(&store::all());
-        let mut thread = records::for_box(
-            &local,
-            &checkout.display().to_string(),
-            &clone.display().to_string(),
-            Some(port),
-        );
-
-        // booted from a setup snapshot: only the resume script runs (`setup_snapshot`)
-        let snapshot = input["snapshot"].as_str().filter(|key| !key.is_empty());
-        let kind = if snapshot.is_some() { "resume" } else { "setup" };
-
-        thread.setup_image = snapshot.map(String::from);
-        thread.setup = crate::infra::worktree_setup::script(&checkout, kind).map(|_| "pending".into());
-        thread.save()?;
-    }
+    let new = box_record(&local, &checkout, &clone, input["snapshot"].as_str())?;
 
     start_host(id)?;
 
-    Ok(json!({"socket": crate::engine::host::socket(id), "worktree": checkout}))
+    Ok(json!({
+        "socket": crate::engine::host::socket(id),
+        "worktree": checkout,
+        "new": new,
+        // the relay's machine signs with it: this host takes 0 other owner
+        "owner": crate::engine::auth::owner_key(),
+    }))
+}
+
+/// The box's record of LOCAL, made or brought up to the owner's fields before its host starts. Ok(true): made now.
+pub(super) fn box_record(
+    local: &store::Thread,
+    checkout: &Path,
+    clone: &Path,
+    snapshot: Option<&str>,
+) -> Result<bool, String> {
+    if store::load(&local.id).is_some() {
+        let fields = records::owner_fields(local);
+
+        store::update(&local.id, |thread| records::apply_owner_fields(thread, &fields))?;
+
+        return Ok(false);
+    }
+
+    let port = crate::infra::worktree_setup::free_port(&store::all());
+    let mut thread = records::for_box(
+        local,
+        &checkout.display().to_string(),
+        &clone.display().to_string(),
+        Some(port),
+    );
+
+    // booted from a setup snapshot: only the resume script runs (`setup_snapshot`)
+    let snapshot = snapshot.filter(|key| !key.is_empty());
+    let kind = if snapshot.is_some() { "resume" } else { "setup" };
+
+    thread.setup_image = snapshot.map(String::from);
+    thread.setup = crate::infra::worktree_setup::script(checkout, kind).map(|_| "pending".into());
+    thread.save()?;
+
+    Ok(true)
 }
 
 /// Its harnesses run in the box's OS sandbox: `os`, even when the box's own settings move hosts.
@@ -231,6 +255,12 @@ pub(crate) fn read_lines(path: &Path, offset: &mut u64) -> Vec<String> {
     let Ok(mut file) = std::fs::File::open(path) else {
         return Vec::new();
     };
+
+    // a shorter log: another one (the box was made again), all of it is new
+    if file.metadata().is_ok_and(|meta| meta.len() < *offset) {
+        *offset = 0;
+    }
+
     if file.seek(SeekFrom::Start(*offset)).is_err() {
         return Vec::new();
     }

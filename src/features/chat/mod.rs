@@ -363,6 +363,7 @@ use rows::ask_rows;
 use rows::run_thought_rows;
 use rows::thought_rows;
 
+mod note_words;
 mod notes;
 use notes::draw_note;
 pub(crate) use notes::{Level, Note};

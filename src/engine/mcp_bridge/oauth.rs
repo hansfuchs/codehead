@@ -28,11 +28,19 @@ pub(crate) struct Grant {
     /// The server URL the token is for (RFC 8707 `resource`).
     #[serde(default)]
     pub resource: String,
+    /// The server's URL at the sign-in ("": a grant from before this field).
+    #[serde(default)]
+    pub server_url: String,
 }
 
 impl Grant {
     fn fresh(&self, now: u64) -> bool {
         !self.access_token.is_empty() && (self.expires_at == 0 || self.expires_at > now + MARGIN_MS)
+    }
+
+    /// The sign-in was for SERVER's URL: its token never goes to another host.
+    fn belongs_to(&self, server: &Server) -> bool {
+        self.server_url.is_empty() || Some(self.server_url.as_str()) == server.url.as_deref()
     }
 
     /// A refresh keeps the old refresh token when ANSWER has 0 new one.
@@ -65,11 +73,32 @@ fn account(name: &str) -> String {
     format!("{name}/oauth")
 }
 
-/// The grants this process read, by server: 1 keychain read per server and token life.
-fn cache() -> &'static Mutex<BTreeMap<String, Grant>> {
-    static CACHE: OnceLock<Mutex<BTreeMap<String, Grant>>> = OnceLock::new();
+/// The grants this process read, by server, each with the stamp it was read at: 1 keychain read per token life.
+fn cache() -> &'static Mutex<BTreeMap<String, (String, Grant)>> {
+    static CACHE: OnceLock<Mutex<BTreeMap<String, (String, Grant)>>> = OnceLock::new();
 
     CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
+}
+
+fn stamp_path(name: &str) -> std::path::PathBuf {
+    crate::engine::data_dir().join(format!("mcp-oauth-{name}.stamp"))
+}
+
+/// Changes with each sign-in, sign-out and refresh of server NAME, in any process.
+fn stamp(name: &str) -> String {
+    std::fs::read_to_string(stamp_path(name)).unwrap_or_default()
+}
+
+fn renew_stamp(name: &str) {
+    let text = format!("{}-{}", crate::engine::now_ms(), std::process::id());
+    let _ = crate::engine::write_atomic(&stamp_path(name), text.as_bytes());
+}
+
+/// SERVER's grant in this process, unless another process changed it since.
+fn cached(server: &Server) -> Option<Grant> {
+    let (read_at, grant) = cache().lock().ok()?.get(&server.name).cloned()?;
+
+    (read_at == stamp(&server.name) && grant.belongs_to(server)).then_some(grant)
 }
 
 /// The stored grant of server NAME.
@@ -83,13 +112,14 @@ pub(crate) fn save(name: &str, grant: &Grant) -> Result<(), String> {
     let text = serde_json::to_string(grant).map_err(|error| error.to_string())?;
 
     crate::infra::keychain::write(SERVICE, &account(name), &text)?;
+    renew_stamp(name);
     remember(name, grant);
     Ok(())
 }
 
 fn remember(name: &str, grant: &Grant) {
     if let Ok(mut grants) = cache().lock() {
-        grants.insert(name.to_string(), grant.clone());
+        grants.insert(name.to_string(), (stamp(name), grant.clone()));
     }
 }
 
@@ -97,23 +127,30 @@ fn remember(name: &str, grant: &Grant) {
 pub(crate) fn forget(name: &str) {
     let _ = crate::infra::keychain::delete(SERVICE, &account(name));
 
+    renew_stamp(name);
+
     if let Ok(mut grants) = cache().lock() {
         grants.remove(name);
     }
 }
 
+/// The grant of server OLD under the name NEW. A keychain that fails: the owner signs in again.
+pub(crate) fn rename(old: &str, new: &str) {
+    if load(old).is_some_and(|grant| save(new, &grant).is_ok()) {
+        forget(old);
+    }
+}
+
 /// SERVER has a grant.
 pub(crate) fn signed_in(server: &Server) -> bool {
-    load(&server.name).is_some()
+    load(&server.name).is_some_and(|grant| grant.belongs_to(server))
 }
 
 /// STALE: a token the server refused (401); a refresh replaces it even before its end.
 pub(crate) fn access_token(server: &Server, stale: Option<&str>) -> Result<String, String> {
     let now = crate::engine::now_ms();
     let usable = |grant: &Grant| grant.fresh(now) && Some(grant.access_token.as_str()) != stale;
-    if let Some(grant) = cache().lock().ok().and_then(|grants| grants.get(&server.name).cloned())
-        && usable(&grant)
-    {
+    if let Some(grant) = cached(server).filter(usable) {
         return Ok(grant.access_token);
     }
 
@@ -121,7 +158,9 @@ pub(crate) fn access_token(server: &Server, stale: Option<&str>) -> Result<Strin
 
     crate::engine::locked(&lock, || {
         // another host may have refreshed while this one waited for the lock
-        let grant = load(&server.name).ok_or_else(|| not_signed_in(server))?;
+        let grant = cached(server)
+            .or_else(|| load(&server.name).filter(|grant| grant.belongs_to(server)))
+            .ok_or_else(|| not_signed_in(server))?;
 
         if usable(&grant) {
             remember(&server.name, &grant);
@@ -130,7 +169,13 @@ pub(crate) fn access_token(server: &Server, stale: Option<&str>) -> Result<Strin
 
         let renewed = refresh(server, &grant)?;
 
-        save(&server.name, &renewed)?;
+        // the old refresh token may be spent: a keychain that fails never loses the new one for this process
+        remember(&server.name, &renewed);
+
+        if let Err(error) = save(&server.name, &renewed) {
+            eprintln!("{}: the renewed sign-in is not in the keychain ({error})", server.name);
+        }
+
         Ok(renewed.access_token)
     })
     .map_err(|error| format!("{}: lock {}: {error}", server.name, lock.display()))?

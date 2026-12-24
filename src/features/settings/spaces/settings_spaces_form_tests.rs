@@ -167,3 +167,24 @@ fn a_click_on_a_sign_in_saves_the_open_name_first() {
     assert!(saved.contains('Z'), "{saved}");
     assert_eq!(tab.take_sign_in().unwrap().provider, "claude");
 }
+
+/// Tab around the regions, ctrl+r and a reload keep what the form holds; another space drops it.
+#[test]
+fn a_half_filled_form_stays_until_another_space_opens() {
+    let dir = dir("form-stays", &[("work", "name = \"work\"\n")]);
+    let mut tab = SpacesTab::new(dir);
+
+    tab.open(1);
+    tab.enter();
+    tab.key(press(KeyCode::Enter));
+    typed(&mut tab, "lab");
+    tab.enter();
+    tab.reload();
+    tab.open(1);
+
+    assert!(drawn(&mut tab, 100, 24).join("\n").contains("lab"));
+
+    tab.open(0);
+
+    assert!(tab.form.is_none());
+}

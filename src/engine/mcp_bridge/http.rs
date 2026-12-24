@@ -34,6 +34,12 @@ pub(crate) fn request(
     body: Option<&str>,
     seconds: u64,
 ) -> Result<Reply, String> {
+    // a line break ends a curl config line: the rest would be options (`output`, a 2nd `url`)
+    let injects = |text: &str| text.contains(char::is_control);
+    if injects(url) || headers.iter().any(|header| injects(header)) || body.is_some_and(|body| body.contains('\0')) {
+        return Err("control character in the URL, a header or the body".into());
+    }
+
     let config = config(method, url, headers, body, seconds);
     let mut child = Command::new("curl")
         .args(["-K", "-"])
@@ -84,7 +90,13 @@ pub(crate) fn json_of(reply: &Reply, url: &str) -> Result<serde_json::Value, Str
 }
 
 fn config(method: &str, url: &str, headers: &[String], body: Option<&str>, seconds: u64) -> String {
-    let quote = |text: &str| text.replace('\\', "\\\\").replace('"', "\\\"");
+    let quote = |text: &str| {
+        text.replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n")
+            .replace('\r', "\\r")
+    };
+
     let mut config = format!(
         "url = \"{}\"\nrequest = \"{method}\"\nsilent\nshow-error\ninclude\nmax-time = {seconds}\n",
         quote(url)
@@ -95,7 +107,7 @@ fn config(method: &str, url: &str, headers: &[String], body: Option<&str>, secon
     }
 
     if let Some(body) = body {
-        let _ = writeln!(config, "data-binary = \"{}\"", quote(body));
+        let _ = writeln!(config, "data-raw = \"{}\"", quote(body));
     }
 
     config
@@ -156,34 +168,11 @@ pub(crate) fn query_param(target: &str, name: &str) -> Option<String> {
         .split('&')
         .filter_map(|pair| pair.split_once('='))
         .find(|(key, _)| *key == name)
-        .map(|(_, value)| decode(value))
-}
+        .map(|(_, value)| {
+            let decoded = crate::infra::sandbox::percent_decode(&value.replace('+', " "));
 
-fn decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-
-    while i < bytes.len() {
-        let hex = bytes.get(i + 1..i + 3).and_then(|pair| std::str::from_utf8(pair).ok());
-
-        match (bytes[i], hex.and_then(|pair| u8::from_str_radix(pair, 16).ok())) {
-            (b'%', Some(byte)) => {
-                out.push(byte);
-                i += 3;
-            }
-            (b'+', _) => {
-                out.push(b' ');
-                i += 1;
-            }
-            (byte, _) => {
-                out.push(byte);
-                i += 1;
-            }
-        }
-    }
-
-    String::from_utf8_lossy(&out).into_owned()
+            String::from_utf8_lossy(&decoded).into_owned()
+        })
 }
 
 #[cfg(test)]

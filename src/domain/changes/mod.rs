@@ -98,6 +98,8 @@ pub(crate) struct Changes {
     pub staged: HashMap<String, bool>,
     /// A rebase / merge stopped: its conflicted paths.
     pub stopped: Option<Vec<String>>,
+    /// What stopped is a merge, 0 rebase.
+    pub merging: bool,
     /// Commits ahead of / behind the base.
     pub ahead: usize,
     pub behind: usize,
@@ -129,6 +131,7 @@ pub(crate) enum Op {
     Push,
     /// Fetch, then rebase on BASE (`origin/main`).
     Update(String),
+    /// The rebase or merge that stopped goes on / is undone.
     Continue,
     Abort,
     /// Stage / unstage the hunk of PATH that holds new-side LINE.
@@ -217,7 +220,7 @@ pub(crate) struct Reply {
 }
 
 /// The note of a comment resolved by a commit.
-const COMMITTED: &str = "the file has 0 uncommitted changes (committed or reverted)";
+const COMMITTED: &str = "the file was committed after the comment, 0 uncommitted changes";
 
 /// The state of a comment.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -267,3 +270,11 @@ pub(crate) fn read_marks(id: &str) -> std::collections::HashMap<String, u64> {
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+#[path = "changes_steps_tests.rs"]
+mod steps_tests;
+
+#[cfg(test)]
+#[path = "changes_staging_tests.rs"]
+mod staging_tests;

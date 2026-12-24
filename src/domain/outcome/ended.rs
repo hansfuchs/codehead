@@ -58,7 +58,7 @@ pub(crate) fn by_harness(command: &str, ok: bool, output: &str) -> Ended {
         };
     }
 
-    if let Some(secs) = timeout(&head) {
+    if !ok && let Some(secs) = timeout(&head) {
         return Ended::Timeout(secs);
     }
 
@@ -85,7 +85,10 @@ pub(crate) fn by_harness(command: &str, ok: bool, output: &str) -> Ended {
 
 /// `Command timed out after 2m 0.0s`: 120.
 fn timeout(output: &str) -> Option<u64> {
-    let (_, rest) = output.split_once("timed out after ")?;
+    // at a line's start: a program's own `net timed out after 30s` is its output
+    let rest = output
+        .lines()
+        .find_map(|line| line.strip_prefix("Command timed out after "))?;
     let mut secs = 0.0;
 
     for word in rest.split([' ', '\n', ',']).take(3) {

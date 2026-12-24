@@ -91,3 +91,13 @@ fn the_pr_table_has_1_row_per_bench() {
     assert!(table.contains("– hyperfine not found"), "{table}");
     assert_eq!(pr_rows(&Ledger::default()), "");
 }
+
+#[test]
+fn a_pipe_or_a_line_break_in_a_note_stays_in_its_cell() {
+    let ledger = Ledger {
+        benches: vec![Outcome::skipped("size", "x", "", "branch build: a | b\nc")],
+        ..Ledger::default()
+    };
+
+    assert!(pr_rows(&ledger).contains("– branch build: a \\| b c |\n"));
+}

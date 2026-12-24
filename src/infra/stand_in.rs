@@ -135,7 +135,12 @@ fn write_note(path: &Path, note: &Note) -> std::io::Result<()> {
 
 /// shortcut: reads the whole file (1 line per run), cut it at turn start once calls end slowly in long-lived threads.
 pub(crate) fn notes_since(path: &Path, from: u64) -> Vec<Note> {
-    let Ok(text) = std::fs::read_to_string(path) else {
+    // the agent's folder: a FIFO in its place would hang the host
+    let text = path
+        .parent()
+        .zip(path.file_name())
+        .and_then(|(dir, name)| crate::infra::agent_files::read_text(dir, &name.to_string_lossy()));
+    let Some(text) = text else {
         return Vec::new();
     };
 

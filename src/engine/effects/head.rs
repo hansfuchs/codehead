@@ -19,11 +19,28 @@ pub(super) fn read(dir: &Path, command: &str, before: &str, after: &str, paths: 
     }
 
     let count = |range: &str| line(dir, &["rev-list", "--count", range])?.parse::<usize>().ok();
-    let commits = count(&format!("{before}..{after}")).unwrap_or(1);
+
+    // BEFORE is empty on a repo's 1st commit
+    let first = before.is_empty();
+
+    let range = if first {
+        after.to_string()
+    } else {
+        format!("{before}..{after}")
+    };
+
+    let commits = count(&range).unwrap_or(1);
     let grown = line(dir, &["merge-base", before, after]).is_some_and(|base| base == before);
 
     // an amended commit: what it holds now, not only what the amend added
-    let base = if grown { before.to_string() } else { format!("{after}^") };
+    let base = if first {
+        crate::domain::changes::EMPTY_TREE.to_string()
+    } else if grown {
+        before.to_string()
+    } else {
+        format!("{after}^")
+    };
+
     let stat = line(dir, &["diff", "--shortstat", &base, after]).unwrap_or_default();
 
     Some(Head {

@@ -4,7 +4,7 @@ use crate::engine::store::Thread;
 use crate::infra::sandbox::{Backend, Endpoint, Policy};
 
 /// The SSH agent proxies' sockets in the run dir.
-const SOCKETS: &str = "ssh-agent";
+pub(super) const SOCKETS: &str = "ssh-agent";
 
 /// POLICY with the SSH agent proxy of THREAD. 0 agent of the owner's, or a container sandbox: as is.
 pub(super) fn attach(backend: &Backend, thread: Option<&Thread>, policy: &mut Policy) {
@@ -22,12 +22,14 @@ pub(super) fn attach(backend: &Backend, thread: Option<&Thread>, policy: &mut Po
     // short: a socket path holds max. 104 bytes
     let Ok(dir) = dir.canonicalize() else { return };
     let space = thread.and_then(|thread| thread.space.as_deref());
-    let name = space.map_or_else(
-        || format!("{}.sock", std::process::id()),
-        |space| format!("{}-{space}.sock", std::process::id()),
-    );
-    let socket = dir.join(name);
     let keys = space.map(space_keys);
+
+    // the keys in the name: a changed `ssh_key` of the space gets a proxy of its own
+    let socket = dir.join(format!(
+        "{}-{:x}.sock",
+        std::process::id(),
+        super::network::key(&(space, &keys))
+    ));
 
     let served = super::network::started(&format!("ssh-agent:{}", socket.display()), || {
         crate::infra::sandbox::ssh_agent::serve(&socket, upstream, keys).map(|()| Endpoint::Unix(socket.clone()))

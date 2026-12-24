@@ -205,16 +205,21 @@ fn repos_file() -> PathBuf {
     crate::engine::data_dir().join("sandbox-repos.json")
 }
 
-fn repo_defaults() -> std::collections::BTreeMap<PathBuf, Access> {
-    std::fs::read_to_string(repos_file())
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+fn repo_defaults(file: &Path) -> Result<std::collections::BTreeMap<PathBuf, Access>, String> {
+    let text = match std::fs::read_to_string(file) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(std::collections::BTreeMap::new()),
+        read => read.map_err(|error| format!("{}: {error}", file.display()))?,
+    };
+
+    serde_json::from_str(&text).map_err(|error| format!("{}: {error}", file.display()))
 }
 
 /// REPO's own default (empty: the settings').
 pub(crate) fn repo_default(repo: &Path) -> Access {
-    repo_defaults().remove(repo).unwrap_or_default()
+    repo_defaults(&repos_file())
+        .unwrap_or_default()
+        .remove(repo)
+        .unwrap_or_default()
 }
 
 /// Sets REPO's default (empty ACCESS: none). Under the file's lock: 2 views at once lose 0 repo.
@@ -222,7 +227,8 @@ pub(crate) fn set_repo_default(repo: &Path, access: &Access) -> Result<(), Strin
     let lock = repos_file().with_extension("lock");
 
     crate::engine::locked(&lock, || {
-        let mut all = repo_defaults();
+        // an unreadable file stays as it is: a write would drop every other repo's default
+        let mut all = repo_defaults(&repos_file())?;
 
         if access.is_empty() {
             all.remove(repo);

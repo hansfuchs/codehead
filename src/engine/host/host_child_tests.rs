@@ -33,7 +33,7 @@ pub(crate) fn the_host_ends_gone_and_lost_sub_threads() {
     let (htx, harness_rx) = mpsc::channel();
     let mut host = test_host(thread.id.clone(), htx);
 
-    assert!(host.has_kids());
+    assert!(host.family_waits());
 
     // 5 s between looks
     host.kids_check();
@@ -328,4 +328,24 @@ fn a_harness_gone_with_its_stdout_held_ends_its_turn() {
         host.sessions.get("bob").is_some_and(|live| live.exited.is_some()),
         "a harness just seen gone waits for its reader"
     );
+}
+
+/// A sub-thread stays until its parent has its result: its host does not end as idle before.
+#[test]
+fn a_sub_thread_with_work_done_keeps_its_host_until_it_reports() {
+    let mut thread = store::Thread::new("kid", "x", Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.of = Some("parent".into());
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+
+    let (harness_tx, _) = mpsc::channel();
+    let mut host = test_host(thread.id.clone(), harness_tx);
+    let before = host.family_waits();
+
+    host.kid.turns = 1;
+
+    assert_eq!((before, host.family_waits()), (false, true));
+
+    let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
 }

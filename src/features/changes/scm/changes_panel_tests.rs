@@ -79,3 +79,6 @@ mod push;
 
 #[path = "changes_panel_comments_tests.rs"]
 mod comments;
+
+#[path = "changes_panel_steps_tests.rs"]
+mod steps;

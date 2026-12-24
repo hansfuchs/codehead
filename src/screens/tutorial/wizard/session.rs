@@ -10,6 +10,7 @@ use super::Wizard;
 /// `codehead setup [--dry]`.
 pub(crate) fn run(dry: bool) -> ! {
     crate::infra::terminal::restore_on_panic();
+    crate::infra::terminal::catch_signals();
     let mut out = io::stdout();
     let mut tty = crate::ui::terminal::Tty { enhanced: false };
 

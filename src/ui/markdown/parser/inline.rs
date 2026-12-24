@@ -49,13 +49,16 @@ pub(super) fn start_image(state: &mut MarkdownState<'_>, dest_url: &str) {
         }
     });
 
+    // an image in a link: the link, as GitHub does
+    let link = state.link.clone().or_else(|| Some(dest_url.to_string()));
+
     block.pieces.push(Piece {
         text: "[image: ".into(),
         style: theme::muted(),
-        link: Some(dest_url.to_string()),
+        link: link.clone(),
         ..Default::default()
     });
-    state.link = Some(dest_url.to_string());
+    state.around_image = std::mem::replace(&mut state.link, link);
     state.styles.push(theme::muted());
 }
 
@@ -71,7 +74,7 @@ pub(super) fn end_image(state: &mut MarkdownState<'_>) {
         });
     }
 
-    state.link = None;
+    state.link = state.around_image.take();
 }
 
 pub(super) fn start_link(state: &mut MarkdownState<'_>, dest_url: &str, style: Style) {
@@ -110,11 +113,10 @@ pub(super) fn text_event(state: &mut MarkdownState<'_>, text: &str, style: Style
         }
 
         // `(https://…)`, `<https://…>`, `"https://…"`: the URL without the marks around it
-        let bare = part.find("https://").or_else(|| part.find("http://")).map(|i| {
-            part[i..]
-                .trim_end_matches(['.', ',', ')', ';', ':', '>', '"', '\'', ']'])
-                .to_string()
-        });
+        let bare = part
+            .find("https://")
+            .or_else(|| part.find("http://"))
+            .map(|i| crate::ui::urls::trimmed(&part[i..]).to_string());
 
         let url = state.link.clone().or(bare);
 

@@ -109,3 +109,11 @@ fn selected_text_is_marked_and_the_rest_is_not() {
     assert_eq!(buf[(5, 1)].style(), buf[(8, 1)].style());
     assert_eq!(buf[(9, 1)].style(), buf[(2, 1)].style());
 }
+
+/// GNU ls pads with tabs: the real terminal never gets one.
+#[test]
+fn a_tab_is_blank_cells() {
+    let (buf, _) = drawn(b"a\tb");
+
+    assert_eq!(row(&buf, 1).trim(), "a       b");
+}

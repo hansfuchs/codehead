@@ -121,14 +121,14 @@ fn read_activity(id: &str) -> Activity {
 /// The kinds `read_activity` counts: only their lines get a parse, as text and tool calls are most of a log.
 const COUNTED: [&str; 6] = ["ask", "answer", "turn_end", "error", "prompt", "status"];
 
-/// The events of the last 400 lines of TAIL that `read_activity` counts, oldest first.
+/// The last 400 events of TAIL that `read_activity` counts, oldest first.
 fn counted_events(tail: &[u8]) -> Vec<store::Event> {
     let mut lines: Vec<&[u8]> = tail
         .split(|&byte| byte == b'\n')
         .filter(|line| !line.is_empty())
         .rev()
-        .take(400)
         .filter(|line| store::kind_of_line(line).is_some_and(|kind| COUNTED.contains(&kind)))
+        .take(400)
         .collect();
 
     lines.reverse();
@@ -145,9 +145,12 @@ fn record_turn_error(
     err: Option<String>,
 ) {
     open.retain(|ask| ask.0 != *agent);
-    *error = err
-        .filter(|message| message != crate::engine::host::INTERRUPTED && message != "session ended")
-        .map(|message| format!("{agent}: {}", message.lines().next().unwrap_or_default()));
+
+    match err.filter(|message| message != crate::engine::host::INTERRUPTED && message != "session ended") {
+        Some(message) => *error = Some(format!("{agent}: {}", message.lines().next().unwrap_or_default())),
+        // another agent's error stays
+        None => *error = error.take().filter(|shown| !shown.starts_with(&format!("{agent}: "))),
+    }
 }
 
 /// (files, added, removed) of DIR against its merge-base with origin/<default>, else HEAD. None: 0 git.
@@ -349,7 +352,7 @@ pub(crate) fn load(repo: Option<&Path>) -> Vec<Worktree> {
                 let dir = Path::new(path);
 
                 Worktree {
-                    unpushed: unpushed(branch, dir),
+                    unpushed: unpushed(branch, dir).unwrap_or(0),
                     when: when_of(dir),
                     path: path.clone(),
                     branch: branch.clone(),
@@ -364,7 +367,7 @@ pub(crate) fn load(repo: Option<&Path>) -> Vec<Worktree> {
                 let dir = Path::new(path);
 
                 Worktree {
-                    unpushed: unpushed(&branch, dir),
+                    unpushed: unpushed(&branch, dir).unwrap_or(0),
                     when: when_of(dir),
                     path: path.clone(),
                     branch,
@@ -388,7 +391,7 @@ pub(crate) fn load(repo: Option<&Path>) -> Vec<Worktree> {
 
         out.push(Worktree {
             thread: None,
-            unpushed: unpushed(&branch, dir),
+            unpushed: unpushed(&branch, dir).unwrap_or(0),
             when: when_of(dir),
             path,
             branch,
@@ -439,7 +442,9 @@ mod bench_checkouts;
 pub(crate) use bench_checkouts::{drop_bench_checkouts, sweep_bench_checkouts};
 
 mod extra_worktrees;
+pub(crate) use archive_risks::{delete_risks, dir_delete_risks};
 use extra_worktrees::drop_extra_worktrees;
+pub(crate) use extra_worktrees::{drop_nested_worktrees, in_use, stash_all};
 
 mod thread_move;
 pub(crate) use thread_move::{move_target, move_thread};

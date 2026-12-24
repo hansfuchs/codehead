@@ -63,7 +63,30 @@ impl View {
 
     /// Builds the panel's rows again; the cursor stays on its commit or file, or on the commit if the file left.
     pub(super) fn sync_rows(&mut self) {
-        sync_rows_view(self);
+        let kept = self.row_here();
+
+        self.scm.rows = self.panel_rows();
+        self.back_on_row(kept);
+    }
+
+    /// The name of the cursor's row: take it before the data under the rows changes.
+    pub(in crate::features::changes) fn row_here(&self) -> Option<String> {
+        self.scm.rows.get(self.scm.at).and_then(|row| row_name(self, row))
+    }
+
+    /// Builds the rows of the new data; the cursor goes to the row named KEPT (a commit's file left: its commit).
+    pub(in crate::features::changes) fn back_on_row(&mut self, kept: Option<String>) {
+        // 0 drawn yet: the 1st draw builds them
+        if self.scm.rows.is_empty() {
+            return;
+        }
+
+        self.scm.rows = self.panel_rows();
+
+        let to = kept.and_then(|name| row_near(self, &name).or_else(|| row_near(self, commit_of(&name)?)));
+
+        // the cursor's commit went into a running push: the next row it can be on
+        self.move_to(to.unwrap_or(self.scm.at), true);
     }
 
     /// The review shows the branch's changes against its base (STAY: the keys stay on the panel).
@@ -211,33 +234,62 @@ fn ask_push(oid: String, view: &mut View) -> Act {
     Act::None
 }
 
-fn sync_rows_view(view: &mut View) {
-    let old = view.scm.rows.get(view.scm.at).cloned();
+/// The row named NAME, the one nearest to the cursor.
+fn row_near(view: &View, name: &str) -> Option<usize> {
+    (0..view.scm.rows.len())
+        .filter(|&i| row_name(view, &view.scm.rows[i]).as_deref() == Some(name))
+        .min_by_key(|i| i.abs_diff(view.scm.at))
+}
 
-    view.scm.rows = view.panel_rows();
+/// The name of the commit row above the commit file row NAME.
+fn commit_of(name: &str) -> Option<&str> {
+    name.strip_prefix("commit ")?;
+    name.rsplit_once(' ').map(|(commit, _)| commit)
+}
 
-    let to = match old {
-        Some(PRow::Commit(ci)) => view.scm.rows.iter().position(|row| *row == PRow::Commit(ci)),
-        Some(PRow::CommitFile(ci, fi)) => view
-            .scm
-            .rows
-            .iter()
-            .position(|row| *row == PRow::CommitFile(ci, fi))
-            .or_else(|| view.scm.rows.iter().position(|row| *row == PRow::Commit(ci))),
-        _ => None,
+/// What ROW stands for, by its own name: row numbers and list indices move when the data does.
+fn row_name(view: &View, row: &PRow) -> Option<String> {
+    let commit = |ci: &usize| {
+        view.changes
+            .commits
+            .list
+            .get(*ci)
+            .map(|commit| format!("commit {}", commit.oid))
     };
 
-    if let Some(i) = to {
-        view.scm.at = i;
+    match row {
+        PRow::File(i, staged) => view
+            .changes
+            .files
+            .get(*i)
+            .map(|file| format!("file {staged} {}", file.path)),
+        PRow::Comment(ci) => view
+            .comment_state
+            .comments
+            .get(*ci)
+            .map(|comment| format!("comment {}", comment.id)),
+        PRow::Stash(si) => view
+            .stash_state
+            .stash
+            .get(*si)
+            .map(|entry| format!("stash {}", entry.id)),
+        PRow::Commit(ci) => commit(ci),
+        PRow::CommitFile(ci, fi) => commit(ci).map(|name| format!("{name} {fi}")),
+        PRow::CommentFile(path, ..) => Some(format!("comments of {path}")),
+        _ => row.label().map(|label| format!("{label:?}")),
     }
+}
 
-    // the cursor's commit went into a running push: the next row it can be on
-    view.move_to(view.scm.at, true);
+fn stopped_first(view: &View) -> Act {
+    Act::Toast(format!(
+        "a {} stopped: finish it first (ctrl+.)",
+        view.changes.stopped_step()
+    ))
 }
 
 fn ask_uncommit_view(view: &mut View) -> Act {
     if view.changes.stopped.is_some() {
-        return Act::Toast("a rebase stopped: finish it first (S)".into());
+        return stopped_first(view);
     }
 
     let oids = commit_targets(view);
@@ -284,9 +336,9 @@ fn start_uncommit_view(view: &mut View, oids: Vec<String>, head: String) -> Act 
         head,
         picks: oids,
     };
-    let act = view.start_op(op);
+    let (started, act) = view.try_op(op);
 
-    if view.operation_state.op.is_some() {
+    if started {
         view.operation_state.prefill = Some(msgs.join("\n\n"));
         view.scm.commit_picks.clear();
     }
@@ -304,13 +356,13 @@ fn ask_push_all_view(view: &mut View) -> Act {
     }
 
     if view.changes.stopped.is_some() {
-        return Act::Toast("a rebase stopped: finish it first (S)".into());
+        return stopped_first(view);
     }
 
     let history = &view.changes.commits;
     if history.remote_only > 0 {
         return Act::Toast(format!(
-            "↓{} on the remote: fetch + rebase first (S)",
+            "↓{} on the remote: fetch + rebase first (ctrl+.)",
             history.remote_only
         ));
     }

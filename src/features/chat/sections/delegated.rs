@@ -101,7 +101,8 @@ fn steps(sub: &Sub, body: &mut Body<'_, '_>) {
     }
 
     let prefix = body.prefix(2);
-    let id = format!("{} {}", sub.transcript, sub.end);
+    let size = std::fs::metadata(&sub.transcript).map_or(0, |meta| meta.len());
+    let id = format!("{} {} {size}", sub.transcript, sub.end);
     let rows = memo::read(&id, body.site.width, &prefix, || did(&sub.transcript, &prefix));
 
     if !rows.is_empty() {

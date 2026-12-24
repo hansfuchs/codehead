@@ -2,6 +2,7 @@ use super::{
     BufRead, BufReader, Command, Duration, INIT, INITIALIZED, Instant, LIST, Server, Status, Stdio, Value, Write,
     servers,
 };
+use crate::infra::process::Detached;
 use std::fmt::Write as FormatWrite;
 
 /// Server S, asked for its tools: (state, tool count, error).
@@ -22,7 +23,15 @@ pub(crate) fn probe(server: &Server) -> Status {
         _ if server.oauth => crate::engine::mcp_bridge::probe(server),
         "stdio" => probe_stdio(server),
         "http" => probe_http(server),
-        _ => Err("probe: SSE servers are probed in a session only".into()),
+        // SSE: only a session tells
+        _ => {
+            return Status {
+                state: "unknown".into(),
+                source: "codehead".into(),
+                at,
+                ..Default::default()
+            };
+        }
     };
 
     match result {
@@ -33,7 +42,7 @@ pub(crate) fn probe(server: &Server) -> Status {
             at,
             ..Default::default()
         },
-        Err(reason) if reason.contains("401") || reason.to_lowercase().contains("unauthorized") => Status {
+        Err(reason) if reason.contains("HTTP 401") || reason.to_lowercase().contains("unauthorized") => Status {
             state: "needs-auth".into(),
             error: "needs OAuth sign-in: codehead cannot sign in for a harness".into(),
             source: "codehead".into(),
@@ -58,7 +67,8 @@ pub(super) fn probe_stdio(server: &Server) -> Result<usize, String> {
         .args(&server.args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(Stdio::null())
+        .detached();
 
     for (key, value) in &server.env {
         command.env(key, servers::resolve(value)?);
@@ -85,8 +95,10 @@ pub(super) fn probe_stdio(server: &Server) -> Result<usize, String> {
 
         Ok(reply["tools"].as_array().map_or(0, Vec::len))
     })();
-    let _ = child.kill();
-    let _ = child.wait();
+
+    // `npx` starts the server as a child of its own: the whole group ends
+    drop(stdin);
+    crate::infra::process::end_group(&mut child, Duration::from_millis(500));
 
     tools
 }
@@ -180,7 +192,7 @@ pub(crate) fn probe_all(list: &[Server]) -> Vec<(String, Status)> {
 
 fn curl_config(server: &Server, body: &str, session: Option<&str>) -> Result<String, String> {
     let mut cfg = format!(
-        "url = \"{}\"\nrequest = \"POST\"\nsilent\nshow-error\ninclude\nmax-time = 20\n",
+        "url = \"{}\"\nrequest = \"POST\"\nsilent\nshow-error\ninclude\nsuppress-connect-headers\nmax-time = 20\n",
         server.url.clone().unwrap_or_default().replace('"', "\\\"")
     );
     let mut headers = vec![

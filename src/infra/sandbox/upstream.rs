@@ -14,7 +14,7 @@ const WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 pub(super) struct Upstream {
     host: String,
     port: u16,
-    /// `user:password` of the URL, base64: the `Proxy-Authorization` value.
+    /// `user:password` of the URL, decoded, base64: the `Proxy-Authorization` value.
     auth: Option<String>,
     /// `NO_PROXY` patterns: `example.com`, `.example.com`, `*`.
     bypass: Vec<String>,
@@ -62,7 +62,7 @@ impl Upstream {
         let authority = rest.split('/').next()?;
 
         let (auth, address) = match authority.rsplit_once('@') {
-            Some((user, address)) => (Some(base64(user.as_bytes())), address),
+            Some((user, address)) => (Some(base64(&super::http::percent_decode(user))), address),
             None => (None, authority),
         };
 

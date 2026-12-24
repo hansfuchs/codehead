@@ -30,6 +30,9 @@ pub(crate) fn resolve_kinds(lib: &mut Library) {
 pub(crate) fn merged(base: &Sequence, own: &[Node]) -> Vec<Node> {
     let mut nodes = base.steps.clone();
 
+    // per node: the `after` it came in by, so the next one with the same `after` goes behind it
+    let mut behind: Vec<Option<&str>> = vec![None; nodes.len()];
+
     for node in own {
         let target = |name: &str| {
             nodes
@@ -39,9 +42,17 @@ pub(crate) fn merged(base: &Sequence, own: &[Node]) -> Vec<Node> {
 
         let at = match (&node.before, &node.after) {
             (Some(name), _) => target(name),
-            (None, Some(name)) => target(name).map(|i| i + 1),
+            (None, Some(name)) => target(name).map(|i| {
+                let same = behind[i + 1..]
+                    .iter()
+                    .take_while(|after| **after == Some(name.as_str()));
+
+                i + 1 + same.count()
+            }),
             (None, None) => None,
-        };
+        }
+        .unwrap_or(nodes.len());
+        let after = node.after.as_deref().filter(|_| node.before.is_none());
 
         let placed = Node {
             before: None,
@@ -49,10 +60,8 @@ pub(crate) fn merged(base: &Sequence, own: &[Node]) -> Vec<Node> {
             ..node.clone()
         };
 
-        match at {
-            Some(i) => nodes.insert(i, placed),
-            None => nodes.push(placed),
-        }
+        nodes.insert(at, placed);
+        behind.insert(at, after);
     }
 
     nodes

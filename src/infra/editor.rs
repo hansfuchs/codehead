@@ -22,6 +22,8 @@ pub(crate) enum Kind {
 pub(crate) struct Editor {
     pub bin: PathBuf,
     pub kind: Kind,
+    /// Its own arguments from $VISUAL / $EDITOR, before the file.
+    pub args: Vec<String>,
 }
 
 /// Kind of the editor command BIN by its file name (`.exe`, `.cmd`: the same).
@@ -78,25 +80,18 @@ pub(crate) fn find() -> Option<Editor> {
         return Some(Editor {
             kind: Kind::VsCode,
             bin,
+            args: Vec::new(),
         });
     }
 
     // `terminal`: $VISUAL, else $EDITOR, else nvim / vi (run full screen by the thread view)
     if want == "terminal" {
-        let ed = std::env::var("VISUAL")
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-            .or_else(|| std::env::var("EDITOR").ok().filter(|value| !value.trim().is_empty()));
-        let name = ed
-            .as_deref()
-            .and_then(|command| command.split_whitespace().next())
-            .map(str::to_string)
-            .or_else(|| crate::infra::paths::which("nvim").map(|_| "nvim".into()))
-            .unwrap_or_else(|| "vi".into());
+        let (name, args) = terminal_command(|name| std::env::var(name).ok());
 
         return crate::infra::paths::which(&name).map(|bin| Editor {
             bin,
             kind: Kind::Terminal,
+            args,
         });
     }
 
@@ -126,7 +121,24 @@ pub(crate) fn find() -> Option<Editor> {
         kind_of(&bin)
     };
 
-    Some(Editor { bin, kind })
+    Some(Editor {
+        bin,
+        kind,
+        args: Vec::new(),
+    })
+}
+
+/// $VISUAL, else $EDITOR (read with VAR), else nvim / vi: the command and its own arguments.
+fn terminal_command(var: impl Fn(&str) -> Option<String>) -> (String, Vec<String>) {
+    let set = ["VISUAL", "EDITOR"].into_iter().filter_map(var);
+    let words = |command: String| command.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+    if let Some(mut command) = set.map(words).find(|command| !command.is_empty()) {
+        return (command.remove(0), command);
+    }
+
+    let found = crate::infra::paths::which("nvim").map_or("vi", |_| "nvim");
+
+    (found.to_string(), Vec::new())
 }
 
 /// Arguments that open FILE (relative to WT) at LINE.
@@ -195,19 +207,6 @@ pub(crate) fn trust_hint(checkout: &Path) -> Option<String> {
 mod tests;
 
 pub(crate) fn edit_env(path: &Path) {
-    let ed = std::env::var("VISUAL")
-        .ok()
-        .filter(|value| !value.is_empty())
-        .or_else(|| std::env::var("EDITOR").ok().filter(|value| !value.is_empty()))
-        .unwrap_or_else(|| {
-            if crate::infra::paths::which("nvim").is_some() {
-                "nvim".into()
-            } else {
-                "vi".into()
-            }
-        });
-
-    let mut parts = ed.split_whitespace();
-    let bin = parts.next().unwrap_or("vi");
-    let _ = Command::new(bin).args(parts).arg(path).status();
+    let (bin, args) = terminal_command(|name| std::env::var(name).ok());
+    let _ = Command::new(bin).args(args).arg(path).status();
 }

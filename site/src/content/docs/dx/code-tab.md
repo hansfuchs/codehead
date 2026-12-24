@@ -148,8 +148,8 @@ With `off`, or with neither of them installed, `e` opens [your IDE](/docs/guides
 
 ## Keys
 
-The editor gets every key except codehead's own few: the tabs (`F1`-`F4`, `alt+1`-`alt+4`, as on every
-other tab), the terminal (`ctrl+t`), the threads, the quick commands.
+The editor gets every key except codehead's own few: the tabs (`F1`-`F5`, `alt+1`-`alt+5`, on the start
+screen `1`-`4`, as on every other tab), the terminal (`ctrl+t`), the threads, the quick commands.
 [The list](/docs/reference/keys/#code-tab).
 
 ## What the agent hears

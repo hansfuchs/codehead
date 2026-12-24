@@ -228,6 +228,7 @@ pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool, steps:
 
     let mut end = tree(dir)?;
     let mut state = load(id);
+    let own = end.clone();
 
     density_check(&mut state, dir, agent, &mut end);
 
@@ -240,6 +241,7 @@ pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool, steps:
 
     if !changed.is_empty() {
         state.steps = steps.keep(dir, &changed);
+        keep_fix(&mut state.steps, dir, &own, &end);
     }
 
     state
@@ -251,6 +253,27 @@ pub(crate) fn turn_end(id: &str, dir: &Path, agent: &str, all_idle: bool, steps:
     save(id, &state);
 
     comments
+}
+
+/// The density fix (tree FROM → TO) of the files in STEPS is 1 more step: undo takes it back first.
+fn keep_fix(steps: &mut Vec<Kept>, dir: &Path, from: &str, to: &str) {
+    if from == to {
+        return;
+    }
+
+    let blob = |tree: &str, path: &str| {
+        git(dir, &["rev-parse", "--verify", "-q", &format!("{tree}:{path}")], None).map(|id| id.trim().to_string())
+    };
+
+    for path in changed_paths(dir, from, to) {
+        if steps.iter().any(|step| step.path == path) {
+            steps.push(Kept {
+                before: blob(from, &path),
+                after: blob(to, &path),
+                path,
+            });
+        }
+    }
 }
 
 /// Path → end (unix ms) of the last agent turn that changed it; others' edits meanwhile count too. None: 0 record.
@@ -382,21 +405,12 @@ fn merged(dir: &Path, log: &[&Change]) -> Vec<File> {
     let mut order: Vec<String> = Vec::new();
 
     for change in log {
-        let diff = git(
-            dir,
-            &[
-                "diff",
-                "-U0",
-                "-w",
-                "--no-color",
-                "--no-ext-diff",
-                "--no-renames",
-                &change.from,
-                &change.to,
-            ],
-            None,
-        )
-        .unwrap_or_default();
+        let mut args = vec!["diff", "-U0", "-w", "--no-renames"];
+
+        args.extend(crate::infra::git::OWN_DIFF);
+        args.extend([change.from.as_str(), change.to.as_str()]);
+
+        let diff = git(dir, &args, None).unwrap_or_default();
 
         for file in files(&diff) {
             merge_file_ranges(&mut by_path, &mut order, file);
@@ -542,20 +556,12 @@ fn change_diffs(dir: &Path, changes: &[&Change]) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
 
     for change in changes {
-        let diff = git(
-            dir,
-            &[
-                "diff",
-                "-w",
-                "-U2",
-                "--no-color",
-                "--no-ext-diff",
-                &change.from,
-                &change.to,
-            ],
-            None,
-        )
-        .unwrap_or_default();
+        let mut args = vec!["diff", "-w", "-U2"];
+
+        args.extend(crate::infra::git::OWN_DIFF);
+        args.extend([change.from.as_str(), change.to.as_str()]);
+
+        let diff = git(dir, &args, None).unwrap_or_default();
 
         lines.extend(diff.lines().map(str::to_string));
     }

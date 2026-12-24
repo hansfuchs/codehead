@@ -22,10 +22,12 @@ codehead runs `~/.config/codehead/providers/<name>` with these env vars:
 - `spawn`: boot (or wake) the thread's box. The last stdout line: its SSH target, `user@host`,
   `user@host:port`, or `{"target": "user@host", "options": ["ProxyCommand=…"]}` for a box behind a
   gateway. Max. 10 min.
-- `pause`: the thread's host ended (idle 15 min). Stop billing, keep the disk.
+- `pause`: the thread's host ended (idle 15 min). Stop billing, keep the disk: the next
+  `spawn` boots from it.
 - `delete`: the thread was deleted. Remove the box.
 - `snapshot`: the setup (`.codehead/setup`) ran well on the box. Keep its state under
-  `$SNAPSHOT`; the next `spawn` on the same base commit gets it. 0 snapshots: exit 0.
+  `$SNAPSHOT`; the next `spawn` on the same base commit gets it. 0 snapshots:
+  exit 0, and `spawn` ignores `$SNAPSHOT` (codehead passes the key after each exit 0).
 - Exit code != 0: codehead shows stderr in the host log (`~/.local/share/codehead/logs`).
 
 ## What the box needs

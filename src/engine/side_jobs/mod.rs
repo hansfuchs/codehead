@@ -383,13 +383,22 @@ pub(crate) fn json_object(text: &str) -> Option<Value> {
         return Some(value);
     }
 
-    let start = trimmed.find('{')?;
-    let end = trimmed.rfind('}')?;
+    let mut empty = None;
 
-    (start < end)
-        .then(|| serde_json::from_str::<Value>(&trimmed[start..=end]).ok())
-        .flatten()
-        .filter(Value::is_object)
+    for (start, _) in trimmed.match_indices('{') {
+        let mut values = serde_json::Deserializer::from_str(&trimmed[start..]).into_iter::<Value>();
+
+        match values.next() {
+            // the `{}` of a code quote in the notes
+            Some(Ok(Value::Object(object))) if object.is_empty() => empty = Some(Value::Object(object)),
+            Some(Ok(value)) => return Some(value),
+            // the answer was cut: an object inside it is not the answer
+            Some(Err(error)) if error.is_eof() => return None,
+            _ => {}
+        }
+    }
+
+    empty
 }
 
 /// The prompt for a runner without a schema option: PROMPT, then the output rule.

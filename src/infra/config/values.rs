@@ -324,12 +324,29 @@ pub(crate) struct Sandbox {
     pub setup_read: Vec<String>,
 }
 
+/// The settings READ, else the LAST that read, else those codehead STARTED with: a typo never drops the owner's rules.
+pub(super) fn last_good(read: Result<File, String>, last: &mut Option<File>, started: impl FnOnce() -> File) -> File {
+    if let Ok(file) = read {
+        *last = Some(file);
+    }
+
+    last.get_or_insert_with(started).clone()
+}
+
 /// $`CODEHEAD_SANDBOX`, $`CODEHEAD_NETWORK` first, then the files. Tests: the defaults, never the machine's settings.
 pub(crate) fn sandbox() -> Sandbox {
+    static LAST: std::sync::Mutex<Option<File>> = std::sync::Mutex::new(None);
+
     let file = if cfg!(test) {
         File::default()
     } else {
-        super::read_layers(&super::path()).map_or_default(|layers| layers.merged())
+        let read = super::read_layers(&super::path()).map(|layers| layers.merged());
+
+        last_good(
+            read,
+            &mut LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
+            get,
+        )
     };
 
     let words = |text: Option<String>| -> Vec<String> {

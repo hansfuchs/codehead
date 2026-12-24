@@ -84,10 +84,8 @@ impl Tracker for Github {
             gh(&self.dir, &["issue", "edit", id, "--add-label", label])?;
         }
 
-        // the label of the phase before: off (review replaces started)
-        let before = self.states.before(phase);
-
-        if !before.is_empty() && before != label {
+        // 1 call per label: gh changes 0 labels if 1 of them is unknown
+        for before in self.states.before(phase) {
             let _ = gh(&self.dir, &["issue", "edit", id, "--remove-label", before]);
         }
 

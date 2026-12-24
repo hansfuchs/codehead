@@ -88,15 +88,25 @@ fn missing_steps() -> &'static str {
 
 /// A regression on thread ID's current tree the agents have not read yet.
 fn regression_note(id: &str, ledger: &checks::Ledger) -> Option<String> {
+    let mark = |outcome: &super::Outcome| format!("{} {}", outcome.name, outcome.tree);
+
     let red: Vec<_> = ledger
         .benches
         .iter()
-        .filter(|outcome| outcome.state == State::Fail && outcome.tree != ledger.bench_told)
+        .filter(|outcome| outcome.state == State::Fail)
         .collect();
 
-    let tree = red.first()?.tree.clone();
+    let marks: Vec<String> = red.iter().map(|outcome| mark(outcome)).collect();
 
-    checks::ledger_update(id, |ledger| ledger.bench_told = tree);
+    let red: Vec<_> = red
+        .into_iter()
+        .filter(|outcome| !ledger.bench_told.lines().any(|told| told == mark(outcome)))
+        .collect();
+    if red.is_empty() {
+        return None;
+    }
+
+    checks::ledger_update(id, |ledger| ledger.bench_told = marks.join("\n"));
 
     let mut text = String::from(
         "[codehead bench] Slower than the base beyond the noise (codehead measured, fix the cause or explain it to the owner):\n",
@@ -128,10 +138,7 @@ pub(crate) fn confirm(dir: &Path, args: &Value) -> Result<String, String> {
         return Ok(format!("bench.toml now: {now:?}\ncandidates: {candidates:?}"));
     };
 
-    let mut config = match config::load(dir) {
-        Some(Ok(config)) => config,
-        _ => Config::default(),
-    };
+    let mut config = config::load(dir).unwrap_or_else(|| Ok(Config::default()))?;
 
     for (name, value) in given {
         let name = config::slug(name);

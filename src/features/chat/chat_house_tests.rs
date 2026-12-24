@@ -3,6 +3,8 @@ use crate::engine::store::Kind;
 use crate::features::chat::tests::sections::Scene;
 
 fn start(scene: &mut Scene, kinds: &[Check]) {
+    // a round older than its host's process is lost
+    scene.now = scene.now.max(crate::engine::now_ms());
     scene.codehead(
         1,
         Kind::Checks {
@@ -204,4 +206,25 @@ fn the_green_row_opens_to_each_command_with_its_count_and_time() {
         "{text}"
     );
     assert!(text.contains("cargo clippy"), "{text}");
+}
+
+#[test]
+fn a_new_round_takes_the_whole_old_sentence_away() {
+    assert_eq!(
+        super::with_checks("ask me, lint, types and tests are red", super::STILL),
+        format!("ask me, {}", super::STILL)
+    );
+}
+
+/// The host is gone and its pid is another process now: the round is lost, it never runs on.
+#[test]
+fn a_reused_pid_never_keeps_a_round_running() {
+    let round = |started| super::House {
+        started,
+        pid: std::process::id(),
+        ..super::House::default()
+    };
+
+    assert!(!round(crate::engine::now_ms()).is_lost());
+    assert!(round(1_000).is_lost(), "a round of 1970");
 }

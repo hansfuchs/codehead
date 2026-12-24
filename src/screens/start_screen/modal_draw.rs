@@ -34,7 +34,7 @@ impl App {
             ("dir/", "paths"),
             ("ctrl+v", "image"),
             ("↑↓", "field"),
-            ("esc esc", "quit"),
+            ("ctrl+c twice", "quit"),
         ];
         let hints = self.footer_hints(&prompt_hints);
 
@@ -126,11 +126,11 @@ impl App {
         }
 
         if self.tabs_focus && self.tab == Tab::Code && self.compose.screen == Screen::Pick {
-            return Cow::Borrowed(&[("alt+1 / F1", "editor"), ("←→", "tab"), ("esc esc", "quit")]);
+            return Cow::Borrowed(&[("alt+1 / F1", "editor"), ("←→", "tab"), ("ctrl+c twice", "quit")]);
         }
 
         if self.tabs_focus {
-            return Cow::Borrowed(&[("←→", "tab"), ("↓", "content"), ("esc esc", "quit")]);
+            return Cow::Borrowed(&[("←→", "tab"), ("↓", "content"), ("ctrl+c twice", "quit")]);
         }
 
         if self.compose.screen == Screen::Compose {
@@ -252,7 +252,7 @@ impl App {
                 ("ctrl+s", "save draft"),
                 ("ctrl+.", "actions"),
                 ("F1-F4", "tabs"),
-                ("esc esc", "quit"),
+                ("ctrl+c twice", "quit"),
             ],
         }
     }

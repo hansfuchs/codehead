@@ -144,6 +144,8 @@ impl App {
 
         match key.code {
             KeyCode::Char(' ') if devices => self.compose.sidebar.pick_device(self.compose.sidebar.device_cursor),
+            // a filter with 0 matches: 0 card to pick
+            KeyCode::Char(' ') if !self.shown_agents().contains(&self.compose.pick_cursor) => {}
             KeyCode::Char(' ') => self.toggle_pick(),
             KeyCode::Enter if plain => self.go_field(1),
             KeyCode::Esc => return self.clear_sidebar_filter(devices),

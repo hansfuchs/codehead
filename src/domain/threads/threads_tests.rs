@@ -340,3 +340,149 @@ fn activity_reads_the_kinds_that_count() {
 
     let _ = store::delete(&thread.id);
 }
+
+/// An ask stays open however much another agent writes, and an agent's clean end keeps another agent's error.
+#[test]
+fn another_agents_log_hides_neither_ask_nor_error() {
+    use crate::engine::store::{Event, Kind, append};
+    let thread = store::Thread::new(
+        "activity-2",
+        "task",
+        &std::env::temp_dir(),
+        vec!["ada".into(), "bob".into()],
+    );
+
+    let ends = |error: Option<&str>| -> Kind {
+        serde_json::from_value(serde_json::json!({
+            "kind": "turn_end", "cost": 0.0, "input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "ctx": 0,
+            "ms": 0, "error": error
+        }))
+        .unwrap()
+    };
+
+    thread.save().unwrap();
+    append(&thread.id, &Event::new(Some("bob"), ends(Some("rate limit")))).unwrap();
+    append(
+        &thread.id,
+        &Event::new(
+            Some("ada"),
+            Kind::Ask {
+                id: "q1".into(),
+                tool: "ask".into(),
+                input: serde_json::Value::Null,
+            },
+        ),
+    )
+    .unwrap();
+
+    for _ in 0..450 {
+        append(
+            &thread.id,
+            &Event::new(Some("cleo"), Kind::Text { text: "work".into() }),
+        )
+        .unwrap();
+    }
+
+    append(&thread.id, &Event::new(Some("cleo"), ends(None))).unwrap();
+
+    let (open, error, _) = read_activity(&thread.id);
+
+    assert!(open);
+    assert_eq!(error.as_deref(), Some("bob: rate limit"));
+
+    append(&thread.id, &Event::new(Some("bob"), ends(None))).unwrap();
+
+    assert_eq!(read_activity(&thread.id).1, None);
+
+    let _ = store::delete(&thread.id);
+}
+
+/// An archived thread opened without `u`: its host's worktree starts from the archived commits, not from main.
+#[test]
+fn a_reopened_thread_gets_its_commits_back() {
+    let base = crate::infra::fixture::temp_dir("reopen");
+
+    crate::infra::fixture::sh(
+        &base,
+        "git init -q -b main r && cd r && git commit -q --allow-empty -m 1 && git worktree add -q -b feat ../w && cd ../w && git commit -q --allow-empty -m work",
+    );
+
+    let mut thread = store::Thread::new("reopen", "task", &base.join("r"), vec!["ada".into()]);
+
+    thread.worktree = Some(base.join("w").display().to_string());
+    thread.branch = Some("feat".into());
+    thread.save().unwrap();
+    archive(&thread.id, true).unwrap();
+
+    let opened = reopen(&thread.id).unwrap();
+
+    assert_eq!(opened.state, "open");
+    assert!(restore_branch(&opened).contains("back on"));
+    assert_eq!(
+        git(&base.join("r"), &["log", "-1", "--format=%s", "feat"]).1.trim(),
+        "work"
+    );
+
+    let _ = store::delete(&thread.id);
+}
+
+/// Archive follows the worktree: a shared one stays, a switched one keeps its branch, conflicts refuse with 0 change.
+#[test]
+fn archive_keeps_what_is_not_only_the_threads() {
+    let make = |tag: &str| {
+        let base = crate::infra::fixture::temp_dir(tag);
+
+        crate::infra::fixture::sh(
+            &base,
+            "git init -q -b main r && cd r && git commit -q --allow-empty -m 1 && git worktree add -q -b feat ../w",
+        );
+
+        let mut thread = store::Thread::new(tag, "task", &base.join("r"), vec!["ada".into()]);
+
+        thread.worktree = Some(base.join("w").display().to_string());
+        thread.branch = Some("feat".into());
+        thread.save().unwrap();
+        (base, thread)
+    };
+
+    let has = |base: &Path, branch: &str| git(&base.join("r"), &["rev-parse", "--verify", "--quiet", branch]).0;
+
+    let (base, thread) = make("archive-shared");
+    let other = store::Thread::new("other", "task", &base.join("w"), vec!["bob".into()]);
+
+    other.save().unwrap();
+
+    let out = archive(&thread.id, false).unwrap();
+
+    assert!(out.contains("worktree kept"), "{out}");
+    assert!(base.join("w").is_dir() && has(&base, "feat"));
+
+    let _ = (store::delete(&thread.id), store::delete(&other.id));
+    let (base, thread) = make("archive-switched");
+
+    crate::infra::fixture::sh(&base.join("w"), "git switch -q -c other");
+
+    let out = archive(&thread.id, true).unwrap();
+
+    assert!(out.contains("branch other kept"), "{out}");
+    assert!(!base.join("w").exists() && has(&base, "other") && has(&base, "feat"));
+
+    let _ = store::delete(&thread.id);
+    let (base, thread) = make("archive-conflict");
+
+    crate::infra::fixture::sh(
+        &base.join("w"),
+        "echo a > f && git add f && git commit -q -m a && git switch -q -c side HEAD~1 && echo b > f && git add f && git commit -q -m b && git switch -q feat; git merge -q side || true",
+    );
+
+    let refused = archive(&thread.id, true);
+
+    assert!(
+        matches!(&refused, Err(NotArchived::Failed(why)) if why.contains("conflicts")),
+        "{refused:?}"
+    );
+    assert_eq!(store::load(&thread.id).unwrap().state, "open");
+    assert!(base.join("w/f").is_file());
+
+    let _ = store::delete(&thread.id);
+}

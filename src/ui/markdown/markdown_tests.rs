@@ -223,3 +223,29 @@ fn long_words_cut() {
 
     assert_eq!(text(&rows), vec!["abcdef", "ghijkl", "mnop"]);
 }
+
+fn links_of(text: &str) -> Vec<String> {
+    let mut links: Vec<String> = markdown(text, 80, &[])
+        .into_iter()
+        .flat_map(|row| row.links)
+        .map(|(_, _, url)| url)
+        .collect();
+
+    links.dedup();
+    links
+}
+
+#[test]
+fn a_link_is_the_whole_url() {
+    assert_eq!(links_of("at https://x.com/~user now"), ["https://x.com/~user"]);
+    assert_eq!(links_of("at https://x.dev/_next/a_b, ok"), ["https://x.dev/_next/a_b"]);
+    assert_eq!(
+        links_of("(see https://en.wikipedia.org/wiki/Foo_(bar))"),
+        ["https://en.wikipedia.org/wiki/Foo_(bar)"]
+    );
+    assert_eq!(
+        links_of("[![CI](badge.svg) build](https://ci.example)"),
+        ["https://ci.example"]
+    );
+    assert_eq!(links_of("![CI](badge.svg)"), ["badge.svg"]);
+}

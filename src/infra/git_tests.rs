@@ -1,7 +1,7 @@
 use crate::infra::fixture::sh;
 use std::process::Command;
 
-use super::guarded;
+use super::{guarded, header_path};
 
 /// A nested repo's config names an fsmonitor program: plain `git status` runs it, codehead's guarded one never.
 #[test]
@@ -84,4 +84,16 @@ fn origin_url_reads_the_config() {
     assert_eq!(main.as_deref(), Some("git@github.com:Hans/repo.git"));
     assert_eq!(linked.as_deref(), Some("git@github.com:Hans/repo.git"));
     assert_eq!(none, None);
+}
+
+#[test]
+fn a_diff_header_names_its_file() {
+    assert_eq!(header_path("b/src/a.rs").as_deref(), Some("src/a.rs"));
+    assert_eq!(header_path("b/a b.txt\t").as_deref(), Some("a b.txt"));
+    assert_eq!(header_path("\"b/caf\\303\\251.txt\"").as_deref(), Some("caf\u{e9}.txt"));
+    assert_eq!(
+        header_path("\"b/say \\\"hi\\\"\\t\\\\\"").as_deref(),
+        Some("say \"hi\"\t\\")
+    );
+    assert_eq!(header_path("/dev/null"), None);
 }

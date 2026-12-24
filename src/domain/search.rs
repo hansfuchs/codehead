@@ -177,11 +177,11 @@ pub(crate) fn snippet(message: &Msg, query: &str, width: usize) -> (String, Vec<
 
     let lead = start > 0;
     let take = width - usize::from(lead) - usize::from(start + width < chars);
-    let body: String = flat.chars().skip(start).take(take).collect();
+    let body: String = flat.chars().skip(start + usize::from(lead)).take(take).collect();
     let text = format!(
         "{}{body}{}",
         if lead { "…" } else { "" },
-        if start + take < chars { "…" } else { "" }
+        if start + width < chars { "…" } else { "" }
     );
     let tl = lower(&text);
     let mut marks: Vec<usize> = Vec::new();

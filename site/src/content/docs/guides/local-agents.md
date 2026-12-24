@@ -94,13 +94,12 @@ other way round. `send` between them works the same.
 
 ## 4. Side jobs on the same server (optional)
 
-codehead's own model calls (classifier, reviewer, commit drafts, `> handoff`) run on the default
-agent's harness. With `agent = "local"` they run on the local agent's harness. Or call the server
-directly, 0 OpenCode process per call:
+codehead's own model calls (classifier, reviewer, commit drafts, `> handoff`) run on the
+harness of the thread's lead agent: with `local` in the lead, on the local agent's harness. Or call the
+server directly, 0 OpenCode process per call:
 
 ```toml
 # ~/.config/codehead.toml
-agent = "local"
 classify = "api:llamacpp:local-model"
 review = "api:llamacpp:local-model"
 commit = "api:llamacpp:local-model"

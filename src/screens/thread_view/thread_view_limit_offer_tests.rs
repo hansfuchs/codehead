@@ -16,6 +16,13 @@ fn a_usage_limit_offers_an_agent_on_another_harness_and_its_prompt_row_replaces(
         ("cy".into(), "codex".into()),
     ];
 
+    view.agents.roster = ["ada", "bea", "cy"]
+        .map(|name| crate::domain::agents::Agent {
+            name: name.into(),
+            ..Default::default()
+        })
+        .into();
+
     let stopped = store::Event {
         ts: now,
         agent: Some("ada".into()),

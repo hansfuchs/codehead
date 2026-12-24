@@ -117,6 +117,20 @@ pub(crate) fn save(servers: &[Server]) -> Result<(), String> {
     super::write_atomic(&path, text.as_bytes()).map_err(|error| format!("{}: {error}", path.display()))
 }
 
+/// EDIT on the servers the file holds now (another codehead may have written it), under a lock. Every server after it.
+pub(crate) fn change(edit: impl FnOnce(&mut Vec<Server>) -> Result<(), String>) -> Result<Vec<Server>, String> {
+    let lock = path().with_extension("lock");
+
+    super::locked(&lock, || {
+        let mut all = load()?;
+
+        edit(&mut all)?;
+        save(&all)?;
+        load()
+    })
+    .map_err(|error| format!("{}: {error}", lock.display()))?
+}
+
 impl Server {
     /// Err(why) of a server codehead cannot start.
     pub(crate) fn check(&self) -> Result<(), String> {
@@ -151,6 +165,11 @@ impl Server {
         }
     }
 
+    /// Its env and header values.
+    pub(crate) fn secrets(&self) -> Vec<String> {
+        self.env.values().chain(self.headers.values()).cloned().collect()
+    }
+
     /// Env and header values in plain text (a hand-edited file).
     pub(crate) fn plain_secrets(&self) -> Vec<String> {
         self.env
@@ -164,9 +183,11 @@ impl Server {
 
 // ---------- secrets ----------
 
-/// V is a secret reference: `keychain:<account>` or `${VAR}`.
+const BEARER: &str = "Bearer ";
+
+/// V is a secret reference: `keychain:<account>`, `${VAR}` or `Bearer ${VAR}`.
 pub(crate) fn is_ref(value: &str) -> bool {
-    value.starts_with("keychain:") || env_ref(value).is_some()
+    value.starts_with("keychain:") || env_ref(value.strip_prefix(BEARER).unwrap_or(value)).is_some()
 }
 
 fn env_ref(value: &str) -> Option<&str> {
@@ -198,6 +219,10 @@ pub(crate) fn resolve(value: &str) -> Result<String, String> {
     if let Some(account) = value.strip_prefix("keychain:") {
         return crate::infra::keychain::read(SERVICE, account)
             .ok_or_else(|| format!("keychain {account}: 0 such item, or the read was refused"));
+    }
+
+    if let Some(token) = value.strip_prefix(BEARER).filter(|token| env_ref(token).is_some()) {
+        return Ok(format!("{BEARER}{}", resolve(token)?));
     }
 
     if let Some(name) = env_ref(value) {

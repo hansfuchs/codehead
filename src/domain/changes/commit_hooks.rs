@@ -1,4 +1,4 @@
-//! The commit hooks of a changes-view commit run in the OS sandbox: a hook runs what the agent wrote.
+//! The hooks of a changes-view commit, push and rebase run in the OS sandbox: a hook runs what the agent wrote.
 
 use std::path::Path;
 use std::process::Command;
@@ -73,7 +73,7 @@ pub(crate) fn commit_with(dir: &Path, message: &str, wrap: impl Fn(&str) -> Comm
             _ => &[],
         };
 
-        run_hook(dir, hook, args, &wrap)?;
+        run_hook(dir, &Hook::new(hook, args), &wrap)?;
     }
 
     let no_hooks = crate::engine::data_dir().join("no-hooks");
@@ -88,7 +88,7 @@ pub(crate) fn commit_with(dir: &Path, message: &str, wrap: impl Fn(&str) -> Comm
     owner_commit(dir, &["-c", &hooks_off, "commit", "-q", "-F", "-"], &edited)?;
 
     // after the commit: its result counts for 0 (git's own post-commit too)
-    let _ = run_hook(dir, AFTER, &[], &wrap);
+    let _ = run_hook(dir, &Hook::new(AFTER, &[]), &wrap);
 
     // a hook that staged files (a formatter): the owner sees the commit is not what was read
     let after = crate::infra::git::line(dir, &["rev-parse", "HEAD^{tree}"]);
@@ -108,17 +108,111 @@ fn owner_commit(dir: &Path, args: &[&str], message: &[u8]) -> Result<String, Str
     crate::infra::git::run(dir, &all, None, Some(message))
 }
 
-/// `git hook run --ignore-missing HOOK -- ARGS` in DIR through WRAP. Err: it failed (its output).
-fn run_hook(dir: &Path, hook: &str, args: &[&str], wrap: &impl Fn(&str) -> Command) -> Result<(), String> {
-    let mut command = wrap("git");
+/// A hook git would run itself: its name, arguments, and what it reads on stdin.
+pub(crate) struct Hook {
+    name: &'static str,
+    args: Vec<String>,
+    input: Option<String>,
+}
+
+impl Hook {
+    pub(crate) fn new(name: &'static str, args: &[&str]) -> Hook {
+        Hook {
+            name,
+            args: args.iter().map(ToString::to_string).collect(),
+            input: None,
+        }
+    }
+}
+
+/// git ARGS (a push of SOURCE to BRANCH of REMOTE), the repo's `pre-push` hook sandboxed before it.
+pub(crate) fn push(dir: &Path, remote: &str, branch: &str, source: &str, args: &[&str]) -> Result<String, String> {
+    step(dir, Some(&pre_push(dir, remote, branch, source)), args)
+}
+
+fn pre_push(dir: &Path, remote: &str, branch: &str, source: &str) -> Hook {
+    let oid = |rev: &str| crate::infra::git::line(dir, &["rev-parse", "--verify", "-q", rev]);
+    let url = crate::infra::git::line(dir, &["remote", "get-url", "--push", remote]).unwrap_or_default();
+    let local = oid(source).unwrap_or_default();
+    let on_remote = oid(&format!("refs/remotes/{remote}/{branch}")).unwrap_or_else(|| "0".repeat(local.len()));
+
+    Hook {
+        input: Some(format!("refs/heads/{branch} {local} refs/heads/{branch} {on_remote}\n")),
+        ..Hook::new("pre-push", &[remote, &url])
+    }
+}
+
+/// git ARGS in DIR after HOOK. Sandbox on: HOOK runs in it and git itself runs 0 hook; off: git runs its hooks.
+pub(crate) fn step(dir: &Path, hook: Option<&Hook>, args: &[&str]) -> Result<String, String> {
+    match crate::engine::sandbox::for_hooks(dir) {
+        Ok(None) => crate::infra::git::run(dir, args, None, None),
+        Ok(Some((backend, policy))) => {
+            let exe = crate::engine::build::agent_exe();
+
+            step_with(dir, hook, args, |program| {
+                crate::infra::sandbox::command(&backend, &policy, program, dir, &exe)
+            })
+        }
+        Err(why) => match hook.filter(|hook| installed(dir, hook.name)) {
+            Some(hook) => Err(format!(
+                "0 OS sandbox for the repo's {} hook ({why}): run it in a terminal, or sandbox = \"off\"",
+                hook.name
+            )),
+            None => unhooked(dir, args),
+        },
+    }
+}
+
+/// HOOK through WRAP, then git ARGS with 0 hooks. A hook that fails: Err, git never runs.
+pub(crate) fn step_with(
+    dir: &Path,
+    hook: Option<&Hook>,
+    args: &[&str],
+    wrap: impl Fn(&str) -> Command,
+) -> Result<String, String> {
+    if let Some(hook) = hook {
+        run_hook(dir, hook, &wrap)?;
+    }
+
+    unhooked(dir, args)
+}
+
+fn unhooked(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let args = [&["-c", "core.hooksPath=/dev/null"], args].concat();
+
+    crate::infra::git::run(dir, &args, None, None)
+}
+
+fn installed(dir: &Path, hook: &str) -> bool {
+    let path = format!("hooks/{hook}");
+
+    crate::infra::git::line(dir, &["rev-parse", "--path-format=absolute", "--git-path", &path])
+        .is_some_and(|path| Path::new(&path).exists())
+}
+
+/// Runs hook $0 with its arguments and this stdin: `git hook run` gives a hook none.
+const WITH_INPUT: &str = r#"hook=$(git rev-parse --path-format=absolute --git-path "hooks/$0")
+[ -x "$hook" ] || exit 0
+cd "$(git rev-parse --show-toplevel)" && exec "$hook" "$@""#;
+
+/// HOOK in DIR through WRAP, 0 such hook: Ok. Err: it failed (its output).
+fn run_hook(dir: &Path, hook: &Hook, wrap: &impl Fn(&str) -> Command) -> Result<(), String> {
+    let mut command = wrap(if hook.input.is_some() { "sh" } else { "git" });
+    let name = hook.name;
+
+    if hook.input.is_some() {
+        command.args(["-c", WITH_INPUT, name]);
+    } else {
+        command.args(["hook", "run", "--ignore-missing", name, "--"]);
+    }
 
     command
         .current_dir(dir)
-        .args(["hook", "run", "--ignore-missing", hook, "--"])
-        .args(args)
+        .args(&hook.args)
         .env("GIT_TERMINAL_PROMPT", "0");
 
-    let finished = crate::infra::process::run(command, None, GIT_MAX).map_err(|error| format!("{hook}: {error}"))?;
+    let finished = crate::infra::process::run(command, hook.input.as_deref().map(str::as_bytes), GIT_MAX)
+        .map_err(|error| format!("{name}: {error}"))?;
     if finished.success() {
         return Ok(());
     }
@@ -129,7 +223,7 @@ fn run_hook(dir: &Path, hook: &str, args: &[&str], wrap: &impl Fn(&str) -> Comma
         String::from_utf8_lossy(&finished.stderr)
     );
 
-    Err(format!("{hook} hook failed (sandboxed):\n{}", output.trim()))
+    Err(format!("{name} hook failed (sandboxed):\n{}", output.trim()))
 }
 
 #[cfg(test)]

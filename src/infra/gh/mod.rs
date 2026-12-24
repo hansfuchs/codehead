@@ -509,7 +509,7 @@ pub(crate) use list::{Listing, Part, Provider, absorb, search_prs};
 #[cfg(test)]
 use list::{Search, gather, listing, parse_items, searches, transient};
 mod refresh;
-pub(crate) use refresh::{full_due, listing_from};
+pub(crate) use refresh::{full_due, iso_of, listing_from};
 mod parse;
 use parse::{nodes, parse_detail};
 mod quota;

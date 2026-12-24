@@ -50,6 +50,8 @@ impl Guard {
             .filter(|(_, rule)| path.starts_with(rule))
             .fold(Access::Read, |_, (rule, _)| match rule {
                 Rule::Hide => Access::Hidden,
+                // bubblewrap layers the owner's copy, a bind would write to it
+                Rule::Layered if cfg!(target_os = "linux") => Access::Read,
                 Rule::Write | Rule::Layered => Access::Write,
                 Rule::Read | Rule::Protect => Access::Read,
             })
@@ -97,6 +99,39 @@ impl Guard {
             source: real,
             overlays,
         })
+    }
+
+    /// The binds of a container about to start, MOUNTS (its inspected `Mounts`), still lead where they were checked.
+    /// shortcut: a swap between this check and the start passes, until the daemon takes open dirs as sources
+    pub(super) fn unmoved(&self, mounts: &serde_json::Value) -> Result<(), String> {
+        let binds = mounts
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|mount| mount["Type"] == "bind");
+
+        for mount in binds {
+            self.still(mount)?;
+        }
+
+        Ok(())
+    }
+
+    fn still(&self, mount: &serde_json::Value) -> Result<(), String> {
+        let source = Path::new(mount["Source"].as_str().unwrap_or_default());
+        let writable = mount["RW"].as_bool() != Some(false);
+
+        if source.canonicalize().is_ok_and(|real| real == source) {
+            return Ok(());
+        }
+
+        // a link: only to what the sandbox binds itself, 0 mount on top needed
+        let bind = self.bind(source, "/", writable)?;
+        if bind.writable != writable || !bind.overlays.is_empty() {
+            return Err(format!("bind {}: moved since the container was made", source.display()));
+        }
+
+        Ok(())
     }
 
     /// REAL may be a bind's source: under a root or a write path, 0 socket (a daemon's API).

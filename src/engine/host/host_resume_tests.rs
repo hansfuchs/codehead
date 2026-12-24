@@ -44,7 +44,7 @@ fn a_reset_date_is_not_read_as_a_clock_time() {
 
 const LIMIT: &str = "You've hit your 5-hour limit · resets 1:50pm (Europe/Berlin)";
 
-fn turn_end(error: Option<&str>) -> Out {
+pub(super) fn turn_end(error: Option<&str>) -> Out {
     Out::Event(Kind::TurnEnd {
         cost: 0.0,
         input: 0,
@@ -63,7 +63,7 @@ fn text(text: &str) -> Out {
 }
 
 /// A thread whose agent nia runs in a fake harness (it swallows its messages).
-fn limited_host(title: &str) -> Host {
+pub(super) fn limited_host(title: &str) -> Host {
     let nia: crate::engine::roster::Agent = toml::from_str("").unwrap();
     let nia = crate::engine::roster::Agent {
         name: "nia".into(),
@@ -105,7 +105,7 @@ fn fake_session(nia: &crate::engine::roster::Agent, thread: &store::Thread) -> L
     }
 }
 
-fn end(mut host: Host) {
+pub(super) fn end(mut host: Host) {
     for live in host.sessions.values_mut() {
         live.session.kill();
     }
@@ -250,8 +250,8 @@ fn a_sub_thread_waits_for_the_limit_of_its_agent() {
     host.harness("nia".into(), text("done"));
     host.harness("nia".into(), turn_end(None));
 
-    assert_eq!(waits, (false, None));
-    assert!(host.resume.is_empty() && host.kid.failed.is_none());
+    assert_eq!(waits, (false, std::collections::BTreeMap::new()));
+    assert!(host.resume.is_empty() && host.kid.failed.is_empty());
 
     end(host);
 }

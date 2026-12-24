@@ -139,6 +139,7 @@ fn heredoc_bodies_are_text() {
         [] as [std::path::PathBuf; 0]
     );
     assert_eq!(bash("cd /a && cat > f.md <<EOF\nrm x\nEOF"), paths(&["/a"]));
+    assert_eq!(bash("echo $((1<<n))\ncd /a && touch x"), paths(&["/a"]));
 }
 
 #[test]

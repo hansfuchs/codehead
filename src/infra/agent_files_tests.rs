@@ -179,3 +179,25 @@ fn a_fifo_at_the_name_fails_the_write_at_once() {
     assert!(written.is_err());
     assert!(started.elapsed() < std::time::Duration::from_secs(1));
 }
+
+/// A file over the limit is not read for a later write: half of it would replace the whole.
+#[test]
+fn a_file_over_the_limit_is_not_read_in_part() {
+    let root = crate::infra::fixture::temp_dir("agent-files-huge");
+    let file = std::fs::File::create(root.join("huge.json")).unwrap();
+
+    file.set_len(READ_MAX).unwrap();
+
+    assert_eq!(
+        read_regular(&root, "huge.json").map(|bytes| bytes.len() as u64),
+        Some(READ_MAX)
+    );
+
+    file.set_len(READ_MAX + 1).unwrap();
+
+    assert_eq!(read_regular(&root, "huge.json"), None);
+    assert_eq!(
+        read_head(&root, "huge.json").map(|bytes| bytes.len() as u64),
+        Some(READ_MAX)
+    );
+}

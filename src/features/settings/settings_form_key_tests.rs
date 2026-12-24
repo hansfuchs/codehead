@@ -156,3 +156,23 @@ fn ctrl_r_reads_the_file_again() {
 
     let _ = std::fs::remove_dir_all(directory);
 }
+
+/// ctrl+d makes a setting default: it leaves "changed only", the keys go to a row that is shown.
+#[test]
+fn a_reset_setting_never_keeps_the_keys_when_hidden() {
+    let (directory, mut form) = form("changed-reset");
+
+    form.key(press(KeyCode::Char('m')));
+
+    for _ in 0..form.specs.len() {
+        form.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+
+        let visible = form.visible();
+
+        assert!(visible.is_empty() || visible.contains(&form.focus));
+
+        form.key(press(KeyCode::Down));
+    }
+
+    let _ = std::fs::remove_dir_all(directory);
+}

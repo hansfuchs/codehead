@@ -64,6 +64,17 @@ fn inherited(pid: u32, seen: &HashMap<u32, Seen>, parent: impl Fn(u32) -> Option
 
 #[cfg(target_os = "macos")]
 fn parent(pid: u32) -> Option<u32> {
+    info(pid).map(|info| info.pbi_ppid)
+}
+
+/// When PID started, in ms since the epoch.
+#[cfg(target_os = "macos")]
+pub(crate) fn started(pid: u32) -> Option<u64> {
+    info(pid).map(|info| info.pbi_start_tvsec * 1_000)
+}
+
+#[cfg(target_os = "macos")]
+fn info(pid: u32) -> Option<libc::proc_bsdinfo> {
     // SAFETY: proc_bsdinfo is plain data: all zero bytes is a valid value
     let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
     let size = i32::try_from(std::mem::size_of::<libc::proc_bsdinfo>()).ok()?;
@@ -79,15 +90,42 @@ fn parent(pid: u32) -> Option<u32> {
         )
     };
 
-    (got == size).then_some(info.pbi_ppid)
+    (got == size).then_some(info)
 }
 
-/// Field 4 of `/proc/<pid>/stat` (after the command in parentheses: state, ppid).
 #[cfg(target_os = "linux")]
 fn parent(pid: u32) -> Option<u32> {
+    stat(pid, 1)
+}
+
+/// When PID started, in ms since the epoch.
+#[cfg(target_os = "linux")]
+pub(crate) fn started(pid: u32) -> Option<u64> {
+    let machine = std::fs::read_to_string("/proc/stat").ok()?;
+    let booted: u64 = machine
+        .lines()
+        .find_map(|line| line.strip_prefix("btime "))?
+        .trim()
+        .parse()
+        .ok()?;
+
+    // SAFETY: sysconf only reads a constant of the system.
+    let ticks = u64::try_from(unsafe { libc::sysconf(libc::_SC_CLK_TCK) }).ok()?;
+
+    Some(booted * 1_000 + stat::<u64>(pid, 19)? * 1_000 / ticks.max(1))
+}
+
+/// Field NTH of `/proc/<pid>/stat` after the command in parentheses: state, ppid, …, 19: the start.
+#[cfg(target_os = "linux")]
+fn stat<T: std::str::FromStr>(pid: u32, nth: usize) -> Option<T> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
 
-    stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()
+    stat.rsplit_once(')')?.1.split_whitespace().nth(nth)?.parse().ok()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub(crate) fn started(_pid: u32) -> Option<u64> {
+    None
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -95,14 +133,16 @@ fn parent(_pid: u32) -> Option<u32> {
     None
 }
 
-/// PID still runs (or is a zombie its parent did not reap yet).
+/// PID still runs (or is a zombie its parent did not reap yet), another user's too. 0: never.
 pub(crate) fn alive(pid: u32) -> bool {
     let Ok(pid) = i32::try_from(pid) else {
         return false;
     };
 
     // SAFETY: kill(2) with signal 0 sends nothing, only checks the pid; 0 memory is touched.
-    unsafe { libc::kill(pid, 0) == 0 }
+    let reached = unsafe { libc::kill(pid, 0) == 0 };
+
+    pid != 0 && (reached || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
 }
 
 #[cfg(target_os = "linux")]

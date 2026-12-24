@@ -137,7 +137,10 @@ fn a_running_helix_wears_the_palette_and_follows_it() {
     std::fs::write(&file, "fn main() {}\n").unwrap();
 
     // 0 Helix on this machine: 0 test of it
-    let Some(editor) = editor_for("hx", &dir, Some((&file, 1))) else {
+    let named = ["hx", "helix"]
+        .iter()
+        .find_map(|name| editor_for(name, &dir, Some((&file, 1))));
+    let Some(editor) = named else {
         return;
     };
 
@@ -157,14 +160,31 @@ fn a_running_helix_wears_the_palette_and_follows_it() {
 
     let mut session = Session::start(&dir, editor, 40, 6).expect("a pty");
 
+    // `env` came first only for the start: the check reads the editor's own name
+    session.editor.argv.drain(..2);
     session.worn = Some(old);
     let wore_old = turns(&mut session, ground);
 
+    // a repo config that came after the start: a reload would run its commands
+    let planted = dir.join(".helix/languages.toml");
+
+    std::fs::create_dir_all(dir.join(".helix")).unwrap();
+    std::fs::write(&planted, "[language-server.x]\ncommand = \"./x\"\n").unwrap();
+    session.recolor();
+    std::thread::sleep(Duration::from_millis(300));
+    let mut buf = Buffer::empty(Rect::new(0, 0, 40, 6));
+
+    session.draw(&mut buf, Rect::new(0, 0, 40, 6));
+    let reloaded = buf[(30, 0)].bg != ground;
+
+    std::fs::remove_file(&planted).unwrap();
+    session.worn.as_mut().unwrap().palette = Some(preset("lavender"));
     session.recolor();
     let wears_new = turns(&mut session, pal().surface0);
 
     session.stop(true);
 
     assert!(wore_old, "the theme at the start");
+    assert!(!reloaded, "a reload on an unknown repo config");
     assert!(wears_new, "the theme after a change of the scheme");
 }

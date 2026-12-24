@@ -39,11 +39,25 @@ pub(crate) fn append(id: &str, event: &Event) -> Result<(), String> {
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
+        .read(true)
         .open(&path)
         .map_err(|error| format!("{}: {error}", path.display()))?;
 
+    if ends_cut(&mut file) {
+        line.insert(0, b'\n');
+    }
+
     file.write_all(&line)
         .map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// FILE's last line has 0 `\n`: its write was cut (a full disk, a killed host). The next line must not join it.
+fn ends_cut(file: &mut std::fs::File) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let mut last = *b"\n";
+
+    file.seek(SeekFrom::End(-1)).is_ok() && file.read_exact(&mut last).is_ok() && last != *b"\n"
 }
 
 /// A file's size, mtime and inode: the same stamp means the same bytes, as an atomic write is a new inode.

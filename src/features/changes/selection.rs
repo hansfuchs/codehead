@@ -51,15 +51,15 @@ impl View {
             .collect()
     }
 
-    /// Stash ITEMS: out of the worktree, into the stash (on a thread).
-    pub(super) fn stash_op(&mut self, items: Vec<(String, String, patch::Pick)>) -> Act {
+    /// Stash ITEMS: out of the worktree, into the stash (on a thread). True: the step started.
+    pub(super) fn stash_op(&mut self, items: Vec<(String, String, patch::Pick)>) -> (bool, Act) {
         let rev = if self.changes.rev.is_empty() {
             "HEAD".to_string()
         } else {
             self.changes.rev.clone()
         };
 
-        self.start_op(Op::Stash {
+        self.try_op(Op::Stash {
             thread: self.id.clone(),
             rev,
             items,

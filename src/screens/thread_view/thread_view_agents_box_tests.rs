@@ -505,3 +505,42 @@ fn sequence_rows_fit_80_columns() {
     );
     assert!(text.contains("f: sequence"), "{text}");
 }
+
+/// An agent joins at the front between the 2 `d`: the highlight stays on the armed agent.
+#[test]
+fn a_join_never_moves_an_armed_remove_to_another_agent() {
+    let mut view = view("agentsbox-armed");
+
+    to_agents(&mut view);
+    key(&mut view, KeyCode::Char('d'), KeyModifiers::NONE);
+    view.agents.front.push("nova".into());
+    view.agents.members.push("nova".into());
+    view.sync_order();
+
+    assert_eq!(view.agents.order, ["nova", "ada", "zed"]);
+
+    key(&mut view, KeyCode::Char('d'), KeyModifiers::NONE);
+    let left: Vec<serde_json::Value> = view
+        .ops
+        .borrow()
+        .iter()
+        .filter(|recorded| recorded["op"] == "leave")
+        .map(|recorded| recorded["agent"].clone())
+        .collect();
+
+    assert_eq!(left, ["ada"]);
+}
+
+#[test]
+fn replace_offers_only_agents_the_threads_space_lets_in() {
+    let mut view = view("agentsbox-space");
+
+    view.agents.space = Some("work".into());
+    view.agents.roster[2].space = Some("personal".into());
+
+    assert_eq!(view.replace_candidates().len(), 0);
+
+    view.agents.roster[2].space = Some("work".into());
+
+    assert_eq!(view.replace_candidates().len(), 1);
+}

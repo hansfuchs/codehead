@@ -266,6 +266,15 @@ fn create(old: &Thread, task: &str) -> Result<Thread, String> {
         chain: Some(crate::domain::lineage::chain_of(old)),
         // the owner let agents out for that thread only: a handoff starts in the sandbox again
         unsandboxed: Vec::new(),
+        owner_choices: store::OwnerChoices {
+            mark: None,
+            ..old.owner_choices.clone()
+        },
+        // what runs and waits is the old thread's
+        kids: Vec::new(),
+        resume: std::collections::BTreeMap::default(),
+        waiting: Vec::new(),
+        kickoff: false,
         ..old.clone()
     };
 

@@ -95,7 +95,7 @@ pub(crate) struct File {
 }
 
 /// Fields of a `[harness.<name>]` table.
-pub(crate) const HARNESS_FIELDS: [&str; 6] = ["model", "effort", "command", "args", "side", "subagent"];
+pub(crate) const HARNESS_FIELDS: [&str; 7] = ["model", "effort", "command", "args", "side", "subagent", "login_env"];
 
 /// The model of side jobs on HARNESS. None: the harness's default (codehead knows no cheapest model of it).
 pub(crate) fn side_model(harness: &str) -> Option<String> {

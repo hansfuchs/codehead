@@ -91,25 +91,45 @@ pub(crate) fn poll(thread: &Thread) -> Option<Poll> {
         ..Poll::default()
     };
 
-    if status && let Some(branch) = &thread.branch {
-        match trackers::branch_prs(&thread.work_dir(), branch) {
+    let dir = thread.work_dir();
+    let own_branch = thread
+        .branch
+        .as_ref()
+        .filter(|branch| status && crate::domain::landed::default_branch(&dir).as_ref() != Some(branch));
+
+    if let Some(branch) = own_branch {
+        // a PR of an earlier thread of the chain counts too
+        let first = crate::engine::store::load(&chain).map_or(thread.created, |root| root.created);
+
+        match trackers::branch_prs(&dir, branch, first.min(thread.created) / 1000) {
             Ok(prs) => poll.moved = status_back(tracker.as_ref(), &link, &prs, &mut poll.error),
             Err(error) => poll.error = Some(error),
         }
     }
 
+    // `status_back` may have written the link comment of a new PR
+    let link = super::of_chain(&chain).unwrap_or(link);
+
     match tracker.comments(&link.issue) {
-        Ok(comments) => poll.comments = unseen(comments, &link.seen),
+        Ok(comments) => poll.comments = unseen(comments, &link),
         Err(error) => poll.error = poll.error.or(Some(error)),
     }
 
     Some(poll)
 }
 
-fn unseen(comments: Vec<Comment>, seen: &[String]) -> Vec<Comment> {
+/// The COMMENTS the owner has not seen, without codehead's own link comments (`Tracker::link_pr`).
+pub(super) fn unseen(comments: Vec<Comment>, link: &Link) -> Vec<Comment> {
+    let own = |body: &str| {
+        ["PR: ", "MR: "]
+            .iter()
+            .filter_map(|mark| body.trim().strip_prefix(mark))
+            .any(|url| link.prs.iter().any(|pr| pr == url))
+    };
+
     comments
         .into_iter()
-        .filter(|comment| !seen.contains(&comment.id))
+        .filter(|comment| !link.seen.contains(&comment.id) && !own(&comment.body))
         .collect()
 }
 

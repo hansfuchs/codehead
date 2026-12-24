@@ -219,6 +219,10 @@ pub(super) struct DraftSelectionState {
     pub(super) draft_btn: usize,
     /// Drafts dropdown: a 1st d on this row (a 2nd d deletes the draft).
     pub(super) draft_armed: Option<usize>,
+    /// The last failed write of the draft: 1 toast, not 1 per key.
+    pub(super) draft_error: Option<String>,
+    /// The loaded draft's where choice, not in the list yet: the branches still read.
+    pub(super) place_wanted: Option<String>,
 }
 
 pub(super) struct OverlaysState {

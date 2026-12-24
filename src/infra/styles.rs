@@ -39,7 +39,7 @@ fn read_front_matter<'source>(name: &mut String, rest: &'source str, end: usize)
         }
     }
 
-    rest[end + 4..].trim_start_matches(['-', '\n'])
+    rest[end + 4..].split_once('\n').map_or("", |(_, body)| body)
 }
 
 pub(crate) fn load(dir: &Path) -> Vec<Style> {

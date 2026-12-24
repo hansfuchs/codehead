@@ -12,11 +12,17 @@ py() { python3 - "$@"; }
 case "$OP" in
   spawn)
     sandbox="$(cat "$id_file" 2>/dev/null || true)"
-    sandbox="$(SANDBOX="$sandbox" TEMPLATE="${SNAPSHOT:-$template}" py <<'PY'
+    sandbox="$(SANDBOX="$sandbox" TEMPLATE="$template" py <<'PY'
 import os
-from e2b import Sandbox
+from e2b import NotFoundException, Sandbox
 sid = os.environ.get("SANDBOX")
-box = Sandbox.connect(sid) if sid else Sandbox(template=os.environ["TEMPLATE"], timeout=3600)
+box = None
+if sid:
+    try:
+        box = Sandbox.connect(sid, timeout=3600)
+    except NotFoundException:
+        pass  # the box is gone: a new one
+box = box or Sandbox(template=os.environ["TEMPLATE"], timeout=3600)
 box.commands.run("sudo /usr/sbin/sshd; nohup websocat --binary ws-l:0.0.0.0:8022 tcp:127.0.0.1:22 >/dev/null 2>&1 &", background=True)
 print(box.sandbox_id, box.get_host(8022))
 PY
@@ -31,10 +37,12 @@ from e2b import Sandbox
 Sandbox.connect(os.environ["SANDBOX"]).beta_pause()
 PY
     ;;
-  delete) SANDBOX="$(cat "$id_file")" py <<'PY'
+  delete)
+    [ -f "$id_file" ] || exit 0
+    SANDBOX="$(cat "$id_file")" py <<'PY'
 import os
 from e2b import Sandbox
-Sandbox.connect(os.environ["SANDBOX"]).kill()
+Sandbox.kill(os.environ["SANDBOX"])
 PY
     rm -f "$id_file" ;;
   snapshot) exit 0 ;;  # E2B: build a template from the setup instead (e2b template build)

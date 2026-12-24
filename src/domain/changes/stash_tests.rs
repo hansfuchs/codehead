@@ -4,16 +4,17 @@ use super::*;
 fn name_and_restore_by_id() {
     let thread = "stash-test-0000";
 
-    write(
-        thread,
-        &[Entry {
+    update(thread, |all| {
+        all.push(Entry {
             id: "a1".into(),
             path: "x.rs".into(),
             lines: "3".into(),
             patch: "p".into(),
             ..Default::default()
-        }],
-    );
+        });
+        Ok(())
+    })
+    .unwrap();
 
     assert_eq!(read(thread)[0].title(), "x.rs:3");
 

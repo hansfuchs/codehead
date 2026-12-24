@@ -142,7 +142,7 @@ fn preview_frame(frame: &mut Frame, area: Rect, active: bool) -> Rect {
     let note = if active {
         " ↑↓: start · enter: pick · ←: back "
     } else {
-        " → start step · enter: from step 1 "
+        " enter →: its steps "
     };
 
     let block = Block::default()

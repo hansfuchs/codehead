@@ -180,6 +180,7 @@ impl View {
         if editor.kind.in_terminal() {
             let mut argv: Vec<std::ffi::OsString> = vec![editor.bin.clone().into()];
 
+            argv.extend(editor.args.iter().map(Into::into));
             argv.extend(build_command(editor.kind));
             self.panes.outside = Some(argv);
             return;

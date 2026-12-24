@@ -1,3 +1,4 @@
+use super::tests::{git, inputs};
 use super::*;
 
 /// A $HOME with 1 known repo in it (`projects/app`, a `.git` dir, a `.env`), outside the temp dir.
@@ -215,4 +216,48 @@ fn an_agent_writes_its_own_account_and_never_sees_the_others() {
 
     std::fs::remove_dir_all(own).unwrap();
     std::fs::remove_dir_all(other).unwrap();
+}
+
+/// A write grant on a folder of repos, or on $HOME: their hooks and the shell's startup files stay read only.
+#[test]
+fn a_write_grant_on_a_parent_folder_keeps_the_guards_below() {
+    let base = crate::infra::fixture::temp_dir("grant-parent").canonicalize().unwrap();
+    let repo = base.join("projects/blog");
+
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q"]);
+
+    let guarded = |path: PathBuf| {
+        let mut inputs = inputs(
+            Template::Read,
+            vec![crate::domain::sandbox_access::Rule {
+                path,
+                level: Level::Write,
+            }],
+        );
+
+        inputs.home.clone_from(&base);
+        inputs.others = vec![repo.clone()];
+        build(&inputs).protect
+    };
+
+    let projects = guarded(base.join("projects"));
+    let home = guarded(base.clone());
+
+    assert!(projects.contains(&repo.join(".git/hooks")), "{projects:?}");
+    assert!(!projects.contains(&base.join(".bashrc")));
+    assert!(home.contains(&repo.join(".git/hooks")));
+    assert!(home.contains(&base.join(".bashrc")));
+}
+
+/// Another space's SSH agent proxy lends its keys: the folder of the proxies is hidden.
+#[test]
+fn the_ssh_agent_proxies_are_hidden() {
+    let run = PathBuf::from("/run/user/1/codehead");
+    let policy = build(&Inputs {
+        run: vec![run.clone()],
+        ..inputs(Template::Open, Vec::new())
+    });
+
+    assert!(policy.hide.contains(&run.join("ssh-agent")), "{:?}", policy.hide);
 }

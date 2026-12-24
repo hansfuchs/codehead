@@ -83,3 +83,21 @@ fn an_added_item_reads_back_with_the_creator_code() {
     );
     assert!(String::from_utf8_lossy(&found.stdout).contains(&creator_attribute()));
 }
+
+#[test]
+fn a_long_secret_goes_into_items_that_fit_a_line() {
+    let secret = "ä1".repeat(2_000);
+    let items = items("login/x", &secret);
+    let (head, parts) = items.split_last().unwrap();
+
+    assert!(
+        items
+            .iter()
+            .all(|(name, text)| add_line("codehead", name, text).is_ok())
+    );
+    assert_eq!(parts.iter().map(|(_, text)| text.as_str()).collect::<String>(), secret);
+    assert_eq!(parts[0].0, "login/x#1");
+    assert_eq!(*head, ("login/x".to_string(), format!("{PARTS}{}", parts.len())));
+    assert!(add_line("codehead", "x", &secret).is_err());
+    assert_eq!(super::items("x", "short"), [("x".to_string(), "short".to_string())]);
+}

@@ -147,7 +147,7 @@ fn step_mark(run: &SequenceState, i: usize, node: &Resolved) -> &'static str {
         .iter()
         .rev()
         .find(|past| past.node == i)
-        .is_some_and(|past| past.how != "skipped");
+        .is_some_and(|past| !past.how.starts_with("skipped"));
 
     if ran { "✓" } else { "–" }
 }

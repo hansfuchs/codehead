@@ -41,3 +41,27 @@ fn a_cut_search_says_no_count_it_cannot_read() {
 
     assert_eq!(scene.rows(), ["▸ searched  the web: Orca  2s"]);
 }
+
+#[test]
+fn an_opened_page_never_counts_as_not_opened() {
+    let mut scene = Scene::new();
+
+    let found = |other: &str| {
+        format!(
+            r#"Links: [{{"title":"Docs","url":"https://orca.dev/docs/rows"}},{{"title":"Blog","url":"https://herdr.io"}},{{"title":"Own","url":"{other}"}}]"#
+        )
+    };
+
+    scene.tool("WebSearch", json!({"query": "Orca"}), &found("https://a.dev"));
+    scene.tool("WebSearch", json!({"query": "herdr"}), &found("https://b.dev"));
+    scene.tool("WebFetch", json!({"url": "https://orca.dev/docs/rows"}), "text");
+    scene.toggle(0);
+
+    let text = scene.text();
+
+    assert!(
+        text.contains("3 more results it did not open"),
+        "herdr.io, a.dev, b.dev: {text}"
+    );
+    assert_eq!(text.matches("orca.dev/…/rows").count(), 1, "{text}");
+}

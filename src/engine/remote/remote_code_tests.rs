@@ -181,3 +181,15 @@ fn the_forge_refs_reach_the_box_and_its_own_fetch_reads_them() {
         git(&setup.local, &["rev-parse", "origin/main"])
     );
 }
+
+/// Archived: the thread has 0 worktree, its work dir is the owner's main checkout. The last mirror stays out of it.
+#[test]
+fn an_archived_thread_gets_no_mirror() {
+    let setup = setup("archived");
+    let mut thread = crate::engine::store::Thread::new("t", "", &setup.local, vec!["ada".into()]);
+
+    thread.remote = Some(crate::engine::remote::Remote::default());
+    thread.save().expect("save");
+
+    assert!(super::relay::mirror_now(&thread.id).is_err_and(|error| error.contains("worktree")));
+}

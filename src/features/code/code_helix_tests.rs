@@ -311,3 +311,22 @@ fn every_unsaved_file_is_known_however_many() {
     assert_eq!(unsaved.as_deref(), Some(&files[..30]));
     assert!(behind == Some(vec![]) && shown.contains("behind"), "{shown}");
 }
+
+#[test]
+fn a_cut_name_leads_to_the_changed_file() {
+    let dir = crate::infra::fixture::temp_dir("helix-cut-name");
+    let long = "src/a_folder_with_a_long_name/another_long_folder/file.rs";
+    let start = std::time::SystemTime::UNIX_EPOCH;
+    let later = std::time::SystemTime::now() + Duration::from_secs(60);
+
+    crate::infra::git::stdout(&dir, &["init", "-q"]).unwrap();
+    std::fs::create_dir_all(dir.join(long).parent().unwrap()).unwrap();
+    std::fs::write(dir.join(long), "x").unwrap();
+
+    assert_eq!(
+        changed_files(&dir, "src/a_fold…folder/file.rs", start),
+        [PathBuf::from(long)]
+    );
+    assert_eq!(changed_files(&dir, long, start), [PathBuf::from(long)]);
+    assert_eq!(changed_files(&dir, "src/a_fold…folder/file.rs", later).len(), 0);
+}

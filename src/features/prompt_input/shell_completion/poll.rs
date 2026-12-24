@@ -22,9 +22,10 @@ fn cache_fish_results(line: String, rows: Vec<(String, String)>, shell: &mut She
 fn apply_completion_results(any: &mut bool, shell: &mut ShellComp) {
     while let Ok(response) = shell.rx.try_recv() {
         match response {
-            Res::Fish(line, rows) => {
+            Res::Fish(line, dir, Some(rows)) if dir == shell.fish_dir => {
                 cache_fish_results(line, rows, shell);
             }
+            Res::Fish(..) => {}
             Res::History(history) => shell.catalog.history = Some(history),
             Res::Commands(commands) => shell.catalog.commands = Some(commands),
         }

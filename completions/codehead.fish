@@ -19,4 +19,4 @@ complete --command codehead -n __fish_use_subcommand -a linear-key -d "Linear AP
 complete --command codehead -n __fish_use_subcommand -a login-token -d "sign-in for the sandbox"
 complete --command codehead -n __fish_use_subcommand -a account -d "subscription accounts"
 complete --command codehead -n __fish_use_subcommand -a space -d "spaces"
-complete --command codehead -n "__fish_seen_subcommand_from help" -a "all home setup tutorial tools side-jobs linear-key login-token account space"
+complete --command codehead -n "__fish_seen_subcommand_from help" -a "all home setup tools side-jobs density comments linear-key login-token account space"

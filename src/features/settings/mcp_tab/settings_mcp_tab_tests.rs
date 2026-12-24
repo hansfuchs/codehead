@@ -241,7 +241,7 @@ fn env_references_need_no_keychain() {
 
     server.env.insert("K".into(), "${VAR}".into());
 
-    assert!(secure(&mut server, None).is_ok());
+    assert!(secure(&mut server).is_ok());
     assert_eq!(server.env["K"], "${VAR}");
 }
 
@@ -280,7 +280,7 @@ fn l_on_a_needs_sign_in_row_hands_the_sign_in_to_the_terminal() {
     assert!(!mcp_tab.updating(), "0 background sign-in");
     assert!(screen(&mut mcp_tab).contains("signing in to plugin:general:figma in the terminal"));
 
-    mcp_tab.login_ended("plugin:general:figma", Ok(false));
+    mcp_tab.login_ended(&login("claude", "plugin:general:figma"), Ok(false));
 
     assert!(screen(&mut mcp_tab).contains("plugin:general:figma: sign-in failed"));
 }
@@ -308,7 +308,7 @@ fn a_sign_in_shows_checking_until_the_refresh_tells_connected() {
         vec![native("claude", "plugin:general:linear", "plugin", "needs-auth")],
     );
 
-    mcp_tab.login_ended("plugin:general:linear", Ok(true));
+    mcp_tab.login_ended(&login("claude", "plugin:general:linear"), Ok(true));
     let drawn = screen(&mut mcp_tab);
 
     assert!(drawn.contains("signed in · checking the connection"), "{drawn}");
@@ -326,6 +326,13 @@ fn a_sign_in_shows_checking_until_the_refresh_tells_connected() {
 
     assert!(drawn.contains("plugin:general:linear: connected"), "{drawn}");
     assert!(mcp_tab.checking.is_none());
+}
+
+fn login(harness: &str, name: &str) -> Login {
+    Login {
+        name: name.into(),
+        argv: mcp_list::login_command(harness, name).unwrap(),
+    }
 }
 
 fn oauth_server(name: &str) -> Server {
@@ -421,4 +428,141 @@ fn the_edit_form_takes_clicks_on_its_types_and_its_auto_allow_box() {
     };
 
     assert_eq!((KINDS[form.kind], form.auto_allow), ("sse", false));
+}
+
+fn press(mcp_tab: &mut McpTab, code: KeyCode) {
+    mcp_tab.key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+fn stdio(name: &str) -> Server {
+    Server {
+        name: name.into(),
+        kind: "stdio".into(),
+        command: Some("npx".into()),
+        args: vec!["-y".into(), "a b".into()],
+        env: BTreeMap::from([("K".to_string(), "${VAR}".to_string())]),
+        auto_allow: true,
+        ..Default::default()
+    }
+}
+
+/// Another codehead added a server after this tab loaded: no save of this tab drops it.
+#[test]
+fn every_save_keeps_the_servers_another_codehead_added() {
+    let _env = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let names = || -> Vec<String> { servers::load().unwrap().into_iter().map(|server| server.name).collect() };
+
+    servers::save(&[stdio("mine"), stdio("theirs")]).unwrap();
+    let mut mcp_tab = tab(vec![stdio("mine")], Vec::new());
+
+    super::toggle_allow(&mut mcp_tab);
+
+    let toggled = servers::load().unwrap();
+    let mut renamed = stdio("renamed");
+
+    renamed.auto_allow = false;
+    let after_edit = super::edit::commit_edit(renamed, Some(&stdio("mine")));
+    let after_rename = names();
+    let refused = super::edit::commit_edit(stdio("theirs"), Some(&stdio("renamed")));
+
+    mcp_tab.run(Then::Delete("renamed".into()));
+    let after_delete = names();
+
+    servers::save(&[]).unwrap();
+
+    assert_eq!(toggled.len(), 2);
+    assert!(!toggled[0].auto_allow);
+    assert!(after_edit.is_ok());
+    assert_eq!(after_rename, ["renamed", "theirs"]);
+    assert!(refused.is_err(), "a taken name");
+    assert_eq!(after_delete, ["theirs"]);
+}
+
+#[test]
+fn an_edit_of_another_field_keeps_the_words_of_the_command() {
+    let mut form = EditForm::of(Some(&stdio("fs")));
+
+    form.name.set_text("files");
+
+    assert_eq!(super::server(&form).unwrap().args, ["-y", "a b"]);
+
+    form.target.set_text("npx -y c");
+
+    assert_eq!(super::server(&form).unwrap().args, ["-y", "c"]);
+}
+
+#[test]
+fn a_failed_server_opens_in_the_edit_form_with_e() {
+    let mut mcp_tab = tab(vec![stdio("fs")], Vec::new());
+    let failed = Status {
+        state: "failed".into(),
+        error: "HTTP 500".into(),
+        source: "codehead".into(),
+        ..Default::default()
+    };
+
+    mcp_tab
+        .statuses
+        .insert("codehead".into(), BTreeMap::from([("fs".to_string(), failed)]));
+    press(&mut mcp_tab, KeyCode::Enter);
+    let drawn = screen(&mut mcp_tab);
+
+    assert!(drawn.contains("e: edit · enter / esc: close"), "{drawn}");
+
+    press(&mut mcp_tab, KeyCode::Char('e'));
+
+    assert!(matches!(&mcp_tab.modal, Some(Modal::Edit(form)) if form.name.text() == "fs"));
+}
+
+#[test]
+fn codeheads_own_sign_in_never_waits_for_a_harness_list() {
+    let mut mcp_tab = tab(
+        vec![oauth_server("linear")],
+        vec![native("codex", "linear", "config", "needs-auth")],
+    );
+
+    mcp_tab.login_ended(&login("codehead", "linear"), Ok(true));
+
+    assert!(mcp_tab.checking.is_none());
+    assert_eq!(mcp_tab.natives[0].status.state, "needs-auth");
+}
+
+#[test]
+fn a_failed_save_comes_back_after_the_modal_that_is_open() {
+    let mut mcp_tab = tab(Vec::new(), Vec::new());
+    let mut form = EditForm::of(None);
+
+    form.name.set_text("fs");
+    mcp_tab.modal = Some(Modal::Edit(Box::new(EditForm::of(None))));
+    let _ = mcp_tab
+        .jobs
+        .tx
+        .send(Msg::Saved(Box::new(form), Err("0 keychain".into())));
+
+    mcp_tab.poll();
+
+    assert!(matches!(&mcp_tab.modal, Some(Modal::Edit(open)) if open.name.text().is_empty()));
+
+    press(&mut mcp_tab, KeyCode::Esc);
+    mcp_tab.poll();
+
+    assert!(matches!(&mcp_tab.modal, Some(Modal::Edit(open)) if open.name.text() == "fs"));
+}
+
+#[test]
+fn a_changed_type_or_box_asks_before_esc_drops_it() {
+    let mut form = EditForm::of(Some(&stdio("fs")));
+
+    assert!(!form.edited());
+
+    form.auto_allow = false;
+
+    assert!(form.edited());
+
+    form.auto_allow = true;
+    form.kind += 1;
+
+    assert!(form.edited());
 }

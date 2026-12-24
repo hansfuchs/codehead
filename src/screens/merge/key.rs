@@ -104,11 +104,13 @@ fn navigate_overview(tab: &mut Tab, key: KeyEvent, ctrl: bool, stops: &[Stop]) -
                 return OverviewAction::Open(stop);
             }
         }
-        KeyCode::Enter => {
-            if let Some(stop) = cur {
-                return OverviewAction::Activate(stop);
+        KeyCode::Enter => match cur {
+            Some(stop @ Stop::Check(_)) if key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER) => {
+                return OverviewAction::Open(stop);
             }
-        }
+            Some(stop) => return OverviewAction::Activate(stop),
+            None => {}
+        },
         KeyCode::Char('d') if !ctrl => {
             if let Some(stop @ Stop::Label(_)) = cur {
                 return OverviewAction::Remove(stop);

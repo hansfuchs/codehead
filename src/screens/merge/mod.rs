@@ -88,38 +88,39 @@ enum Edit {
     Comment,
     /// The text of a review that requests changes.
     RequestChanges,
-    /// A reply on line thread I (its 1st comment's id).
-    Reply(usize, u64),
-    /// Comment K of thread I (its kind, id).
-    Change(usize, usize, Kind, u64),
+    /// A reply on the line thread of this 1st comment.
+    Reply(u64),
+    /// An own comment.
+    Change(Kind, u64),
 }
 
 enum Menu {
     /// The status dropdown: its options.
     Status(usize, Vec<(&'static str, Op)>),
-    /// The own comment's dropdown: edit, delete (armed: a 2nd enter deletes).
+    /// The own comment's dropdown: edit, delete (armed: a 2nd enter within ARM deletes).
     Mine {
         cur: usize,
-        thread: usize,
-        comment: usize,
-        armed: bool,
+        kind: Kind,
+        id: u64,
+        armed: Option<Instant>,
     },
     /// The labels dropdown: the filter, the repo's labels (None: on their way).
     Labels { cur: usize, filter: Box<TextArea> },
 }
 
-/// Enter on stop S of tab T: true on the 2nd enter within ARM (a 1st arms it).
-fn twice(tab: &mut Tab, stop: Stop) -> bool {
+/// Enter on STOP: true on the 2nd enter within ARM (a 1st arms it). WHAT it does: another action asks again.
+fn twice(tab: &mut Tab, stop: Stop, what: &str) -> bool {
     if tab
         .input
         .armed
-        .is_some_and(|(armed, at)| armed == stop && at.elapsed() < ARM)
+        .as_ref()
+        .is_some_and(|(armed, asked, at)| *armed == stop && asked == what && at.elapsed() < ARM)
     {
         tab.input.armed = None;
         return true;
     }
 
-    tab.input.armed = Some((stop, Instant::now()));
+    tab.input.armed = Some((stop, what.to_string(), Instant::now()));
     false
 }
 
@@ -172,7 +173,8 @@ fn cache_write(pr: &Pr) {
 
 enum Res {
     Pr(PrRef, Box<Result<Pr, String>>),
-    Prs(Result<Vec<PrRef>, String>),
+    /// The PRs found, and why some may be missing.
+    Prs(Vec<PrRef>, Option<String>),
     Op(PrRef, Op, Result<(), String>),
     Labels(String, Result<Vec<gh::Label>, String>),
 }
@@ -399,8 +401,8 @@ fn check_name(check: &gh::Check) -> String {
     }
 }
 
-/// The PRs of sources S: each checkout's branch (as head), then the log's links; 0 dupes.
-fn associate(sources: &Sources) -> Result<Vec<PrRef>, String> {
+/// The PRs of SOURCES: each checkout's branch (as head), then the log's links; 0 dupes. The error of a failed read.
+fn associate(sources: &Sources) -> (Vec<PrRef>, Option<String>) {
     let mut heads: Vec<(String, String)> = Vec::new();
 
     for (dir, stored) in &sources.checkouts {
@@ -425,10 +427,7 @@ fn associate(sources: &Sources) -> Result<Vec<PrRef>, String> {
         }
     }
 
-    match read {
-        Err(error) if out.is_empty() => Err(error),
-        _ => Ok(out),
-    }
+    (out, read.err())
 }
 
 /// (repo, branch) of checkout DIR (detached: STORED). None: 0 GitHub repo, or the default branch (others' PRs).
@@ -516,11 +515,15 @@ struct EditState {
     edit: Option<(Edit, TextArea)>,
     menu: Option<Menu>,
     /// A 1st press on a stop that changes the PR at once: a 2nd press on it within ARM acts.
-    armed: Option<(Stop, Instant)>,
+    armed: Option<(Stop, String, Instant)>,
     /// The last esc in an edit: a 2nd within 2 s drops edited text.
     esc_at: Option<Instant>,
     /// An edit on its way.
     busy: Option<Op>,
+    /// The title and description before that edit showed them changed.
+    before: Option<(String, String)>,
+    /// A text gh refused: back in its input once that one is free.
+    failed: Option<Op>,
 }
 
 #[derive(Default)]
@@ -531,6 +534,10 @@ struct ReadState {
     /// The disk cache of the PR was read (once per tab).
     cached: bool,
 }
+
+#[cfg(test)]
+#[path = "merge_edits_tests.rs"]
+mod edit_tests;
 
 #[cfg(test)]
 #[path = "merge_actions_tests.rs"]

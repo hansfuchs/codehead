@@ -17,6 +17,13 @@ fn tty_gone_on_hang_up_and_on_no_tty() {
 
     drop(master);
 
+    // a child another test starts right now holds the master until its exec
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(2);
+
+    while tty_gone(slave).is_none() && std::time::Instant::now() < end {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+
     assert_eq!(tty_gone(slave).as_deref(), Some("terminal closed"));
 
     let mut fds = [0; 2];
@@ -33,6 +40,9 @@ fn tty_gone_on_hang_up_and_on_no_tty() {
     }
 }
 
+/// ptsname answers in 1 buffer of the whole process: 2 tests at once read each other's name.
+static NAME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn pseudo_terminal() -> (File, File) {
     let master = OpenOptions::new()
         .read(true)
@@ -40,6 +50,8 @@ fn pseudo_terminal() -> (File, File) {
         .custom_flags(libc::O_NOCTTY)
         .open("/dev/ptmx")
         .unwrap();
+
+    let _held = NAME.lock();
 
     let name = unsafe {
         assert_eq!(libc::grantpt(master.as_raw_fd()), 0);
@@ -92,4 +104,15 @@ fn a_foreground_command_gets_the_line_settings_back() {
     raw().status().unwrap();
 
     assert_eq!(input_flags(slave) & libc::ICRNL, 0, "a plain run stays raw");
+}
+
+/// ctrl+c in a full-screen child goes to the whole foreground group: codehead stays.
+#[test]
+fn ctrl_c_in_a_child_leaves_codehead_running() {
+    let survived = super::sparing_ctrl_c(|| {
+        // SAFETY: a signal to this thread; the handler above does nothing.
+        unsafe { libc::raise(libc::SIGINT) }
+    });
+
+    assert_eq!(survived, 0);
 }

@@ -15,7 +15,11 @@ pub(crate) fn after_turn(dir: &Path, from: &str, to: &str, mode: Mode) -> Option
         return None;
     }
 
-    let args = ["diff", "-U0", "--no-renames", "--no-ext-diff", "--relative", from, to];
+    let mut args = vec!["diff", "-U0", "--no-renames", "--relative"];
+
+    args.extend(crate::infra::git::OWN_DIFF);
+    args.extend([from, to]);
+
     let diff = crate::infra::git::run(dir, &args, None, None).ok()?;
     let linters = own_linters(dir);
     let mut found = Vec::new();
@@ -60,11 +64,12 @@ pub(crate) fn added_lines(diff: &str) -> Vec<(String, BTreeSet<usize>)> {
     let mut files: Vec<(String, BTreeSet<usize>)> = Vec::new();
 
     for line in diff.lines() {
-        if let Some(path) = line.strip_prefix("+++ b/") {
-            files.push((path.to_string(), BTreeSet::new()));
-        } else if line.starts_with("+++ ") {
-            // deleted, or a quoted path (odd bytes in its name): 0 lines to judge
-            files.push((String::new(), BTreeSet::new()));
+        if let Some(name) = line.strip_prefix("+++ ") {
+            // deleted: 0 lines to judge
+            files.push((
+                crate::infra::git::header_path(name).unwrap_or_default(),
+                BTreeSet::new(),
+            ));
         } else if let Some(hunk) = line.strip_prefix("@@ ")
             && let Some((_, added)) = files.last_mut()
         {

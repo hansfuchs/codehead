@@ -87,3 +87,87 @@ fn the_file_holds_only_changes_to_the_builtins() {
 
     let _ = std::fs::remove_file(path());
 }
+
+/// A file with a typo is the owner's text: a save keeps it and says why.
+#[test]
+fn a_save_never_replaces_a_broken_file() {
+    let _g = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let file = crate::domain::shortcuts::path();
+
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "mine = 'long text\n").unwrap();
+
+    let refused = save(&[shortcut("new", "x")]).unwrap_err();
+
+    assert!(refused.contains("shortcuts.toml"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "mine = 'long text\n");
+
+    std::fs::remove_file(&file).unwrap();
+}
+
+fn press(tab: &mut Tab, code: KeyCode, modifiers: KeyModifiers) {
+    tab.key(KeyEvent::new(code, modifiers));
+}
+
+/// Another window's shortcut stays, a rename is saved from the name field.
+#[test]
+fn a_save_changes_1_shortcut_of_the_file() {
+    let _held = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    save(&[shortcut("one", "1"), shortcut("two", "2")]).unwrap();
+    let mut tab = Tab::new();
+
+    save(&[shortcut("one", "1"), shortcut("two", "2"), shortcut("three", "3")]).unwrap();
+    press(&mut tab, KeyCode::Char('R'), KeyModifiers::NONE);
+    press(&mut tab, KeyCode::Char('x'), KeyModifiers::NONE);
+    press(&mut tab, KeyCode::Char('s'), KeyModifiers::CONTROL);
+
+    let names = || {
+        all()
+            .into_iter()
+            .map(|shortcut| shortcut.name)
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+
+    assert_eq!(tab.focus, Focus::List);
+    assert_eq!(names(), ["onex", "three", "two"].map(String::from).into());
+
+    save(&[shortcut("onex", "1"), shortcut("two", "2"), shortcut("four", "4")]).unwrap();
+    tab.at = tab.list.iter().position(|shortcut| shortcut.name == "two").unwrap();
+    tab.delete();
+
+    assert_eq!(names(), ["four", "onex"].map(String::from).into());
+}
+
+#[test]
+fn a_new_hash_at_the_place_of_a_closed_one_opens() {
+    let _held = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    save(&[shortcut("review", "review it")]).unwrap();
+    let mut pick = Pick::default();
+    let mut input = TextArea::new(false, "");
+
+    input.set_text("#");
+    input.move_end();
+
+    assert!(pick.is_open(&input));
+
+    pick.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), &mut input);
+
+    assert!(!pick.is_open(&input));
+
+    input.set_text("");
+
+    assert!(!pick.is_open(&input));
+
+    input.set_text("#");
+    input.move_end();
+
+    assert!(pick.is_open(&input));
+}

@@ -171,7 +171,7 @@ fn commands_compose() -> (Vec<Cmd>, Vec<(&'static str, &'static str)>) {
                 "reset: where from the where row, 0 notes, 0 Claude Code context (asks first)",
                 Act::Reset,
             ),
-            Cmd::new("esc esc", "quit", Act::Quit),
+            Cmd::new("ctrl+c twice", "quit", Act::Quit),
         ],
         vec![
             ("↑↓", "field (↑ on the prompt's 1st row leaves it)"),

@@ -1,13 +1,46 @@
 use super::*;
 
-fn key_event(code: KeyCode) -> KeyEvent {
+pub(super) fn key_event(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }
 
-fn typed(tab: &mut SequencesTab, text: &str) {
+pub(super) fn typed(tab: &mut SequencesTab, text: &str) {
     for character in text.chars() {
         tab.key(key_event(KeyCode::Char(character)));
     }
+}
+
+/// `my review` names the file of the step `my-review`: the picker takes that step, its text stays.
+#[test]
+fn a_name_an_existing_step_has_takes_that_step() {
+    crate::engine::sequences::fixtures::install();
+
+    let _g = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let steps = sequences::user_dir("steps");
+
+    std::fs::create_dir_all(&steps).unwrap();
+    std::fs::write(steps.join("my-review.md"), "Read it twice.\n").unwrap();
+
+    let mut tab = SequencesTab::new(None);
+
+    tab.key(key_event(KeyCode::Char('n')));
+    typed(&mut tab, "taken name");
+    tab.key(key_event(KeyCode::Enter));
+    typed(&mut tab, "my review");
+    tab.key(key_event(KeyCode::Down));
+    tab.key(key_event(KeyCode::Enter));
+
+    let kept = std::fs::read_to_string(steps.join("my-review.md")).unwrap();
+    let lib = Library::load(None);
+    let nodes = sequences::resolve(lib.sequence("taken-name").unwrap(), &lib);
+
+    std::fs::remove_file(steps.join("my-review.md")).unwrap();
+    std::fs::remove_dir_all(sequences::user_dir(sequences::SEQUENCES)).unwrap();
+
+    assert_eq!(kept, "Read it twice.\n");
+    assert_eq!(nodes[0].text.trim(), "Read it twice.");
 }
 
 #[test]

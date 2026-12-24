@@ -83,7 +83,7 @@ fn matches_any(patterns: &[String], host: &str, port: u16) -> bool {
 }
 
 /// ADDR is on this machine or its local network: only a host the allowlist names reaches it.
-fn local(addr: &std::net::SocketAddr) -> bool {
+pub(crate) fn local(addr: &std::net::SocketAddr) -> bool {
     match addr.ip() {
         std::net::IpAddr::V4(ip) => local_v4(ip),
         std::net::IpAddr::V6(ip) => local_v6(ip),
@@ -298,6 +298,15 @@ fn handle(mut client: impl Duplex, allow: &Allowlist) {
         return;
     };
 
+    let request = super::http::Head::parse(&head).filter(|_| !target.tunnel);
+
+    // a plain request: 1 per connection, the next one may name another host
+    if let Some(request) = request.filter(|request| request.header("upgrade").is_none()) {
+        let _ = forward(&request, rest, client, upstream);
+
+        return;
+    }
+
     let sent = if target.tunnel {
         client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
     } else {
@@ -307,6 +316,34 @@ fn handle(mut client: impl Duplex, allow: &Allowlist) {
     if sent.and_then(|()| upstream.write_all(&rest)).is_ok() {
         splice(client, upstream);
     }
+}
+
+/// 1 plain request HEAD (REST: the bytes read past it) with its body to UPSTREAM, the answer to CLIENT, then the end.
+fn forward(
+    head: &super::http::Head,
+    rest: Vec<u8>,
+    mut client: impl Duplex,
+    mut upstream: impl Duplex,
+) -> std::io::Result<()> {
+    let mut reader = std::io::BufReader::new(std::io::Cursor::new(rest).chain(client.duplicate()?));
+
+    upstream.write_all(&head.bytes(None))?;
+    super::http::copy_body(head, &mut reader, &mut upstream)?;
+
+    let writer = upstream.duplicate()?;
+
+    // a client that hangs up ends the call; what else it sends goes nowhere
+    std::thread::spawn(move || {
+        let _ = std::io::copy(&mut reader, &mut std::io::sink());
+
+        writer.close_write();
+    });
+
+    let _ = std::io::copy(&mut upstream, &mut client);
+
+    client.close_write();
+
+    Ok(())
 }
 
 /// Bytes A → B in a thread, B → A here; each side's end closes the other's write half.

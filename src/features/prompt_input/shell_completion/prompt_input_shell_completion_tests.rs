@@ -205,7 +205,7 @@ fn fish_completes_arguments_with_descriptions() {
         return;
     }
 
-    let rows = fish_complete("git chec", Path::new("/tmp"));
+    let rows = fish_complete("git chec", Path::new("/tmp")).unwrap();
 
     assert!(
         rows.iter()
@@ -221,6 +221,37 @@ fn fish_completes_arguments_with_descriptions() {
     typed(&mut input, "! git chec");
 
     assert!(super::texts(&input, &dir, &mut completion).contains(&"checkout ".to_string()));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn fish_rows_go_with_the_directory_and_with_the_sent_command() {
+    let (dir, mut completion) = project("fishrows");
+    let mut input = TextArea::new(false, "");
+
+    let known = |completion: &mut ShellComp| {
+        completion.fish_dir = dir.clone();
+        completion.fish_rows = HashMap::from([("nocmd ".to_string(), vec![("old".to_string(), String::new())])]);
+    };
+
+    completion.fish = true;
+    typed(&mut input, "!nocmd o");
+    known(&mut completion);
+
+    assert_eq!(completion.stale(&context(&input).unwrap()).len(), 1);
+
+    texts(&input, &dir.join("sub"), &mut completion);
+
+    assert!(
+        !completion.fish_rows.values().flatten().any(|(text, _)| text == "old"),
+        "another directory"
+    );
+
+    known(&mut completion);
+    texts(&TextArea::new(false, ""), &dir, &mut completion);
+
+    assert!(completion.fish_rows.is_empty(), "sent");
 
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -9,6 +9,25 @@ impl SequencesTab {
         open_node_editor_sequences_tab(self, i);
     }
 
+    /// ctrl+f: the open shared step as a one-off, what the owner typed stays in the fields.
+    pub(super) fn fork_edited(&mut self) {
+        let Some(old) = self.editor.take() else { return };
+
+        if !node_of(&old, self).is_some_and(|i| self.fork(i)) {
+            self.error.get_or_insert_with(|| MOVED.into());
+            self.editor = Some(old);
+            return;
+        }
+
+        let Some(editor) = self.editor.as_mut() else { return };
+
+        editor.gate = old.gate;
+
+        for (label, area, _) in old.fields.into_iter().filter(|(_, area, _)| area.edited()) {
+            put_field(editor, label, area);
+        }
+    }
+
     /// The editor's inputs to disk. False: an error (the editor stays).
     pub(super) fn store_editor(&mut self) -> bool {
         store_editor_sequences_tab(self)
@@ -51,12 +70,8 @@ impl SequencesTab {
     }
 }
 
-fn store_inline_step(
-    field_text: impl Fn(&str) -> String,
-    non_empty: impl Fn(String) -> Option<String>,
-    node: &mut Node,
-) {
-    node.done = non_empty(field_text("done when"));
+fn store_inline_step(field_text: impl Fn(&str) -> String, non_empty: impl Fn(&str) -> Option<String>, node: &mut Node) {
+    node.done = non_empty(&field_text("done when"));
     node.text = Some(field_text("text").trim_end().to_string());
 }
 
@@ -96,6 +111,7 @@ fn save_shared_step_text(mut step: Step, done: String, text: String, state: &mut
 fn open_step_editor_sequences_tab(state: &mut SequencesTab, step: &Step) {
     state.editor = Some(Editor {
         what: Edit::Step(step.name.clone()),
+        node: Node::default(),
         fields: vec![
             (
                 "description",
@@ -178,12 +194,39 @@ fn open_node_editor_sequences_tab(state: &mut SequencesTab, i: usize) {
 
     state.editor = Some(Editor {
         what: Edit::Node(i, shared),
+        node,
         fields,
         field,
         gate: resolved.gate,
         gate0: resolved.gate,
     });
     state.focus = Focus::Editor;
+}
+
+const MOVED: &str = "this step changed on disk: 0 saved · esc, then open it again";
+
+/// Where the step of EDITOR is now: steps can move while it is open. None: the step is another one.
+fn node_of(editor: &Editor, state: &SequencesTab) -> Option<usize> {
+    let Edit::Node(opened_at, _) = editor.what else {
+        return None;
+    };
+
+    let steps = &state.sequence.as_ref()?.steps;
+    if steps.get(opened_at) == Some(&editor.node) {
+        return Some(opened_at);
+    }
+
+    steps.iter().position(|node| *node == editor.node)
+}
+
+fn put_field(editor: &mut Editor, label: &str, area: TextArea) {
+    if let Some(field) = editor.fields.iter_mut().find(|(name, ..)| *name == label) {
+        field.1 = area;
+    }
+}
+
+fn non_empty(text: &str) -> Option<String> {
+    Some(text.trim().to_string()).filter(|trimmed| !trimmed.is_empty())
 }
 
 fn store_editor_sequences_tab(state: &mut SequencesTab) -> bool {
@@ -205,15 +248,17 @@ fn store_editor_sequences_tab(state: &mut SequencesTab) -> bool {
             .map_or_default(|(_, text)| text.clone())
     };
 
-    let non_empty = |text: String| Some(text.trim().to_string()).filter(|x| !x.is_empty());
-
     match what {
         Edit::Step(name) => {
             if let Some(value) = state.store_step_editor(gate, field_text, &name) {
                 return value;
             }
         }
-        Edit::Node(i, shared) => {
+        Edit::Node(_, shared) => {
+            if state.sequence.is_none() {
+                return true;
+            }
+
             if let Some(step_name) = &shared
                 && let Some(step) = state.lib.step(step_name).cloned()
                 && let Some(value) = state.store_shared_step(field_text, step)
@@ -226,22 +271,22 @@ fn store_editor_sequences_tab(state: &mut SequencesTab) -> bool {
                 .and_then(|step_name| state.lib.step(step_name))
                 .is_some_and(|step| step.gate);
 
-            let Some(sequence) = state.sequence.as_mut() else {
-                return true;
-            };
-            let Some(node) = sequence.steps.get_mut(i) else {
-                return true;
+            let place = state.editor.as_ref().and_then(|editor| node_of(editor, state));
+
+            let Some((i, node)) = place.and_then(|i| Some((i, state.sequence.as_mut()?.steps.get_mut(i)?))) else {
+                state.fail(MOVED);
+                return false;
             };
 
             let before = node.clone();
 
-            node.label = non_empty(field_text("label"));
+            node.label = non_empty(&field_text("label"));
 
             store_kind_fields(field_text, node);
             let agent = node.kinds.kind_of() == Kind::Agent;
 
             if agent && shared.is_some() {
-                node.note = non_empty(field_text("note"));
+                node.note = non_empty(&field_text("note"));
             } else if agent {
                 store_inline_step(field_text, non_empty, node);
             }
@@ -253,7 +298,7 @@ fn store_editor_sequences_tab(state: &mut SequencesTab) -> bool {
                 return false;
             }
 
-            state.save_sequence();
+            return state.save_sequence();
         }
     }
 

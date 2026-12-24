@@ -5,6 +5,7 @@ use std::path::Path;
 use super::config::slug;
 use super::discovery_node::{k6_scripts, node_bench};
 use super::{Bench, Metric};
+use crate::infra::agent_files;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Candidate {
@@ -87,7 +88,7 @@ pub(crate) fn recipes(text: &str) -> Vec<(String, Vec<String>)> {
         let indented = line.starts_with([' ', '\t']);
 
         if let (true, Some((_, body))) = (indented, found.last_mut()) {
-            body.push(line.trim().trim_start_matches('@').trim().to_string());
+            push_line(body, line.trim());
         }
 
         if indented {
@@ -121,7 +122,7 @@ fn runner_lines(dir: &Path, paths: &[String], found: &mut Vec<Candidate>) {
     for (program, names) in runners {
         let Some((file, text)) = names
             .iter()
-            .find_map(|name| std::fs::read_to_string(dir.join(name)).ok().map(|text| (*name, text)))
+            .find_map(|name| agent_files::read_text(dir, name).map(|text| (*name, text)))
         else {
             continue;
         };
@@ -252,8 +253,26 @@ fn needs_argument(option: &str) -> bool {
         "--setup",
         "-s",
         "--conclude",
+        "-C",
+        "--sort",
+        "--input",
+        "--output",
+        "--reference",
+        "--reference-name",
+        "-N",
     ]
     .contains(&option)
+}
+
+/// Recipe LINE onto BODY: joined to the line before it when that ends with `\`.
+fn push_line(body: &mut Vec<String>, line: &str) {
+    if let Some(open) = body.last_mut().filter(|last| last.ends_with('\\')) {
+        open.pop();
+        open.push_str(line);
+        return;
+    }
+
+    body.push(line.trim_start_matches('@').trim().to_string());
 }
 
 /// LINE split like `sh` does for plain words and '…' / "…" quotes (0 escapes, 0 expansion).
@@ -288,7 +307,7 @@ fn shell_words(line: &str) -> Vec<String> {
 }
 
 fn cargo_bench(dir: &Path, found: &mut Vec<Candidate>) {
-    let Ok(text) = std::fs::read_to_string(dir.join("Cargo.toml")) else {
+    let Some(text) = agent_files::read_text(dir, "Cargo.toml") else {
         return;
     };
     if !(text.contains("[[bench]]") || text.contains("criterion") || dir.join("benches").is_dir()) {
@@ -321,7 +340,7 @@ fn go_bench(files: &[String], dir: &Path, found: &mut Vec<Candidate>) {
     let has_bench = files
         .iter()
         .filter(|path| path.ends_with("_test.go"))
-        .any(|path| std::fs::read_to_string(dir.join(path)).is_ok_and(|text| text.contains("func Benchmark")));
+        .any(|path| agent_files::read_text(dir, path).is_some_and(|text| text.contains("func Benchmark")));
     if !has_bench {
         return;
     }
@@ -346,7 +365,7 @@ fn python_bench(dir: &Path, found: &mut Vec<Candidate>) {
     ];
     let Some(source) = manifests
         .into_iter()
-        .find(|name| std::fs::read_to_string(dir.join(name)).is_ok_and(|text| text.contains("pytest-benchmark")))
+        .find(|name| agent_files::read_text(dir, name).is_some_and(|text| text.contains("pytest-benchmark")))
     else {
         return;
     };

@@ -87,7 +87,7 @@ fn ctrl_dot_sends_the_comments_to_the_lead_once() {
     view.take_issue(poll(1));
     run_menu_row(&mut view, "send the new comments to the lead");
 
-    let sent = view.prompt.pending.last().map(|pending| pending.0.clone());
+    let sent = view.prompt.pending.last().map(|pending| pending.text.clone());
 
     assert_eq!(sent.as_deref(), Some("New comments on GitHub #12:\n- ana: note 0"));
     assert_eq!(notes(&view), Vec::<String>::new());
@@ -103,4 +103,22 @@ fn ctrl_dot_dismisses_the_comments_without_a_message() {
 
     assert_eq!((view.prompt.pending.len(), notes(&view).len()), (0, 0));
     assert!(view.ctx.is_none());
+}
+
+/// A comment names bob: the comments still go to the lead alone.
+#[test]
+fn the_comments_go_to_the_lead_whoever_they_name() {
+    let mut view = view();
+
+    view.agents.members = vec!["ada".into(), "bob".into()];
+
+    let mut news = poll(1);
+
+    news.comments[0].body = "ask @bob".into();
+    view.take_issue(news);
+    run_menu_row(&mut view, "send the new comments to the lead");
+
+    let sent = view.ops.borrow().iter().find(|op| op["op"] == "prompt").cloned();
+
+    assert_eq!(sent.unwrap()["to"], serde_json::json!(["ada"]));
 }

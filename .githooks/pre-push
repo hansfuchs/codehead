@@ -6,6 +6,16 @@ root=$(git rev-parse --show-toplevel)
 zero=0000000000000000000000000000000000000000
 checked=" "
 
+# 1 fixed dir keeps the build cache warm; a 2nd push at the same time gets its own
+dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/pre-push-worktree"
+owner="$dir.pid"
+if other=$(cat "$owner" 2>/dev/null) && kill -0 "$other" 2>/dev/null; then
+    dir="$dir.$$"
+    owner="$dir.pid"
+fi
+echo $$ >"$owner"
+trap 'git -C "$root" worktree remove --force "$dir" >/dev/null 2>&1 || true; rm -f "$owner"' EXIT
+
 while read -r _ local_sha _ _; do
     [[ $local_sha == "$zero" || $checked == *" $local_sha "* ]] && continue
     checked+="$local_sha "
@@ -14,21 +24,19 @@ while read -r _ local_sha _ _; do
         echo "pre-push: ${local_sha:0:9} skipped: its tree passed \`$source\` in codehead"
         continue
     fi
-    dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/pre-push-worktree"
     git -C "$root" worktree remove --force "$dir" >/dev/null 2>&1 || rm -rf "$dir"
     git -C "$root" worktree prune
-    trap 'git -C "$root" worktree remove --force "$dir" >/dev/null 2>&1 || true' EXIT
     git -C "$root" worktree add --detach --quiet "$dir" "$local_sha"
     echo "pre-push: CI checks on ${local_sha:0:9}"
+    # `&&`: bash ignores `set -e` in a subshell before `||`
     (
         # git sets GIT_DIR & co. for hooks: tests that run git must see the worktree, not this repo
-        unset $(git rev-parse --local-env-vars)
-        cd "$dir"
-        export CARGO_TARGET_DIR="$root/target/pre-push"
-        cargo fmt --check
-        cargo clippy --all-targets --locked -- -D warnings
+        unset $(git rev-parse --local-env-vars) &&
+        cd "$dir" &&
+        export CARGO_TARGET_DIR="$root/target/pre-push" &&
+        cargo fmt --check &&
+        cargo clippy --all-targets --locked -- -D warnings &&
         cargo test --locked
     ) || { echo "pre-push: checks failed on ${local_sha:0:9}; push blocked (skip: --no-verify)" >&2; exit 1; }
     git -C "$root" worktree remove --force "$dir"
-    trap - EXIT
 done

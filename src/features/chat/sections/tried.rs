@@ -101,7 +101,7 @@ pub(super) fn closed(site: &Site<'_>, run: &Run) -> Closed {
 
     let row = Closed::new("tried", title(run, last));
 
-    if last.command().is_empty() && !last.ended().failed() {
+    if last.command().is_empty() && last.ended().words().is_none() {
         return row.fact("written, not run");
     }
 

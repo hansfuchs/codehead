@@ -39,6 +39,8 @@ enum Input {
     Gate(Gate),
     /// A sequence step's check ended (`sequence_checks`).
     Check(sequence_checks::SequenceCheck),
+    /// The summary of an agent's restart compaction is written, or failed (`compact`).
+    Carried(String),
     /// An agent's wait for files it wants to change ended (`edit_claims`).
     Claimed(edit_claims::Claimed),
 }
@@ -94,6 +96,8 @@ struct Host {
     turn_use: HashMap<String, crate::engine::harness::TurnUse>,
     /// The worktree setup (or the pull of main) runs: messages wait in QUEUE until it ends.
     setup_running: bool,
+    /// Sequence step checks under way: each ends as an `Input::Check`.
+    checks_running: usize,
     queue: Vec<(String, String)>,
     /// Messages (agent, text) delivered after the reply: a harness start can take a second, the sender never waits.
     later: Vec<(String, String)>,
@@ -106,6 +110,8 @@ struct Host {
     models: HashMap<String, String>,
     /// Messages held while a sub-thread runs in the same checkout: they go at its `sub_done`.
     held: Vec<(String, String)>,
+    /// Agents whose restart compaction writes its summary, each with the messages that wait for it.
+    carrying: HashMap<String, Vec<String>>,
     /// This thread as a sub-thread: its end.
     kid: Kid,
     /// The last look at this thread's running sub-threads (`kids_check`).
@@ -144,7 +150,8 @@ const KID_LOST: u64 = 20_000;
 #[derive(Default)]
 struct Kid {
     turns: usize,
-    failed: Option<String>,
+    /// Agent → its last error: a later turn that ends well clears it.
+    failed: std::collections::BTreeMap<String, String>,
     idle_at: Option<Instant>,
 }
 
@@ -243,7 +250,7 @@ fn serve(conn: UnixStream, tx: &Sender<Input>, id: &str) {
                 crate::engine::remote_calls::run(id, &request, &|call, why| owner_says_yes(tx, call, why))
             }
             // off the host loop: a tool call to an MCP server takes seconds to minutes
-            Ok(request) if request["op"] == "mcp" => crate::engine::mcp_bridge::forward(&request),
+            Ok(request) if request["op"] == "mcp" => crate::engine::mcp_bridge::forward(id, &request),
             // a remote thread's changes view reads git in the worktree: here, off the host loop
             Ok(request) if request["op"] == "git" => match store::load(id) {
                 Some(thread) => crate::engine::remote::host_git(&thread.work_dir(), &request),
@@ -370,3 +377,5 @@ mod children;
 mod compact;
 
 mod thread_move;
+
+mod waiting;

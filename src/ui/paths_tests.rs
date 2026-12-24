@@ -230,3 +230,14 @@ fn assert_path_modes(dir: &Path, paths: &mut Paths, field: &mut TextArea) {
         paths.area
     );
 }
+
+#[test]
+fn a_name_after_the_root_matches_from_its_start() {
+    let mut paths = Paths::default();
+    let mut field = TextArea::new(false, "");
+
+    // `/tmp` is on every machine
+    typed(&mut field, "/mp");
+
+    assert!(!paths.is_open(&field), "0 dir starts with mp");
+}

@@ -32,6 +32,7 @@ fn where_row_branch_new_branch_worktree_verify_cfg(dir: &Path, run: impl Fn(&[&s
         branch: None,
         prefix: "task".into(),
         copy_mode: false,
+        dry: false,
         logs: dir.join("logs"),
         drafts: dir.join("drafts"),
         spaces: None,

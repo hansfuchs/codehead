@@ -249,15 +249,7 @@ impl Ledger {
     }
 }
 
-/// Process PID exists (0: never).
-pub(crate) fn alive(pid: u32) -> bool {
-    let Ok(pid) = libc::pid_t::try_from(pid) else {
-        return false;
-    };
-
-    // SAFETY: kill(2) with signal 0 only checks the pid exists.
-    pid != 0 && unsafe { libc::kill(pid, 0) } == 0
-}
+pub(crate) use crate::infra::process_environ::alive;
 
 pub(crate) fn path(id: &str) -> PathBuf {
     crate::engine::store::thread_dir(id).join("ledger.json")

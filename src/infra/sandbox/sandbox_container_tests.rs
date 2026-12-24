@@ -71,8 +71,24 @@ fn the_image_comes_from_devcontainer_else_the_setting() {
 
 #[test]
 fn a_changed_dockerfile_gets_a_new_tag() {
-    assert_ne!(build_tag("FROM a"), build_tag("FROM b"));
-    assert_eq!(build_tag("FROM a"), build_tag("FROM a"));
+    let (one, other) = (temp("tag-one"), temp("tag-other"));
+
+    assert_ne!(build_tag("FROM a", &one), build_tag("FROM b", &one));
+    assert_eq!(build_tag("FROM a", &one), build_tag("FROM a", &other));
+}
+
+/// 2 repos with the same Dockerfile text and other copied files: 2 images. The same files: 1 (each worktree of a repo).
+#[test]
+fn copied_files_are_part_of_the_tag() {
+    let text = "FROM node:22\nCOPY --chown=node package.json /app/\nCOPY --from=base /x /y\n";
+    let [one, other, same] = ["copied-one", "copied-other", "copied-same"].map(temp);
+
+    for (dir, package) in [(&one, "{}"), (&other, "{\"a\": 1}"), (&same, "{}")] {
+        std::fs::write(dir.join("package.json"), package).unwrap();
+    }
+
+    assert_ne!(build_tag(text, &one), build_tag(text, &other));
+    assert_eq!(build_tag(text, &one), build_tag(text, &same));
 }
 
 #[test]
@@ -114,6 +130,12 @@ fn the_policy_becomes_mounts_at_the_same_paths() {
     assert!(pair("--volume", format!("{0}:{0}", real(&worktree))), "{args:?}");
     assert!(pair("--volume", format!("{0}:{0}:ro", real(&config))), "{args:?}");
     assert!(pair("--tmpfs", real(&secret)), "{args:?}");
+
+    // codehead's tools and the agent's own state work in there too
+    for name in ["CODEHEAD_TOKEN", "CLAUDE_CONFIG_DIR", "OPENCODE_CONFIG"] {
+        assert!(pair("--env", name.into()), "{name}");
+    }
+
     assert!(pair("--workdir", worktree.display().to_string()));
     assert!(pair("--env", "CODEHEAD_SANDBOXED=container".into()));
     assert!(args.ends_with(&["node:22".into(), "claude".into()]));

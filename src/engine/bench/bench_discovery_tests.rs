@@ -133,3 +133,28 @@ fn a_perf_recipe_without_hyperfine_lines_is_a_bench() {
     assert_eq!(found[0].name, "perf");
     assert_eq!(found[0].bench.cmd, "just perf");
 }
+
+#[test]
+fn a_planted_link_or_fifo_is_no_bench_source() {
+    let dir = crate::infra::fixture::temp_dir("bench-planted");
+
+    std::fs::create_dir_all(dir.join(".codehead")).unwrap();
+    std::fs::write(dir.join("secret"), "KEY=secret").unwrap();
+    std::os::unix::fs::symlink(dir.join("secret"), dir.join(".codehead/bench.toml")).unwrap();
+    crate::infra::fixture::sh(&dir, "mkfifo justfile package.json Cargo.toml");
+
+    assert!(crate::engine::bench::config::load(&dir).is_none());
+    assert_eq!(discover(&dir).len(), 0);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_recipe_line_goes_on_after_a_backslash() {
+    let found = recipes(
+        "perf:\n    @hyperfine --sort command \\\n        --output null \\\n        'x parse'\n    echo done\n",
+    );
+
+    assert_eq!(found[0].1.len(), 2, "{found:?}");
+    assert_eq!(hyperfine_commands(&found[0].1[0]), ["x parse"]);
+}

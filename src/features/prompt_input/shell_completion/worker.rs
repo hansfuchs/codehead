@@ -15,31 +15,32 @@ pub(super) fn work(req: Req) -> Res {
         Req::Fish(line, dir) => {
             let rows = fish_complete(&line, &dir);
 
-            Res::Fish(line, rows)
+            Res::Fish(line, dir, rows)
         }
         Req::History => Res::History(Arc::new(crate::features::prompt_input::history_search::shell_history())),
         Req::Commands => Res::Commands(Arc::new(path_commands())),
     }
 }
 
-/// fish's completions for LINE in DIR: (token, description). 0 fish, a timeout: 0 rows.
-pub(super) fn fish_complete(line: &str, dir: &Path) -> Vec<(String, String)> {
+/// fish's completions for LINE in DIR: (token, description). 0 fish: 0 rows. None: a timeout.
+pub(super) fn fish_complete(line: &str, dir: &Path) -> Option<Vec<(String, String)>> {
     // in the checks' sandbox: fish's `make` completion runs the `$(shell …)` of a Makefile the agent wrote
     let mut command = crate::engine::checks::low_priority_in(dir, &[], "fish");
 
     command.args(["--no-config", "-c", "complete -C -- $argv[1]", line]);
 
     let Ok(out) = crate::infra::process::run(command, None, FISH_TIMEOUT) else {
-        return Vec::new();
+        return Some(Vec::new());
     };
     if out.timed_out {
-        return Vec::new();
+        return None;
     }
 
     let text = String::from_utf8_lossy(&out.stdout);
     let mut seen = std::collections::HashSet::new();
 
-    text.lines()
+    let rows = text
+        .lines()
         .filter_map(|line| {
             let (token, description) = line.split_once('\t').unwrap_or((line, ""));
 
@@ -47,7 +48,9 @@ pub(super) fn fish_complete(line: &str, dir: &Path) -> Vec<(String, String)> {
                 .then(|| (token.to_string(), description.trim().to_string()))
         })
         .take(MAX)
-        .collect()
+        .collect();
+
+    Some(rows)
 }
 
 /// The executables on PATH, by name, once each.

@@ -14,6 +14,16 @@ impl SequencesTab {
     }
 }
 
+impl super::HitRegionsState {
+    /// AT is on something a click opens: an input over the rail ends with it.
+    fn takes(&self, at: Position) -> bool {
+        self.filter.contains(at)
+            || self.sub_rects.iter().any(|(area, _)| area.contains(at))
+            || self.rows.iter().any(|(area, _)| area.contains(at))
+            || self.rail_rows.iter().any(|(area, _)| area.contains(at))
+    }
+}
+
 fn select_list_row(i: usize, tab: &mut SequencesTab) {
     tab.editor = None;
     tab.at = i;
@@ -43,6 +53,12 @@ fn mouse_sequences_tab(state: &mut SequencesTab, event: MouseEvent) -> Out {
 
     if !click {
         return Out::None;
+    }
+
+    if state.hit_regions.takes(at) {
+        state.ask = None;
+        state.picker = None;
+        state.target = None;
     }
 
     state.filtering = state.hit_regions.filter.contains(at) && state.store_editor();

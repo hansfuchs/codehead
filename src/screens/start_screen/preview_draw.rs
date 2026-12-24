@@ -62,7 +62,21 @@ pub(super) fn draw_preview(app: &mut App, frame: &mut Frame<'_>, area: Rect) -> 
 
     app.preview.regions.preview = inner;
     frame.render_widget(block, preview);
-    let max = (lines.len() as u16).saturating_sub(inner.height);
+
+    let rows = if wrap {
+        lines
+            .iter()
+            .map(|line| {
+                crate::ui::text_wrap::rows(&line.to_string(), inner.width as usize)
+                    .len()
+                    .max(1)
+            })
+            .sum()
+    } else {
+        lines.len()
+    };
+
+    let max = u16::try_from(rows).unwrap_or(u16::MAX).saturating_sub(inner.height);
 
     app.preview.pscroll = app.preview.pscroll.min(max);
     let mut paragraph = Paragraph::new(lines).scroll((app.preview.pscroll, 0));

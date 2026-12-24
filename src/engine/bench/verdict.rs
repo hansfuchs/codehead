@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use serde::{Deserialize, Serialize};
 
 use super::Metric;
-use crate::engine::checks::{Ledger, State};
+use crate::engine::checks::{Ledger, State, table_cell};
 
 /// Mean and sample stddev of a side's samples.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -152,7 +152,7 @@ pub(crate) fn pr_rows(ledger: &Ledger) -> String {
         let verdict = match outcome.state {
             State::Pass => "✓ within noise or better".to_string(),
             State::Fail => "✗ regression".to_string(),
-            State::Skip => format!("– {}", outcome.note),
+            State::Skip => format!("– {}", table_cell(&outcome.note)),
         };
 
         let side = |stats: &Stats| side_cell(outcome.metric, stats);
@@ -166,7 +166,7 @@ pub(crate) fn pr_rows(ledger: &Ledger) -> String {
         let _ = writeln!(
             text,
             "| `{}` {} | {} | {} | {change} | {verdict} |",
-            outcome.name,
+            table_cell(&outcome.name),
             outcome.metric.key(),
             side(&outcome.base),
             side(&outcome.branch),

@@ -1,8 +1,18 @@
-use super::{FileDiff, Kind, Path, git, parse, patch, stash};
+use super::{FileDiff, Kind, Path, git, hooks_off, parse, patch, stash};
+use crate::infra::git::OWN_DIFF;
 
 /// `git ARGS` in DIR with STDIN as its input.
 pub(crate) fn git_in(dir: &Path, args: &[&str], stdin: &str) -> Result<String, String> {
-    crate::infra::git::run(dir, args, None, Some(stdin.as_bytes()))
+    crate::infra::git::run(dir, &[hooks_off(), args].concat(), None, Some(stdin.as_bytes()))
+}
+
+/// PATCH of PATH. Err: a byte in it is no UTF-8, git's text already lost it: the patch would write another one.
+pub(crate) fn whole_text(path: &str, text: String) -> Result<String, String> {
+    if text.contains('\u{FFFD}') {
+        return Err(format!("{path}: its text is not UTF-8, take the whole file"));
+    }
+
+    Ok(text)
 }
 
 /// The diff of PATH in DIR from REV (None: the index) to the worktree. Outside both: a new-file diff.
@@ -11,23 +21,19 @@ pub(crate) fn file_diff(dir: &Path, rev: Option<&str>, path: &str) -> Result<Str
     let in_rev = rev.is_some_and(|rev| git(dir, &["cat-file", "-e", &format!("{rev}:{path}")]).is_ok());
 
     if in_index || in_rev {
-        let mut args = vec!["diff", "--no-color", "--no-ext-diff", "-U3"];
+        let mut args = vec!["diff", "-U3"];
 
+        args.extend(OWN_DIFF);
         args.extend(rev);
         args.extend(["--", path]);
         return git(dir, &args);
     }
 
     // `--no-index` exits 1 on a difference: its stdout either way
-    let args = [
-        "diff",
-        "--no-index",
-        "--no-color",
-        "--no-ext-diff",
-        "--",
-        "/dev/null",
-        path,
-    ];
+    let mut args = vec!["-c", "core.quotePath=false", "diff", "--no-index"];
+
+    args.extend(OWN_DIFF);
+    args.extend(["--", "/dev/null", path]);
     let out = crate::infra::git::finished(dir, &args, &[], None, crate::infra::git::GIT_MAX)?;
 
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
@@ -45,67 +51,67 @@ pub(crate) fn index_pick(diff: &str, cached: &str, pick: &patch::Pick) -> Option
         });
     }
 
-    // each change as (an add, new-side number at it, text), as `pick_of` numbers them
-    let changes = |file: &FileDiff| -> Vec<(bool, u32, String)> {
-        let mut list = Vec::new();
-
-        for hunk in &file.hunks {
-            let new_line = hunk.new;
-
-            push_hunk_changes(&mut list, hunk, new_line);
-        }
-
-        list
-    };
-
-    let picked: Vec<(bool, String)> = changes(&worktree)
-        .into_iter()
-        .filter(|(add, line, text)| {
-            if *add {
-                pick.adds.contains(line)
-            } else {
-                pick.dels.contains(&(*line, text.clone()))
-            }
-        })
-        .map(|(add, _, text)| (add, text))
-        .collect();
-
+    let in_worktree = changes(&worktree);
     let mut out = patch::Pick::default();
-    let mut j = 0;
+    let mut from = 0;
 
-    for (add, line, text) in changes(&ix) {
-        if let Some(offset) = picked[j..]
+    // both diffs start at the same commit: a staged change is the next one with its text, at its place in the commit
+    for staged in changes(&ix) {
+        let rest = &in_worktree[from..];
+        let same = |change: &Change| change.add == staged.add && change.text == staged.text;
+        let Some(offset) = rest
             .iter()
-            .position(|(picked_add, picked_text)| *picked_add == add && *picked_text == text)
-        {
-            j += offset + 1;
+            .position(|change| same(change) && change.old == staged.old)
+            .or_else(|| rest.iter().position(same))
+        else {
+            continue;
+        };
 
-            insert_pick(&mut out, add, line, text);
+        let change = &rest[offset];
+
+        from += offset + 1;
+
+        if change.add && pick.adds.contains(&change.new) {
+            out.adds.insert(staged.new);
+        } else if !change.add && pick.dels.contains(&(change.new, change.text.clone())) {
+            out.dels.insert((staged.new, staged.text));
         }
     }
 
     (!out.is_empty()).then_some(out)
 }
 
-fn push_hunk_changes(list: &mut Vec<(bool, u32, String)>, hunk: &super::Hunk, mut new_line: u32) {
-    for line in &hunk.lines {
-        match line.kind {
-            Kind::Add => {
-                list.push((true, new_line, line.text.clone()));
-                new_line += 1;
-            }
-            Kind::Ctx => new_line += 1,
-            Kind::Del => list.push((false, new_line, line.text.clone())),
-        }
-    }
+/// A changed line, numbered as `pick_of` does: the new-side line at it, and the old-side one.
+struct Change {
+    add: bool,
+    old: u32,
+    new: u32,
+    text: String,
 }
 
-fn insert_pick(out: &mut patch::Pick, add: bool, line: u32, text: String) {
-    if add {
-        out.adds.insert(line);
-    } else {
-        out.dels.insert((line, text));
+fn changes(file: &FileDiff) -> Vec<Change> {
+    file.hunks.iter().flat_map(hunk_changes).collect()
+}
+
+fn hunk_changes(hunk: &super::Hunk) -> Vec<Change> {
+    let (mut old, mut new) = (hunk.old, hunk.new);
+    let mut list = Vec::new();
+
+    for line in &hunk.lines {
+        if line.kind != Kind::Ctx {
+            list.push(Change {
+                add: line.kind == Kind::Add,
+                old,
+                new,
+                text: line.text.clone(),
+            });
+        }
+
+        old += u32::from(line.kind != Kind::Add);
+        new += u32::from(line.kind != Kind::Del);
     }
+
+    list
 }
 /// Stash ITEMS of DIR in THREAD's stash. A failed item stops the rest, 0 line is lost. Ok: the entries' count.
 pub(crate) fn stash_items(
@@ -114,40 +120,26 @@ pub(crate) fn stash_items(
     rev: &str,
     items: &[(String, String, patch::Pick)],
 ) -> Result<usize, String> {
-    let mut made = Vec::new();
+    let mut count = 0;
     let mut failed = None;
 
     for (path, lines, pick) in items {
-        match stash_one(dir, rev, (path, pick)) {
-            Ok(Some(reverse_patch)) => {
-                let agent = crate::engine::edits::writer(thread, dir, path);
-                let id = format!("{}{}", stash::new_id(), made.len());
+        let entry = stash::Entry {
+            id: format!("{}{count}", stash::new_id()),
+            path: path.clone(),
+            lines: lines.clone(),
+            ts: crate::engine::now_ms(),
+            ..Default::default()
+        };
 
-                made.push(stash::Entry {
-                    id,
-                    path: path.clone(),
-                    lines: lines.clone(),
-                    patch: reverse_patch,
-                    agent,
-                    ts: crate::engine::now_ms(),
-                    ..Default::default()
-                });
-            }
-            Ok(None) => {}
+        match stash_one(dir, thread, rev, (entry, pick)) {
+            Ok(true) => count += 1,
+            Ok(false) => {}
             Err(error) => {
                 failed = Some(error);
                 break;
             }
         }
-    }
-
-    let count = made.len();
-
-    if count > 0 {
-        let mut all = stash::read(thread);
-
-        all.extend(made);
-        stash::write(thread, &all);
     }
 
     match failed {
@@ -158,28 +150,29 @@ pub(crate) fn stash_items(
     }
 }
 
-/// PICK of PATH out of DIR's worktree and index. Ok: the reverse patch, None: 0 such part. Err: 0 line moved.
-fn stash_one(dir: &Path, rev: &str, (path, pick): (&String, &patch::Pick)) -> Result<Option<String>, String> {
+/// PICK of ENTRY's path out of DIR's worktree and index. Ok(false): 0 such part. Err: 0 line moved.
+fn stash_one(
+    dir: &Path,
+    thread: &str,
+    rev: &str,
+    (mut entry, pick): (stash::Entry, &patch::Pick),
+) -> Result<bool, String> {
+    let path = entry.path.clone();
+    let path = path.as_str();
     let diff = file_diff(dir, Some(rev), path)?;
     let Some(reverse_patch) = patch::pick(&diff, pick, patch::Dir::Reverse) else {
-        return Ok(None);
+        return Ok(false);
     };
 
+    let reverse_patch = whole_text(path, reverse_patch)?;
+
     // staged too: out of the index; its line numbers can differ, so the picks are matched on its own diff
-    let cached = git(
-        dir,
-        &[
-            "diff",
-            "--cached",
-            "--no-color",
-            "--no-ext-diff",
-            "-U3",
-            rev,
-            "--",
-            path,
-        ],
-    )
-    .unwrap_or_default();
+    let mut args = vec!["diff", "--cached", "-U3"];
+
+    args.extend(OWN_DIFF);
+    args.extend([rev, "--", path]);
+
+    let cached = git(dir, &args).unwrap_or_default();
     let staged = index_pick(&diff, &cached, pick)
         .and_then(|staged_pick| patch::pick(&cached, &staged_pick, patch::Dir::Reverse));
 
@@ -190,12 +183,26 @@ fn stash_one(dir: &Path, rev: &str, (path, pick): (&String, &patch::Pick)) -> Re
             .map_err(|error| format!("{path} (index): {error}"))?;
     }
 
-    git_in(dir, &["apply", "-R", "-"], &reverse_patch).map_err(|error| format!("{path}: {error}"))?;
+    // the record first: a full disk or a crash after the lines left would lose them
+    entry.agent = crate::engine::edits::writer(thread, dir, path);
+    entry.patch.clone_from(&reverse_patch);
+    let id = entry.id.clone();
+
+    stash::update(thread, |all| {
+        all.push(entry);
+        Ok(())
+    })?;
+
+    if let Err(error) = git_in(dir, &["apply", "-R", "-"], &reverse_patch) {
+        let _ = stash::restored(thread, &id);
+
+        return Err(format!("{path}: {error}"));
+    }
 
     // a change between the 2 calls leaves the index part staged: 0 line lost, the index still holds it
     if let Some(staged_patch) = staged {
         let _ = git_in(dir, &["apply", "-R", "--cached", "-"], &staged_patch);
     }
 
-    Ok(Some(reverse_patch))
+    Ok(true)
 }

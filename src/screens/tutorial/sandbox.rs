@@ -1,5 +1,5 @@
 use super::repair::main_thread;
-use super::{CHORE, Event, Kind, Member, Path, PathBuf, SEEDED, STYLE, Write, io, json, store};
+use super::{CHORE, Event, Kind, Member, Path, PathBuf, SEEDED, STYLE, io, json, store};
 
 pub(super) fn git(dir: &Path, args: &[&str]) -> Result<(), String> {
     let identity = [
@@ -189,7 +189,9 @@ pub(super) fn run_dir(pid: u32) -> PathBuf {
     PathBuf::from(format!("/tmp/codehead-tutorial-{pid}"))
 }
 
-/// Sandboxes of tutorials whose process is gone (a kill, a crash): their hosts stopped, the dirs deleted.
+/// The dirs of tutorials whose process is gone (a kill, a crash), deleted. Their hosts end by themselves, idle.
+///
+/// 0 connection to a socket there: an agent can plant one, and a `stop` would hand it the owner key.
 pub(super) fn sweep() {
     // temp dir: dead tutorials' dirs, 0 file written
     for base in [std::env::temp_dir(), PathBuf::from("/tmp")] {
@@ -220,13 +222,6 @@ fn sweep_entry(entry: &std::fs::DirEntry) {
     let alive = unsafe { libc::kill(pid, 0) } == 0 || io::Error::last_os_error().raw_os_error() == Some(libc::EPERM);
     if alive {
         return;
-    }
-
-    // hosts of a gone sandbox: they run on, idle, until stopped
-    if let Ok(sockets) = std::fs::read_dir(entry.path()) {
-        for socket in sockets.flatten() {
-            stop_sandbox_host(socket.path());
-        }
     }
 
     let _ = std::fs::remove_dir_all(entry.path());
@@ -307,11 +302,4 @@ fn install_crew(crew: &[Member]) -> Result<(), String> {
         command: Some(format!("'{}' tutor-agent role=local", exe.display())),
         ..Default::default()
     })
-}
-
-fn stop_sandbox_host(path: PathBuf) {
-    if let Ok(stream) = std::os::unix::net::UnixStream::connect(path) {
-        let mut writer = stream;
-        let _ = writeln!(writer, "{}", crate::engine::auth::signed(&json!({"op": "stop"})));
-    }
 }

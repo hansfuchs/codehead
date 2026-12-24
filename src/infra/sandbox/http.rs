@@ -1,4 +1,4 @@
-//! The HTTP framing the Docker proxy needs: 1 request head, its body, the reply of a refusal.
+//! The HTTP framing codehead's proxies need: 1 message head, its body, the reply of a refusal.
 
 use std::io::{BufRead, Read, Write};
 
@@ -9,31 +9,22 @@ pub(super) const BODY_MAX: usize = 8 * 1024 * 1024;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Head {
     pub method: String,
-    /// The path as sent: `/v1.47/containers/create`.
+    /// The path (or URL) as sent: `/v1.47/containers/create`.
     pub target: String,
     pub version: String,
     pub headers: Vec<(String, String)>,
 }
 
 impl Head {
-    /// The head of BYTES (through the blank line). None: 0 request line.
+    /// The head of BYTES (through the blank line). None: 0 request line, or a line another parser reads differently.
     pub(super) fn parse(bytes: &[u8]) -> Option<Head> {
-        let text = std::str::from_utf8(bytes).ok()?;
-        let mut lines = text.split("\r\n");
-        let mut words = lines.next()?.split(' ');
+        let (first, headers) = lines(bytes)?;
+        let mut words = first.split(' ');
         let (method, target, version) = (words.next()?, words.next()?, words.next()?);
-        if words.next().is_some() || !target.starts_with('/') {
+
+        if words.next().is_some() {
             return None;
         }
-
-        let headers = lines
-            .take_while(|line| !line.is_empty())
-            .map(|line| {
-                let (name, value) = line.split_once(':')?;
-
-                Some((name.trim().to_string(), value.trim().to_string()))
-            })
-            .collect::<Option<Vec<_>>>()?;
 
         Some(Head {
             method: method.to_string(),
@@ -41,6 +32,23 @@ impl Head {
             version: version.to_string(),
             headers,
         })
+    }
+
+    /// The head of an answer (BYTES): its status code, its headers in a head without a method.
+    pub(super) fn answer(bytes: &[u8]) -> Option<(u16, Head)> {
+        let (first, headers) = lines(bytes)?;
+        let (version, status) = first.split_once(' ')?;
+        let code = status.split(' ').next()?.parse().ok()?;
+
+        Some((
+            code,
+            Head {
+                method: String::new(),
+                target: String::new(),
+                version: version.to_string(),
+                headers,
+            },
+        ))
     }
 
     /// The value of header NAME (any case).
@@ -65,6 +73,19 @@ impl Head {
             None if api_version(path) => "",
             _ => path,
         }
+    }
+
+    /// The value of query parameter NAME, decoded: each one, a repeated name too.
+    pub(super) fn query(&self, name: &str) -> Vec<String> {
+        let form = |text: &str| String::from_utf8_lossy(&percent_decode(&text.replace('+', " "))).into_owned();
+        let query = self.target.split_once('?').map_or_default(|(_, query)| query);
+
+        query
+            .split('&')
+            .map(|pair| pair.split_once('=').unwrap_or((pair, "")))
+            .filter(|(key, _)| form(key) == name)
+            .map(|(_, value)| form(value))
+            .collect()
     }
 
     /// The body's length. None: 0 body. Err: a chunked body.
@@ -104,6 +125,49 @@ impl Head {
 
         out.into_bytes()
     }
+}
+
+/// The 1st line and the headers of BYTES. None: a line another parser splits differently (a bare LF, a folded header).
+fn lines(bytes: &[u8]) -> Option<(&str, Vec<(String, String)>)> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    if text.replace("\r\n", "").contains(['\r', '\n', '\0']) {
+        return None;
+    }
+
+    let mut lines = text.split("\r\n");
+    let first = lines.next()?;
+
+    let headers = lines
+        .take_while(|line| !line.is_empty())
+        .map(|line| {
+            let (name, value) = line.split_once(':')?;
+
+            (!name.contains(char::is_whitespace)).then(|| (name.to_string(), value.trim().to_string()))
+        })
+        .collect::<Option<Vec<_>>>()?;
+
+    Some((first, headers))
+}
+
+/// TEXT with each `%XX` as its byte.
+pub(crate) fn percent_decode(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+
+    while i < bytes.len() {
+        let hex = bytes.get(i + 1..i + 3).and_then(|pair| std::str::from_utf8(pair).ok());
+
+        if let (b'%', Some(byte)) = (bytes[i], hex.and_then(|pair| u8::from_str_radix(pair, 16).ok())) {
+            out.push(byte);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+
+    out
 }
 
 /// WORD is an API version: `v1.47`, `v1`.

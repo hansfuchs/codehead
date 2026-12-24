@@ -84,3 +84,41 @@ fn a_whole_paster_never_folds_text_into_a_file() {
     assert_eq!(result, Pasted::Text(long));
     assert!(!dir.exists());
 }
+
+#[test]
+fn a_dropped_url_or_an_escaped_path_is_the_file() {
+    let dir = std::env::temp_dir().join(format!("codehead-dropped-{}", std::process::id()));
+    let file = dir.join("shot (1) ü.png");
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&file, b"\x89PNG").unwrap();
+    let base = dir.display();
+
+    assert_eq!(
+        dropped_file(&format!("file://{base}/shot%20(1)%20%C3%BC.png")),
+        Some(file.clone())
+    );
+    assert_eq!(dropped_file(&format!("{base}/shot\\ \\(1\\)\\ ü.png")), Some(file));
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn two_codeheads_on_one_thread_never_share_a_pasted_file() {
+    let dir = std::env::temp_dir().join(format!("codehead-paste-two-{}", std::process::id()));
+    let mut here = Paster::new(dir.clone());
+    let mut there = Paster::new(dir.clone());
+
+    let first = here.paste(&"a ".repeat(900));
+    let second = there.paste(&"b ".repeat(900));
+
+    let text = |pasted: &Pasted| match pasted {
+        Pasted::File { path, .. } => std::fs::read_to_string(path).unwrap(),
+        other => panic!("{other:?}"),
+    };
+
+    assert!(text(&first).starts_with("a "));
+    assert!(text(&second).starts_with("b "));
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

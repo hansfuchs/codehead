@@ -97,7 +97,11 @@ pub(super) fn add_picked_step(query: TextArea, cur: usize, rows: &[PickRow], tab
     }
 
     tab.node = at;
-    tab.save_sequence();
+
+    if !tab.save_sequence() {
+        tab.picker = Some((query, cur));
+        return;
+    }
 
     // a new text: straight into its editor
     if matches!(row, PickRow::OneOff(_) | PickRow::NewStep(_)) {
@@ -115,9 +119,8 @@ pub(super) fn change_loop_max(key: KeyEvent, tab: &mut SequencesTab) {
         .and_then(|node| node.loops.as_mut())
     {
         loops.max = (i64::from(loops.max) + delta).clamp(1, 99) as u32;
+        tab.save_sequence();
     }
-
-    tab.save_sequence();
 }
 
 pub(super) fn delete_node(count: usize, tab: &mut SequencesTab) {
@@ -137,7 +140,7 @@ pub(super) fn delete_node(count: usize, tab: &mut SequencesTab) {
 }
 
 pub(super) fn toggle_loop(sequence: &Sequence, node_count: usize, tab: &mut SequencesTab) {
-    if sequence.steps[tab.node].loops.is_some() {
+    if sequence.steps.get(tab.node).is_some_and(|node| node.loops.is_some()) {
         if let Some(node) = tab
             .sequence
             .as_mut()

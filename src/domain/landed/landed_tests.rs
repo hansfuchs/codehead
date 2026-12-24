@@ -55,6 +55,10 @@ fn a_branch_goes_from_open_to_shipped() {
     sh(&repo, "git worktree add -q -b fresh ../f && git branch theirs feat");
 
     assert_eq!(land(&base.join("f"), &[]), Land::NoCode);
+
+    sh(&repo, "git branch -m fresh renamed");
+
+    assert_eq!(land(&base.join("f"), &[]), Land::NoCode, "a rename is no commit");
     assert_eq!(
         checkout(&repo, Some("theirs"), false, &[], &mut Seen::new()),
         Land::Unpushed(1)
@@ -405,7 +409,7 @@ fn nested_worktrees_and_temp_files_are_not_dirty() {
         &dir,
         "git init -q -b main && echo a > a.txt && git add -A && git commit -qm init \
          && git worktree add -q -b sub .claude/worktrees/agent-1 && mkdir -p vendor/lib && git -C vendor/lib init -q \
-         && echo t > a.txt.tmp.4821.0123456789ab",
+         && echo t > a.txt.tmp.4821.0123456789ab && mkdir 'my repo' && git -C 'my repo' init -q && echo t > 'my file.txt~'",
     );
 
     assert_eq!(dirty_count(&dir), 0);

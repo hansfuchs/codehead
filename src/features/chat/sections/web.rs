@@ -1,5 +1,7 @@
 //! Web research: what it searched for and the pages it opened; pages it only saw are a count.
 
+use std::collections::HashSet;
+
 use ratatui::text::Span;
 use serde_json::Value;
 
@@ -113,22 +115,24 @@ pub(super) fn body(site: &Site<'_>, run: &Run, body: &mut Body<'_, '_>) {
         .filter(|call| is_search(call))
         .map(|call| (call.text("query"), links(&call.whole(&site.thread.id))))
         .collect();
-    let mut pages: Vec<&str> = run.calls.iter().map(opened).filter(|url| !url.is_empty()).collect();
-    let mut unread = 0;
+    let opened: Vec<&str> = run.calls.iter().map(opened).filter(|url| !url.is_empty()).collect();
+    let mut shown: HashSet<&str> = HashSet::new();
+    let mut unread: HashSet<&str> = HashSet::new();
 
     for (query, links) in &results {
-        let (read, seen): (Vec<&Link>, Vec<&Link>) = links.iter().partition(|link| pages.contains(&link.url.as_str()));
+        let (read, seen): (Vec<&Link>, Vec<&Link>) = links.iter().partition(|link| opened.contains(&link.url.as_str()));
 
-        unread += seen.len();
-        pages.retain(|url| !read.iter().any(|link| link.url == *url));
+        unread.extend(seen.iter().map(|link| link.url.as_str()));
         body.line(vec![Span::styled((*query).to_string(), theme::text())]);
 
-        for link in read {
+        for link in read.into_iter().filter(|link| shown.insert(&link.url)) {
             page(&link.url, &link.title, body);
         }
 
         body.gap();
     }
+
+    let pages: Vec<&str> = opened.into_iter().filter(|url| !shown.contains(url)).collect();
 
     if !pages.is_empty() && !results.is_empty() {
         body.label("from elsewhere");
@@ -138,12 +142,12 @@ pub(super) fn body(site: &Site<'_>, run: &Run, body: &mut Body<'_, '_>) {
         page(url, "", body);
     }
 
-    if unread > 0 {
+    if !unread.is_empty() {
         if !pages.is_empty() {
             body.gap();
         }
 
-        body.label(format!("{} it did not open", counted(unread, "more result")));
+        body.label(format!("{} it did not open", counted(unread.len(), "more result")));
     }
 }
 

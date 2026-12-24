@@ -75,8 +75,9 @@ const SHELL_WRITES: &[&str] = &[
 fn strip_heredocs(cmd: &str) -> String {
     let mut out = String::new();
     let mut end: Option<String> = None;
+    let lines: Vec<&str> = cmd.lines().collect();
 
-    for line in cmd.lines() {
+    for (row, line) in lines.iter().enumerate() {
         if end.is_some() {
             clear_heredoc_end(&mut end, line);
 
@@ -94,15 +95,18 @@ fn strip_heredocs(cmd: &str) -> String {
                 .collect();
             let word = word.trim_matches(|quote| quote == '"' || quote == '\'');
 
-            start_heredoc(&mut end, word);
+            start_heredoc(&mut end, word, &lines[row + 1..]);
         }
     }
 
     out
 }
 
-fn start_heredoc(end: &mut Option<String>, word: &str) {
-    if !word.is_empty() && !word.starts_with('<') {
+/// `$((1<<n))` is a shift: a heredoc has its end WORD on one of the LATER lines.
+fn start_heredoc(end: &mut Option<String>, word: &str, later: &[&str]) {
+    let ends = later.iter().any(|line| line.trim() == word);
+
+    if ends && !word.is_empty() && !word.starts_with('<') {
         *end = Some(word.to_string());
     }
 }

@@ -72,6 +72,9 @@ fn parse_ansi_character(
             skip_osc(chars);
         }
         _ => {
+            // `ESC ( B`: the intermediate characters, then the final one
+            while chars.next_if(|character| (' '..='/').contains(character)).is_some() {}
+
             chars.next();
         }
     }

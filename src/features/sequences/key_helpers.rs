@@ -226,7 +226,7 @@ fn rail_key_sequences_tab(state: &mut SequencesTab, key: KeyEvent) {
         KeyCode::Char('g') if count > 0 => {
             toggle_gate(&sequence, state);
         }
-        KeyCode::Char('L' | 'l') if count > 0 && !shift || key.code == KeyCode::Char('L') => {
+        KeyCode::Char('L' | 'l') if count > 0 && (!shift || key.code == KeyCode::Char('L')) => {
             // a loop there: it goes; else pick its target
             toggle_loop(&sequence, count, state);
         }
@@ -239,9 +239,8 @@ fn rail_key_sequences_tab(state: &mut SequencesTab, key: KeyEvent) {
                 && matches!(node.gate, Some(Gate::Edges(_)))
             {
                 node.gate = Some(Gate::Flag(true));
+                state.save_sequence();
             }
-
-            state.save_sequence();
         }
         KeyCode::Char('+' | '-') if count > 0 => {
             change_loop_max(key, state);
@@ -310,8 +309,13 @@ fn ask_key_sequences_tab(state: &mut SequencesTab, key: KeyEvent) {
                 return state.fail("empty");
             }
 
+            let steps = |tab: &SequencesTab| tab.sequence.as_ref().map(sequences::node_ids);
+            let before = steps(state);
+
             if let Err(error) = state.apply_ask(&what, &value) {
-                state.ask = Some((what, answer));
+                // the question names its steps by number: other steps now, another question
+                state.ask = (steps(state) == before).then_some((what, answer));
+
                 return state.fail(error);
             }
 
@@ -391,9 +395,8 @@ fn editor_key_sequences_tab(state: &mut SequencesTab, key: KeyEvent) {
         }
         KeyCode::Char('g') if ctrl => editor.gate = !editor.gate,
         KeyCode::Char('f') if ctrl => {
-            if let Edit::Node(i, Some(_)) = editor.what {
-                state.editor = None;
-                state.fork(i);
+            if matches!(editor.what, Edit::Node(_, Some(_))) {
+                state.fork_edited();
             }
         }
         KeyCode::Down if editor.fields[editor.field].1.on_last_row() => editor.field = (editor.field + 1) % count,

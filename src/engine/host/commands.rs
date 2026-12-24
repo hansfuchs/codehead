@@ -131,16 +131,14 @@ fn command_prompt(request: &Value, host: &mut Host) -> Result<Value, String> {
     // a sequence whose current step went to 0 agent yet: the step goes with this message
     let steps = host.sequence_unsent(&thread, &to, &full);
 
-    host.later.extend(
-        to.iter()
-            .map(|agent| match steps.iter().find(|(step_agent, _)| step_agent == agent) {
-                Some((_, message)) => (agent.clone(), message.clone()),
-                None => (
-                    agent.clone(),
-                    super::sequence_owner::with_wait_note(&thread, agent, &full),
-                ),
-            }),
-    );
+    // 1 agent can run steps of 2 sequences: each step goes out
+    for agent in to.iter().filter(|agent| !steps.iter().any(|(name, _)| name == *agent)) {
+        let text = super::sequence_owner::with_wait_note(&thread, agent, &full);
+
+        host.later.push((agent.clone(), text));
+    }
+
+    host.later.extend(steps);
 
     Ok(json!({"to": to}))
 }
@@ -357,11 +355,16 @@ fn command_join(request: &Value, host: &mut Host) -> Result<Value, String> {
 fn command_leave(request: &Value, host: &mut Host) -> Result<Value, String> {
     let (agent, to) = (request_text(request, "agent"), request_text(request, "to"));
 
+    if !to.is_empty() {
+        super::sessions::may_join(&to, &host.thread()?)?;
+    }
+
     if let Some(mut live) = host.sessions.remove(&agent) {
         live.session.kill();
     }
 
     host.asks.retain(|_, (asker, _)| *asker != agent);
+    host.leave_waiting(&agent, &to);
     let sequence = host.thread()?.sequence_of(&agent);
 
     if let Some(current) = &sequence {
@@ -402,6 +405,8 @@ fn command_reload(request: &Value, host: &mut Host) -> Result<Value, String> {
     }
 
     if request["fresh"].as_bool() == Some(true) {
+        host.told.remove(&agent);
+
         store::update(&host.id, |thread| {
             thread.sessions.remove(&agent);
         })?;
@@ -584,6 +589,7 @@ fn command_sub_done(request: &Value, host: &mut Host) -> Result<Value, String> {
         let held = std::mem::take(&mut host.held);
 
         host.later.extend(held);
+        host.save_waiting();
     }
 
     Ok(json!({}))

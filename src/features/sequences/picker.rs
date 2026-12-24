@@ -30,13 +30,26 @@ fn exact_score() -> i64 {
     1000
 }
 
-fn push_query_rows(query: &str, rows: &mut Vec<PickRow>, hits: Vec<(i64, String)>) {
+fn push_query_rows(state: &SequencesTab, query: &str, rows: &mut Vec<PickRow>, hits: Vec<(i64, String)>) {
     rows.extend(hits.into_iter().map(|hit| PickRow::Step(hit.1)));
 
-    if !query.is_empty() {
-        rows.insert(0, PickRow::OneOff(query.to_string()));
-        rows.insert(1, PickRow::NewStep(sequences::slug(query)));
+    if query.is_empty() {
+        return;
     }
+
+    rows.insert(0, PickRow::OneOff(query.to_string()));
+
+    // `my review` names the step `my-review` too: a new one would replace its file
+    let name = sequences::slug(query);
+
+    let row = if state.lib.step(&name).is_some() {
+        PickRow::Step(name)
+    } else {
+        PickRow::NewStep(name)
+    };
+
+    rows.retain(|other| *other != row);
+    rows.insert(1, row);
 }
 
 fn pick_rows_sequences_tab(state: &SequencesTab, query: &str) -> Vec<PickRow> {
@@ -58,7 +71,7 @@ fn pick_rows_sequences_tab(state: &SequencesTab, query: &str) -> Vec<PickRow> {
         rows.extend(hits.into_iter().map(|hit| PickRow::Step(hit.1)));
         rows.push(PickRow::OneOff(trimmed.to_string()));
     } else {
-        push_query_rows(trimmed, &mut rows, hits);
+        push_query_rows(state, trimmed, &mut rows, hits);
     }
 
     // a kind its name matches (all on 0 query) on top: `gate` means the gate, not a one-off

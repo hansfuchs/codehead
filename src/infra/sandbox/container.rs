@@ -1,6 +1,7 @@
 //! The container tier: each harness in Docker or Podman, the policy's paths bind-mounted at the same paths.
 
 use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -10,9 +11,10 @@ use super::{Endpoint, Network, Policy, Rule};
 pub(crate) const DEFAULT_IMAGE: &str = "mcr.microsoft.com/devcontainers/base:ubuntu";
 
 /// Env vars the harness gets from codehead's environment (`-e NAME`: the value of the docker process).
-const PASSED: [&str; 32] = [
+const PASSED: [&str; 35] = [
     "CODEHEAD_THREAD",
     "CODEHEAD_AGENT",
+    "CODEHEAD_TOKEN",
     "CODEHEAD_HOME_REPO",
     "CODEHEAD_PORT",
     "CODEHEAD_RUN",
@@ -26,6 +28,8 @@ const PASSED: [&str; 32] = [
     "CLAUDE_CODE_OAUTH_TOKEN",
     "AGENT_CLI_CREDENTIAL_STORE",
     "CODEX_HOME",
+    "CLAUDE_CONFIG_DIR",
+    "OPENCODE_CONFIG",
     "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY",
     "OPENROUTER_API_KEY",
@@ -282,9 +286,31 @@ fn skip_block(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
     }
 }
 
-/// The tag of a Dockerfile build: its content's hash (a changed file: a new build).
-pub(crate) fn build_tag(dockerfile: &str) -> String {
-    format!("codehead-dev:{:016x}", fnv(dockerfile.as_bytes()))
+/// The tag of a Dockerfile build: the hash of its text and of the files it copies from CONTEXT (a changed one: a new
+/// build). A copied dir or pattern: the context's path.
+/// shortcut: a change inside a copied dir builds 0 new image, until a repo copies more than its lock files
+pub(crate) fn build_tag(dockerfile: &str, context: &Path) -> String {
+    let copied = dockerfile
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .filter(|words| {
+            words
+                .first()
+                .is_some_and(|word| ["COPY", "ADD"].iter().any(|copy| word.eq_ignore_ascii_case(copy)))
+        })
+        .filter(|words| !words.iter().any(|word| word.starts_with("--from")))
+        .flat_map(|words| words[1..words.len().saturating_sub(1).max(1)].to_vec())
+        .filter(|word| !word.starts_with("--"));
+
+    let mut bytes = dockerfile.as_bytes().to_vec();
+
+    for source in copied {
+        let file = std::fs::read(context.join(source.trim_start_matches('/')));
+
+        bytes.extend(file.unwrap_or_else(|_| context.as_os_str().as_encoded_bytes().to_vec()));
+    }
+
+    format!("codehead-dev:{:016x}", fnv(&bytes))
 }
 
 /// FNV-1a 64: a stable hash (`DefaultHasher` changes between Rust versions).
@@ -316,7 +342,7 @@ pub(crate) fn prepare(engine: &Path, source: &Source) -> Result<String, String> 
     };
 
     let text = std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.display()))?;
-    let tag = build_tag(&text);
+    let tag = build_tag(&text, context);
     if has_image(engine, &tag) {
         return Ok(tag);
     }
@@ -352,12 +378,26 @@ pub(crate) fn image_now(engine: &Path, source: &Source, snapshot: Option<&str>) 
 
     match source {
         Source::Image(image) | Source::Default(image) => Some(image.clone()),
-        Source::Dockerfile { file, .. } => {
-            let tag = build_tag(&std::fs::read_to_string(file).ok()?);
+        Source::Dockerfile { file, context } => {
+            let tag = build_tag(&std::fs::read_to_string(file).ok()?, context);
 
             has_image(engine, &tag).then_some(tag)
         }
     }
+}
+
+/// The files a script wrote as the image's user (root): the owner's again, by the uid WORKTREE has in there.
+fn give_back(engine: &Path, image: &str, worktree: &Path) {
+    let _ = Command::new(engine)
+        .args(["run", "--rm", "--user", "0:0", "--network", "none", "--volume"])
+        .arg(format!("{0}:{0}", worktree.display()))
+        .args(["--entrypoint", "/bin/sh", image, "-c"])
+        .args([r#"chown -Rh "$(stat -c %u:%g "$1")" "$1""#, "sh"])
+        .arg(worktree)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 /// Runs a setup script in a container of IMAGE; COMMIT: the tag `docker commit` saves it to. Ok / Err: the output.
@@ -386,19 +426,23 @@ pub(crate) fn run_script(
         command.arg("--env").arg(format!("{key}={value}"));
     }
 
-    let out = command
-        .arg(image)
-        .args(argv)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| error.to_string())?;
-    let text = format!(
+    command.arg(image).args(argv);
+
+    // a script that hangs never holds the thread's setup for good
+    let out = crate::infra::process::run(command, None, BUILD_MAX)?;
+    let mut text = format!(
         "{}{}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let committed = out.status.success()
+    if out.timed_out {
+        let _ = write!(text, "\nstopped after {} min", BUILD_MAX.as_secs() / 60);
+    }
+
+    give_back(engine, image, worktree);
+
+    let committed = out.success()
         && commit.is_none_or(|tag| {
             Command::new(engine)
                 .args(["commit", &name, tag])

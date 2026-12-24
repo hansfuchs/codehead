@@ -1,22 +1,35 @@
 use super::{EditForm, KINDS, KeyCode, KeyEvent, KeyModifiers, McpTab, Modal, Server};
 
-impl McpTab {}
-
 pub(super) fn modal_key(key: KeyEvent, mcp_tab: &mut McpTab) {
     let Some(modal) = mcp_tab.modal.take() else {
         return;
     };
 
     mcp_tab.modal = match modal {
-        Modal::Info { title, lines, login } => match key.code {
+        Modal::Info {
+            title,
+            lines,
+            login,
+            edit,
+        } => match key.code {
             KeyCode::Char('l') if login.is_some() => {
                 let (harness, name) = login.unwrap_or_default();
 
                 mcp_tab.login(&harness, name);
                 None
             }
+            KeyCode::Char('e') if edit.is_some() => mcp_tab
+                .servers
+                .iter()
+                .find(|server| Some(&server.name) == edit.as_ref())
+                .map(|server| Modal::Edit(Box::new(EditForm::of(Some(server))))),
             KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => None,
-            _ => Some(Modal::Info { title, lines, login }),
+            _ => Some(Modal::Info {
+                title,
+                lines,
+                login,
+                edit,
+            }),
         },
         Modal::Confirm { text, then } => match key.code {
             KeyCode::Char('y') | KeyCode::Enter => {
@@ -26,41 +39,45 @@ pub(super) fn modal_key(key: KeyEvent, mcp_tab: &mut McpTab) {
             KeyCode::Esc | KeyCode::Char('n') => None,
             _ => Some(Modal::Confirm { text, then }),
         },
-        Modal::Agents(mut pick) => match key.code {
-            KeyCode::Esc => None,
-            KeyCode::Up => {
-                pick.cursor = pick.cursor.saturating_sub(1);
-                Some(Modal::Agents(pick))
-            }
-            KeyCode::Down => {
-                pick.cursor = (pick.cursor + 1).min(pick.rows.len().saturating_sub(1));
-                Some(Modal::Agents(pick))
-            }
-            KeyCode::Char(' ') => {
-                if let Some(row) = pick.rows.get_mut(pick.cursor) {
-                    row.1 = !row.1;
-                }
-
-                Some(Modal::Agents(pick))
-            }
-            // every agent of the harness of the cursor row: on, or off when all are on
-            KeyCode::Char('h') => {
-                if let Some(harness) = pick.rows.get(pick.cursor).map(|row| row.0.harness.clone()) {
-                    let all = pick.rows.iter().filter(|row| row.0.harness == harness).all(|row| row.1);
-
-                    toggle_harness_agents(&mut pick, all, &harness);
-                }
-
-                Some(Modal::Agents(pick))
-            }
-            KeyCode::Enter => {
-                super::save_agents(&pick, mcp_tab);
-                None
-            }
-            _ => Some(Modal::Agents(pick)),
-        },
+        Modal::Agents(pick) => agents_key(key, mcp_tab, pick),
         Modal::Edit(form) => edit_server_key(key, mcp_tab, form),
     };
+}
+
+fn agents_key(key: KeyEvent, mcp_tab: &mut McpTab, mut pick: super::Pick) -> Option<Modal> {
+    match key.code {
+        KeyCode::Esc => None,
+        KeyCode::Up => {
+            pick.cursor = pick.cursor.saturating_sub(1);
+            Some(Modal::Agents(pick))
+        }
+        KeyCode::Down => {
+            pick.cursor = (pick.cursor + 1).min(pick.rows.len().saturating_sub(1));
+            Some(Modal::Agents(pick))
+        }
+        KeyCode::Char(' ') => {
+            if let Some(row) = pick.rows.get_mut(pick.cursor) {
+                row.1 = !row.1;
+            }
+
+            Some(Modal::Agents(pick))
+        }
+        // every agent of the harness of the cursor row: on, or off when all are on
+        KeyCode::Char('h') => {
+            if let Some(harness) = pick.rows.get(pick.cursor).map(|row| row.0.harness.clone()) {
+                let all = pick.rows.iter().filter(|row| row.0.harness == harness).all(|row| row.1);
+
+                toggle_harness_agents(&mut pick, all, &harness);
+            }
+
+            Some(Modal::Agents(pick))
+        }
+        KeyCode::Enter => {
+            super::save_agents(&pick, mcp_tab);
+            None
+        }
+        _ => Some(Modal::Agents(pick)),
+    }
 }
 
 fn toggle_harness_agents(selection: &mut super::Pick, all: bool, harness: &str) {
@@ -75,9 +92,7 @@ fn edit_server_key(key: KeyEvent, mcp_tab: &mut McpTab, mut form: Box<EditForm>)
     match key.code {
         // esc: closes; edits only on a 2nd esc (esc never drops edits unasked)
         KeyCode::Esc => {
-            let dirty = form.name.edited() || form.target.edited() || form.secrets.edited();
-
-            if crate::ui::textarea::esc_drops(&mut mcp_tab.esc_at, dirty) {
+            if crate::ui::textarea::esc_drops(&mut mcp_tab.esc_at, form.edited()) {
                 None
             } else {
                 super::say("esc again: drop the edits · ctrl+s: save", false, mcp_tab);
@@ -150,8 +165,7 @@ pub(super) fn edit_saved(
     super::probe(mcp_tab);
 
     if form.old.is_none() {
-        super::open_agents(&server.name, mcp_tab);
-        return mcp_tab.modal.take();
+        return Some(super::open_agents(&server.name, mcp_tab));
     }
 
     None

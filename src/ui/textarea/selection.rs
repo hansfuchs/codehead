@@ -63,6 +63,8 @@ impl TextArea {
     }
 
     pub(crate) fn select_all(&mut self) {
+        // what comes next is its own undo step
+        self.last_op = None;
         self.anchor = Some(Pos::default());
         let last = self.lines.len() - 1;
 

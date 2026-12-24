@@ -233,3 +233,54 @@ fn a_list_under_100_columns_keeps_the_titles_on_2_rows() {
 
     assert!(rows[usize::from(title) + 1].contains("app #2 · me"), "{rows:#?}");
 }
+
+#[test]
+fn the_brackets_step_over_a_row_the_view_cannot_show() {
+    let mut gitlab = entry(2);
+
+    gitlab.item.provider = crate::infra::gh::Provider::GitLab;
+    let mut tab = MergeTab {
+        list: PrList::with(vec![entry(3), gitlab, entry(1)]),
+        ..Default::default()
+    };
+
+    draw(&mut tab, 180);
+    let first = tab.list.step(0).map(|pr| pr.number);
+    let next = tab.list.step(1).map(|pr| pr.number);
+
+    assert_eq!((first, next), (Some(3), Some(1)));
+}
+
+#[test]
+fn a_typed_comment_is_still_there_after_the_way_back_to_the_list() {
+    let mut tab = listed();
+    let pr = PrRef::new("me/app", 1);
+
+    tab.show(&pr);
+    let input = &mut tab.detail.as_mut().unwrap().tab().unwrap().input;
+    let mut textarea = TextArea::new(true, "");
+
+    textarea.insert("half a thought");
+    input.edit = Some((super::super::Edit::Comment, textarea));
+
+    // another PR in between: the 1st one's input waits
+    tab.show(&PrRef::new("me/app", 2));
+
+    assert!(!tab.detail.as_ref().unwrap().unsaved());
+
+    tab.parked = tab.detail.take();
+    tab.show(&pr);
+
+    assert!(tab.detail.as_ref().unwrap().unsaved());
+}
+
+#[test]
+fn a_save_that_fails_after_esc_still_says_so() {
+    let mut tab = listed();
+
+    tab.show(&PrRef::new("me/app", 1));
+    tab.detail.as_mut().unwrap().note = Some("gh: offline".into());
+    tab.parked = tab.detail.take();
+
+    assert_eq!(tab.take_note().as_deref(), Some("gh: offline"));
+}

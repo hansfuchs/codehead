@@ -131,3 +131,35 @@ fn deepest_rule_wins() {
     assert_eq!(key, Access::Hidden);
     assert_eq!(elsewhere, Access::Read);
 }
+
+/// A container writes what bubblewrap only layers: such a bind is read only on Linux.
+#[test]
+fn a_layered_cache_is_never_written_by_a_container() {
+    let base = temp_dir("docker-layered").canonicalize().expect("temp dir");
+    let guard = Guard {
+        rules: vec![(Rule::Layered, base.clone())],
+        ..Guard::default()
+    };
+
+    let bind = guard.bind(&base, "/r", true).expect("bind");
+
+    assert_eq!(bind.writable, !cfg!(target_os = "linux"));
+}
+
+/// A source swapped for a link to a hidden dir after `docker create`: 0 start.
+#[test]
+fn a_swapped_bind_source_stops_the_start() {
+    let tree = tree("docker-swap");
+    let source = tree.repo.join("data");
+    let mounts = serde_json::json!([{ "Type": "bind", "Source": source, "RW": true }]);
+
+    std::fs::create_dir(&source).expect("source");
+    let as_made = tree.guard.unmoved(&mounts);
+
+    std::fs::remove_dir(&source).expect("source");
+    std::os::unix::fs::symlink(tree.home.join(".ssh"), &source).expect("link");
+    let swapped = tree.guard.unmoved(&mounts);
+
+    assert_eq!(as_made, Ok(()));
+    assert!(swapped.is_err());
+}

@@ -7,11 +7,10 @@ impl View {
     }
     /// Opens the context menu above / below the cursor's row of the list: the preview stays in view.
     pub(crate) fn ctx_place(&self) -> crate::ui::context_menu::Place {
-        let i = self.visible.get(self.at).map(|(i, _)| *i);
         let y = self
             .drawn
             .iter()
-            .find(|(_, row)| matches!(row, Row::File(file) if Some(*file) == i))
+            .find(|(_, row)| matches!(row, Row::File(file) if *file == self.at))
             .map_or(self.list.y, |(y, _)| *y);
 
         crate::ui::context_menu::Place::At(Rect {

@@ -84,6 +84,28 @@ pub(crate) fn catch_signals() {
     }
 }
 
+extern "C" fn on_child_signal(_signal: libc::c_int) {}
+
+/// RUN with a full-screen child on the terminal: its ctrl+c and ctrl+\\ reach this process too and do nothing here.
+pub(crate) fn sparing_ctrl_c<T>(run: impl FnOnce() -> T) -> T {
+    // a handler, not SIG_IGN: the child would inherit the ignore
+    let handler = on_child_signal as *const () as libc::sighandler_t;
+
+    let before = [libc::SIGINT, libc::SIGQUIT].map(|signal| {
+        // SAFETY: the handler does nothing (async-signal-safe).
+        (signal, unsafe { libc::signal(signal, handler) })
+    });
+
+    let result = run();
+
+    for (signal, action) in before {
+        // SAFETY: ACTION is what `signal` gave for SIGNAL above.
+        unsafe { libc::signal(signal, action) };
+    }
+
+    result
+}
+
 fn start_exit_guard(fds: [i32; 2]) {
     for fd in fds {
         // SAFETY: FD is open (pipe above); flags change only.

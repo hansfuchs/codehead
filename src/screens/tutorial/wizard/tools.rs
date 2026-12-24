@@ -162,7 +162,7 @@ fn toggle(wizard: &mut Wizard) {
     let state = &mut wizard.tools_state;
 
     let Some(row) = state.rows.get_mut(state.cursor) else {
-        state.trust = !state.trust;
+        state.trust = state.asks_trust() && !state.trust;
         return;
     };
 
@@ -175,7 +175,12 @@ fn toggle(wizard: &mut Wizard) {
 
 fn copy_line(wizard: &mut Wizard) {
     let state = &wizard.tools_state;
-    let line = state.rows.get(state.cursor).map_or(TRUST, |row| row.line.as_str());
+
+    let line = match state.rows.get(state.cursor) {
+        Some(row) => row.line.as_str(),
+        None if state.asks_trust() => TRUST,
+        None => return,
+    };
 
     wizard.harness_state.note = if crate::infra::clip::copy(line) {
         format!("copied: {line}")

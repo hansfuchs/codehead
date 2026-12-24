@@ -5,11 +5,7 @@ pub(super) const SHELL_LINES: usize = 20;
 /// The rows of the owner's shell COMMAND: `! command · 13:42 · exit 1`, its OUTPUT under it.
 pub(super) fn shell_rows(command: &str, output: &str, code: i32, ts: u64, dir: Option<&str>, width: usize) -> Vec<Row> {
     let shell = Style::default().fg(theme::shell());
-    let mut head = vec![
-        Span::styled("! ", shell.add_modifier(Modifier::BOLD)),
-        Span::styled(command.to_string(), theme::bold()),
-        Span::styled(format!("  {}", clock(ts)), theme::muted()),
-    ];
+    let mut result = vec![Span::styled(format!("  {}", clock(ts)), theme::muted())];
 
     if let Some(dir) = dir {
         let home = crate::infra::config::home().display().to_string();
@@ -20,7 +16,7 @@ pub(super) fn shell_rows(command: &str, output: &str, code: i32, ts: u64, dir: O
             _ => dir.to_string(),
         };
 
-        head.push(Span::styled(format!(" · in {shown}"), theme::muted()));
+        result.push(Span::styled(format!(" · in {shown}"), theme::muted()));
     }
 
     if code != 0 {
@@ -30,12 +26,21 @@ pub(super) fn shell_rows(command: &str, output: &str, code: i32, ts: u64, dir: O
             format!("exit {code}")
         };
 
-        head.push(Span::styled(
+        result.push(Span::styled(
             format!(" · {what}"),
             Style::default().fg(theme::pal().error()),
         ));
     }
 
+    // a long command is cut, never what came of it
+    let room = width.saturating_sub(2 + result.iter().map(Span::width).sum::<usize>());
+    let command = crate::ui::thread_card::fit(&command.replace('\n', " "), room);
+    let mut head = vec![
+        Span::styled("! ", shell.add_modifier(Modifier::BOLD)),
+        Span::styled(command, theme::bold()),
+    ];
+
+    head.extend(result);
     let mut rows = vec![Row::plain(Line::from(head))];
     let lines: Vec<&str> = output.trim_end().lines().collect();
     let bar = [Span::styled("  ⎿ ", shell)];

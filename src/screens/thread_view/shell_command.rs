@@ -1,48 +1,25 @@
-use super::{Duration, Instant, Path, PathBuf, SHELL_LOG_BYTES, SHELL_TIMEOUT, store};
+use super::{Path, PathBuf, SHELL_LOG_BYTES, SHELL_TIMEOUT, store};
 use std::fmt::Write;
 
 /// Run COMMAND in DIR with $SHELL (else sh): stdout and stderr together, cut; exit code, -1: killed or 0 start.
+/// Its end (or `SHELL_TIMEOUT`) ends what it left in the background too: else the output never closes.
 pub(super) fn shell(dir: &Path, command: &str) -> (String, i32) {
     let sh = std::env::var("SHELL")
         .ok()
         .filter(|shell| !shell.is_empty())
         .unwrap_or_else(|| "sh".into());
 
-    let Ok((reader, writer)) = std::io::pipe() else {
-        return ("pipe failed".into(), -1);
-    };
-    let Ok(stderr) = writer.try_clone() else {
-        return ("pipe failed".into(), -1);
-    };
+    let mut child = std::process::Command::new(&sh);
 
-    let child = std::process::Command::new(&sh)
-        .arg("-c")
-        .arg(command)
-        .current_dir(dir)
-        .env(
-            "PATH",
-            crate::infra::pushlock::path_with_shims(&crate::engine::build::current().map_or_default(|build| build.dir)),
-        )
-        .stdin(std::process::Stdio::null())
-        .stdout(writer)
-        .stderr(stderr)
-        .spawn();
+    child.arg("-c").arg(command).current_dir(dir).env(
+        "PATH",
+        crate::infra::pushlock::path_with_shims(&crate::engine::build::current().map_or_default(|build| build.dir)),
+    );
 
-    let mut child = match child {
-        Ok(child) => child,
-        Err(error) => return (format!("{sh}: {error}"), -1),
-    };
-
-    let read = std::thread::spawn(move || read_shell(reader));
-
-    let start = Instant::now();
-
-    let code = wait_shell(&mut child, start);
-
-    let buf = read.join().unwrap_or_default();
-    let out = shell_output(&buf, code, start);
-
-    (out, code)
+    match crate::infra::process::run_lines(child, SHELL_TIMEOUT, read_shell) {
+        Ok((code, timed_out, bytes)) => (shell_output(&bytes, timed_out), code.unwrap_or(-1)),
+        Err(error) => (format!("{sh}: {error}"), -1),
+    }
 }
 
 /// COMMAND runs `git push` (any of its parts: `;`, `&&`, `||`, `|`, new lines; `git -C x push`).
@@ -159,22 +136,8 @@ fn read_shell(mut reader: std::io::PipeReader) -> Vec<u8> {
 
     buf
 }
-fn wait_shell(child: &mut std::process::Child, start: Instant) -> i32 {
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status.code().unwrap_or(-1),
-            Ok(None) if start.elapsed() > SHELL_TIMEOUT => {
-                let _ = child.kill();
-                let _ = child.wait();
 
-                break -1;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
-            Err(_) => break -1,
-        }
-    }
-}
-fn shell_output(buf: &[u8], code: i32, start: Instant) -> String {
+fn shell_output(buf: &[u8], timed_out: bool) -> String {
     let text = String::from_utf8_lossy(buf);
 
     // ANSI colors off: the plain text
@@ -190,7 +153,7 @@ fn shell_output(buf: &[u8], code: i32, start: Instant) -> String {
         out.push_str("\n… (cut)");
     }
 
-    if code == -1 && start.elapsed() > SHELL_TIMEOUT {
+    if timed_out {
         let _ = write!(out, "\n(killed after {} s)", SHELL_TIMEOUT.as_secs());
     }
 

@@ -162,8 +162,8 @@ pub(super) fn branches(cwd: &Path) -> Vec<Item> {
         .collect()
 }
 
-/// The open GitHub issues of CWD's repo (`gh issue list`), newest last; 0 gh or 0 GitHub remote: 0 items.
-pub(super) fn issues(cwd: &Path) -> Vec<Item> {
+/// The open GitHub issues of CWD's repo (`gh issue list`), newest last. None: gh failed (offline, 0 GitHub remote).
+pub(super) fn issues(cwd: &Path) -> Option<Vec<Item>> {
     let args = [
         "issue",
         "list",
@@ -174,11 +174,9 @@ pub(super) fn issues(cwd: &Path) -> Vec<Item> {
         "--json",
         "number,title,body,updatedAt",
     ];
-    let Ok(out) = crate::infra::gh::in_dir(Some(cwd), &args, None) else {
-        return Vec::new();
-    };
+    let out = crate::infra::gh::in_dir(Some(cwd), &args, None).ok()?;
 
-    issue_items(&out)
+    Some(issue_items(&out))
 }
 
 /// `gh issue list --json number,title,body,updatedAt` as items, the most recent update last.

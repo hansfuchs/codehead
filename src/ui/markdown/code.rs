@@ -143,6 +143,9 @@ fn draw_code_line(out: &mut Vec<Row>, colored: Option<&CodeColors>, i: usize, li
         bg,
     } = settings;
 
+    // a tab has 0 width of its own
+    let line = line.replace('\t', "    ");
+
     let chars: Vec<(Color, char)> = match (fg, colored.and_then(|colored| colored.get(i))) {
         (Some(fg), _) => line.chars().filter(|ch| !ch.is_control()).map(|ch| (fg, ch)).collect(),
         (None, Some(colors)) => colors.clone(),

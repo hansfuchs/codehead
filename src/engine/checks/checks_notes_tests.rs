@@ -78,3 +78,17 @@ fn red_note_goes_out_once_per_tree() {
     assert!(second.is_none());
     assert!(review_section(&id).contains("lint ✗"));
 }
+
+#[test]
+fn confirm_keeps_a_checks_file_that_does_not_parse() {
+    let dir = temp_repo("broken");
+    let file = super::super::config::path(&dir);
+
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "test = \"cargo test\"\nlint = \n").unwrap();
+
+    let answer = confirm(&dir, &serde_json::json!({"checks": {"types": "tsc"}}));
+
+    assert!(answer.unwrap_err().contains("checks.toml"));
+    assert!(std::fs::read_to_string(&file).unwrap().contains("cargo test"));
+}

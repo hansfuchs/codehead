@@ -57,6 +57,8 @@ pub(super) fn side_rects(area: Rect) -> (Rect, Rect) {
 pub(crate) struct MergeTab {
     pub list: PrList,
     detail: Option<Merge>,
+    /// The PR view after esc: a save on its way still says how it ended, a typed text stays.
+    parked: Option<Merge>,
     input: TextArea,
     pub(crate) input_focus: bool,
     input_rect: Rect,
@@ -74,6 +76,7 @@ impl Default for MergeTab {
         MergeTab {
             list: PrList::default(),
             detail: None,
+            parked: None,
             input,
             input_focus: false,
             input_rect: Rect::default(),
@@ -94,9 +97,19 @@ impl MergeTab {
 
     /// Show PR (the menu picked 1 without a thread).
     pub(crate) fn open(&mut self, pr: &PrRef) {
-        self.detail = Some(Merge::one(pr.clone()));
+        self.show(pr);
         self.input_focus = false;
         self.side.keys = false;
+    }
+
+    /// PR in the 1 PR view of the tab.
+    fn show(&mut self, pr: &PrRef) {
+        let view = self.detail.take().or_else(|| self.parked.take());
+        let mut detail = view.unwrap_or_else(|| Merge::one(pr.clone()));
+
+        detail.close_menus();
+        detail.show(pr);
+        self.detail = Some(detail);
     }
 
     /// The list has the keys: 0 PR open, or the sidebar took them.
@@ -177,6 +190,10 @@ impl MergeTab {
             dirty |= detail.poll(true);
         }
 
+        if let Some(parked) = self.parked.as_mut() {
+            dirty |= parked.poll(false);
+        }
+
         dirty
     }
 
@@ -251,7 +268,7 @@ impl MergeTab {
 
         // the PR of the cursor opens, so the side is never empty; the list keeps the keys
         if let (true, None, Some(pr)) = (wide, &self.detail, self.list.picked()) {
-            self.detail = Some(Merge::one(pr));
+            self.show(&pr);
         }
 
         self.list.opened = self.detail.as_ref().and_then(|detail| detail.current().cloned());
@@ -319,7 +336,9 @@ impl MergeTab {
 
     /// A note of the PR view (an edit done), once.
     pub(crate) fn take_note(&mut self) -> Option<String> {
-        self.detail.as_mut().and_then(|detail| detail.note.take())
+        let mut views = self.detail.iter_mut().chain(&mut self.parked);
+
+        views.find_map(|view| view.note.take())
     }
 }
 
@@ -353,7 +372,7 @@ fn dispatch_tab_key(tab: &mut MergeTab, key: KeyEvent) -> Out {
             return Out::None;
         }
 
-        tab.detail = None;
+        tab.parked = tab.detail.take();
         return Out::Back;
     }
 

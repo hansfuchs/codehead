@@ -38,14 +38,12 @@ fn a_leading_bang_runs_a_shell_command_its_output_goes_along_with_the_next_messa
 
     assert!(view.prompt.input.is_empty() && view.ops.borrow().is_empty());
 
-    let Ok(Msg::Shell(cmd, out, code, dir)) = rx.recv_timeout(Duration::from_secs(10)) else {
+    let Ok(Msg::Shell(logged)) = rx.recv_timeout(Duration::from_secs(10)) else {
         panic!("0 shell result")
     };
 
-    assert_eq!((cmd.as_str(), code), ("echo hi; echo oops >&2; exit 3", 3));
-    assert!(out.contains("hi") && out.contains("oops"), "{out}");
-
-    view.shell_done(cmd, out, code, &dir);
+    view.shell_done(*logged);
+    view.read();
     term.draw(|frame| view.draw(frame)).unwrap();
 
     assert!(

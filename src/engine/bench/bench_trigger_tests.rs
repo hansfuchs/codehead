@@ -248,3 +248,39 @@ fn a_branch_worktree_of_a_gone_repo_at_the_same_path_is_made_anew() {
         "new text"
     );
 }
+
+#[test]
+fn a_base_bench_never_runs_the_build_of_another_bench() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let dir = repo("shared-output", "x");
+    let id = format!("bench-shared-{}", std::process::id());
+    let mut config = Config::default();
+
+    for (name, text) in [("one", "1"), ("three", "333")] {
+        config.bench.insert(
+            name.into(),
+            Bench {
+                cmd: "wc -c < out.bin".into(),
+                build: format!("printf {text} > out.bin"),
+                paths: vec!["src/**".into()],
+                metric: super::super::Metric::Size,
+                runs: 0,
+            },
+        );
+    }
+
+    config::save(&dir, &config).unwrap();
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "init"]);
+    std::fs::write(dir.join("src/lib.rs"), "y").unwrap();
+
+    let tree = crate::engine::edits::tree(&dir).unwrap();
+
+    run(&id, &dir, &["one".to_string(), "three".to_string()], &tree);
+    run(&id, &dir, &["one".to_string()], &tree);
+
+    let ledger = checks::load(&id).unwrap();
+
+    assert_eq!(ledger.bench("one").unwrap().base.mean, 1.0);
+    assert_eq!(ledger.bench("three").unwrap().base.mean, 3.0);
+}

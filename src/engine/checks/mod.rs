@@ -18,13 +18,13 @@ pub(crate) use base::commit as base_commit;
 pub(crate) use config::Config;
 pub(crate) use discovery::{discover, node_exec, node_manager, pick};
 pub(crate) use gate::is_test;
-pub(crate) use gate::{Gate, add_override, evaluate, pr_section};
+pub(crate) use gate::{Gate, add_override, evaluate, pr_section, table_cell};
 pub(crate) use ledger::{Ledger, Marker, Run, State, alive, load, stamp, update as ledger_update};
 pub(crate) use notes::{confirm, nudge, red_note, review_section};
 pub(crate) use passed::{main as checked_main, record as record_passed, source as passed_source};
 pub(crate) use run::{collect_command, foreground, low_priority_in, shell};
 pub(crate) use steps::{StepCheck, run_step, step_commands, timeout as step_timeout};
-pub(crate) use turn::{after_turn, changed_files};
+pub(crate) use turn::{after_turn, changed_files, running};
 
 #[cfg(test)]
 pub(crate) use ledger::update as ledger_for_tests;

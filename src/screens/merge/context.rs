@@ -85,6 +85,11 @@ impl Merge {
     pub(crate) fn ctx_items(&mut self) -> (String, Vec<crate::ui::context_menu::Item<crate::ui::context_menu::Act>>) {
         use crate::ui::context_menu::{Act as ContextAction, Item, key};
 
+        // an open input takes the rows' keys as text
+        if self.typing() {
+            return (String::new(), Vec::new());
+        }
+
         if self.prs.is_empty() {
             return ("merge".into(), vec![Item::new("read again", "r", key('r'))]);
         }

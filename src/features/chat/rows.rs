@@ -35,11 +35,7 @@ pub(super) fn thought_rows(
 
         let room = width.saturating_sub(bar.iter().map(|span| span.content.width()).sum::<usize>() + 4 + more.width());
 
-        let cut: String = if first.width() > room {
-            first.chars().take(room.saturating_sub(1)).collect::<String>() + "…"
-        } else {
-            first.to_string()
-        };
+        let cut = crate::ui::thread_card::fit(first, room);
 
         drawn.rows.push(Row::plain(Line::from(
             [

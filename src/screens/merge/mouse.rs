@@ -16,6 +16,19 @@ impl Merge {
     }
 }
 
+/// A click off an open input: as esc, never drops typed text unasked. False: the text is not saved.
+fn leave_input(merge: &mut Merge) -> bool {
+    if merge.unsaved() {
+        return false;
+    }
+
+    if let Some(tab) = merge.tab() {
+        tab.input.edit = None;
+    }
+
+    true
+}
+
 fn dispatch_mouse(merge: &mut Merge, event: MouseEvent) -> Act {
     merge.active = Instant::now();
     let at = Position {
@@ -23,11 +36,20 @@ fn dispatch_mouse(merge: &mut Merge, event: MouseEvent) -> Act {
         y: event.row,
     };
     let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
+    let down = matches!(event.kind, MouseEventKind::Down(_));
+    if down && !merge.layout.edit_rect.contains(at) && !leave_input(merge) {
+        return Act::Toast("ctrl+enter: save the text · esc twice: drop it".into());
+    }
+
     if click && let Some(action) = click_views(merge, at) {
         return action;
     }
 
     if merge.tab_ref().is_some_and(|tab| tab.sub == Sub::Changes) && merge.layout.body_area.contains(at) {
+        if click && let Some(tab) = merge.tab() {
+            tab.focus = None;
+        }
+
         let Some(view) = merge.changes_view() else {
             return Act::None;
         };
@@ -101,7 +123,6 @@ fn click_overview(merge: &mut Merge, event: MouseEvent, at: Position) -> Act {
         // a click: the view stays put
         tab.free = true;
         tab.focus = Some(stop);
-        tab.input.edit = None;
     }
 
     if let Some(target) = target {
@@ -135,7 +156,6 @@ fn focus_stop(merge: &mut Merge, at: Position) {
         tab.free = true;
         tab.focus = Some(stop);
         tab.input.menu = None;
-        tab.input.edit = None;
     }
 }
 

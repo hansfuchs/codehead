@@ -297,8 +297,13 @@ impl Conn {
             state.send(&json!({"jsonrpc": "2.0", "id": rpc, "result": {"outcome": {"outcome": "cancelled"}}}))?;
         }
 
-        state.queue.clear();
-        let sid = state.session.clone().unwrap_or_default();
+        let busy = state.busy;
+
+        super::rpc_transport::drop_queue(&mut *state, busy);
+
+        let Some(sid) = state.session.clone() else {
+            return Ok(());
+        };
 
         state.send(&json!({"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": sid}}))
     }

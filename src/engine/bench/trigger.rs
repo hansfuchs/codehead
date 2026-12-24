@@ -15,6 +15,11 @@ const QUIET_PATIENCE: Duration = Duration::from_mins(30);
 /// Threads with a bench run under way in this process.
 static RUNNING: crate::engine::runs::Runs = crate::engine::runs::Runs::new();
 
+/// Thread ID's benches run now.
+pub(crate) fn running(id: &str) -> bool {
+    RUNNING.busy(id)
+}
+
 /// Why benches are due, and which.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Due {
@@ -263,16 +268,12 @@ fn one(
     }
 }
 
-/// The base worktree at COMMIT with BENCH built (the cache: once per commit, build, machine).
+/// The base worktree at COMMIT with BENCH built (skipped when the last build there was the same).
 fn prepared_base(dir: &Path, bench: &Bench, commit: &str, timeout: Duration) -> Result<std::path::PathBuf, String> {
     let worktree = checkout::base(dir, commit)?;
-    let key = checkout::cache_key(
-        commit,
-        &format!("{}\n{}", bench.build, bench.cmd),
-        &machine::fingerprint(),
-    );
+    let key = checkout::cache_key(commit, &bench.build, &machine::fingerprint());
 
-    if !checkout::base_built(dir, &key) {
+    if !bench.build.trim().is_empty() && !checkout::base_built(dir, &key) {
         checkout::build(&worktree, &bench.build, timeout)?;
         checkout::mark_base_built(dir, &key);
     }

@@ -1,5 +1,6 @@
 use super::{
-    Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, RepoTab, Span, StatusTab, ThreadList, View, theme,
+    Act, Clear, Focus, Frame, Line, Mode, Modifier, Paragraph, Pending, Rect, RepoTab, Span, StatusTab, ThreadList,
+    View, theme,
 };
 use crate::domain::naming::counted;
 use crate::ui::filter_row;
@@ -81,6 +82,7 @@ fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick:
     };
 
     // the question / the status: the last rows (a long one wraps)
+    state.ask_later();
     let foot_line = footer_line(state);
 
     let foot_h = foot_line.as_ref().map_or(0, |line| foot_height(line, list));
@@ -233,7 +235,7 @@ fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
         .as_ref()
         .filter(|pending| !pending.held.is_empty())
     {
-        return Some(held_question(state, &pending.held));
+        return Some(held_question(state, pending));
     }
 
     if let Some(pending) = &state.job_state.pending {
@@ -286,9 +288,17 @@ fn footer_line(state: &ThreadList) -> Option<Line<'static>> {
     }
 }
 
-/// The 2nd question of an archive: HELD threads (id, risks) hold work it deletes or leaves unmerged.
-fn held_question(state: &ThreadList, held: &[(String, Vec<String>)]) -> Line<'static> {
-    let ask = format!(" work at risk in {}: archive anyway? ", counted(held.len(), "thread"));
+/// The 2nd question of an archive or delete: the held threads hold work it deletes or leaves unmerged.
+fn held_question(state: &ThreadList, pending: &Pending) -> Line<'static> {
+    let held = &pending.held;
+
+    let verb = if pending.act == Act::Delete {
+        "delete"
+    } else {
+        "archive"
+    };
+
+    let ask = format!(" work at risk in {}: {verb} anyway? ", counted(held.len(), "thread"));
 
     let risks: Vec<String> = held
         .iter()

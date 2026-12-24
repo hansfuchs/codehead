@@ -96,3 +96,11 @@ fn any_proxy_url_parses_without_a_panic() {
         }
     }
 }
+
+#[test]
+fn percent_encoded_credentials_are_decoded() {
+    let encoded = Upstream::parse("http://user:p%40ss+1@proxy:3128", "").unwrap();
+
+    assert_eq!(encoded.auth, Some(base64(b"user:p@ss+1")));
+    assert_eq!(encoded.host, "proxy");
+}

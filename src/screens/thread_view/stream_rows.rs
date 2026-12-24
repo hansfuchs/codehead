@@ -56,7 +56,9 @@ impl View {
         mark_search_words(self, &mut lines, start);
         let mut cut = 0;
 
-        if self.stream.back == 0 && !extra.is_empty() {
+        self.stream.status_rows = if self.stream.back == 0 { extra.len() } else { 0 };
+
+        if self.stream.status_rows > 0 {
             lines.extend(extra);
             cut = lines.len().saturating_sub(height);
             lines.drain(..cut);

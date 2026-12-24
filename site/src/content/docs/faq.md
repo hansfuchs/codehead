@@ -52,8 +52,8 @@ No telemetry, in the tool or on the site, and no analytics script. The site's ho
 standard request logs. The tool makes at most 1 request per day to github.com to look for a newer
 release; `CODEHEAD_NO_UPDATE_CHECK=1` turns that off. Your agents talk to their own providers,
 as they do without codehead. `git` and `gh` talk to your remote when you push, open a pull
-request or watch CI. Side jobs (classifier, reviewer, commit drafts) run on your 1st installed
-harness or on a model server you configure, for example Ollama.
+request or watch CI. Side jobs (classifier, reviewer, commit drafts) run on the lead
+agent's harness (else your 1st installed one) or on a model server you configure, for example Ollama.
 
 ### Is it OK to run my Claude or Codex subscription this way?
 

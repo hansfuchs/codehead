@@ -68,10 +68,19 @@ fn dispatch_edit_key(merge: &mut Merge, key: KeyEvent) -> Act {
     }
 
     if save || (single && key.code == KeyCode::Enter) {
-        let text = textarea.text();
-        let pending = save_edit(tab, text);
+        let op = match edit_op(edit, textarea.text()) {
+            Ok(op) => op,
+            Err(why) => return Act::Toast(why.into()),
+        };
 
-        return resolve_pending(merge, pending);
+        if tab.input.busy.is_some() {
+            return Act::Toast("gh: 1 edit at a time".into());
+        }
+
+        tab.input.edit = None;
+        show_edit(tab, &op);
+
+        return merge.run(&op);
     }
 
     if let Outcome::Ignored = textarea.key(key)
@@ -84,33 +93,69 @@ fn dispatch_edit_key(merge: &mut Merge, key: KeyEvent) -> Act {
     Act::None
 }
 
-fn save_edit(tab: &mut super::Tab, text: String) -> PendingAct {
-    let (edit, _) = tab.input.edit.take().unwrap_or((Edit::Title, TextArea::new(true, "")));
-    let pr = tab.pr.clone();
-
-    let op = match edit {
-        Edit::Title if text.trim().is_empty() => return PendingAct::Act(Act::Toast("a title needs text".into())),
+/// What saves TEXT of EDIT. Err: why it cannot (the input stays).
+fn edit_op(edit: &Edit, text: String) -> Result<Op, &'static str> {
+    Ok(match *edit {
+        Edit::Title if text.trim().is_empty() => return Err("a title needs text"),
         Edit::Title => Op::Title(text.trim().to_string()),
         Edit::Body => Op::Body(text),
-        _ if text.trim().is_empty() => return PendingAct::Act(Act::Toast("0 text: 0 comment".into())),
+        _ if text.trim().is_empty() => return Err("0 text: 0 comment · esc: close"),
         Edit::Comment => Op::Comment(text),
         Edit::RequestChanges => Op::RequestChanges(text),
-        Edit::Reply(_, id) => Op::Reply(id, text),
-        Edit::Change(_, _, kind, id) => Op::Edit(kind, id, text),
-    };
+        Edit::Reply(id) => Op::Reply(id, text),
+        Edit::Change(kind, id) => Op::Edit(kind, id, text),
+    })
+}
 
-    // at once on screen (the read confirms)
-    if let Some(mut pr) = pr {
+/// A new title or description at once on screen (the read confirms).
+fn show_edit(tab: &mut super::Tab, op: &Op) {
+    let Some(pr) = &mut tab.pr else { return };
+
+    tab.input.before = Some((pr.title.clone(), pr.body.clone()));
+
+    match op {
+        Op::Title(title) => pr.title.clone_from(title),
+        Op::Body(body) => pr.body.clone_from(body),
+        _ => {}
+    }
+}
+
+/// gh refused OP: the PR shows what it was, OP's text waits for its input.
+pub(super) fn take_back(tab: &mut super::Tab, op: Op) {
+    if let (Some(pr), Some((title, body))) = (&mut tab.pr, tab.input.before.take()) {
         match &op {
-            Op::Title(title) => pr.title.clone_from(title),
-            Op::Body(body) => pr.body.clone_from(body),
+            Op::Title(_) => pr.title = title,
+            Op::Body(_) => pr.body = body,
             _ => {}
         }
-
-        tab.pr = Some(pr);
     }
 
-    PendingAct::Operation(op)
+    tab.input.failed = Some(op);
+}
+
+/// The text gh refused, in its input again (another open input first). True: a redraw is due.
+pub(super) fn reopen(tab: &mut super::Tab) -> bool {
+    if tab.input.edit.is_some() || tab.input.menu.is_some() || tab.sub == super::Sub::Changes {
+        return false;
+    }
+
+    let (edit, text) = match tab.input.failed.take() {
+        Some(Op::Title(text)) => (Edit::Title, text),
+        Some(Op::Body(text)) => (Edit::Body, text),
+        Some(Op::Comment(text)) => (Edit::Comment, text),
+        Some(Op::RequestChanges(text)) => (Edit::RequestChanges, text),
+        Some(Op::Reply(id, text)) => (Edit::Reply(id), text),
+        Some(Op::Edit(kind, id, text)) => (Edit::Change(kind, id), text),
+        _ => return false,
+    };
+
+    let mut textarea = TextArea::new(matches!(edit, Edit::Title), "");
+
+    // typed, not set: esc asks before it drops the text
+    textarea.insert(&text);
+    tab.input.edit = Some((edit, textarea));
+
+    true
 }
 
 fn dispatch_menu_key(merge: &mut Merge, key: KeyEvent) -> Act {
@@ -201,7 +246,7 @@ fn select_menu(
             let op = options.get(selection).map(|x| x.1.clone());
 
             // close: a 2nd enter within ARM (the menu stays open for it)
-            if matches!(op, Some(Op::Close)) && !twice(tab, Stop::Status) {
+            if matches!(op, Some(Op::Close)) && !twice(tab, Stop::Status, "close") {
                 return PendingAct::Act(Act::Toast("enter again: close the pull request".into()));
             }
 
@@ -217,14 +262,12 @@ fn select_menu(
                 return PendingAct::Operation(op);
             }
         }
-        Menu::Mine {
-            thread, comment, armed, ..
-        } => {
+        Menu::Mine { kind, id, armed, .. } => {
             let choice = CommentChoice {
                 selection,
-                thread: *thread,
-                comment: *comment,
-                armed: *armed,
+                kind: *kind,
+                id: *id,
+                armed: armed.is_some_and(|at| at.elapsed() < super::ARM),
             };
             if let Some(pending) = select_comment_action(&mut tab.input, pr, choice) {
                 return pending;
@@ -245,18 +288,17 @@ fn select_menu(
 fn select_comment_action(input: &mut EditState, pr: Option<&Pr>, choice: CommentChoice) -> Option<PendingAct> {
     let CommentChoice {
         selection,
-        thread,
-        comment,
+        kind,
+        id,
         armed,
     } = choice;
 
-    let Some(chosen) = pr.and_then(|pr| pr.threads.get(thread)).and_then(|entry| {
-        if comment == 0 {
-            Some(entry.root.clone())
-        } else {
-            entry.replies.get(comment - 1).cloned()
-        }
-    }) else {
+    let mut comments = pr
+        .into_iter()
+        .flat_map(|pr| &pr.threads)
+        .flat_map(|thread| std::iter::once(&thread.root).chain(&thread.replies));
+
+    let Some(chosen) = comments.find(|comment| comment.kind == kind && comment.id == id) else {
         input.menu = None;
         return Some(PendingAct::Act(Act::None));
     };
@@ -267,7 +309,7 @@ fn select_comment_action(input: &mut EditState, pr: Option<&Pr>, choice: Comment
 
         textarea.set_text(&chosen.body);
         textarea.move_end();
-        input.edit = Some((Edit::Change(thread, comment, chosen.kind, chosen.id), textarea));
+        input.edit = Some((Edit::Change(kind, id), textarea));
     } else if chosen.kind == Kind::Review {
         input.menu = None;
         return Some(PendingAct::Act(Act::Toast(
@@ -275,13 +317,13 @@ fn select_comment_action(input: &mut EditState, pr: Option<&Pr>, choice: Comment
         )));
     } else if !armed {
         if let Some(Menu::Mine { armed, .. }) = input.menu.as_mut() {
-            *armed = true;
+            *armed = Some(super::Instant::now());
         }
 
         return Some(PendingAct::Act(Act::Toast("enter again: delete the comment".into())));
     } else {
         input.menu = None;
-        return Some(PendingAct::Operation(Op::Delete(chosen.kind, chosen.id)));
+        return Some(PendingAct::Operation(Op::Delete(kind, id)));
     }
 
     None
@@ -290,7 +332,7 @@ fn select_comment_action(input: &mut EditState, pr: Option<&Pr>, choice: Comment
 #[derive(Clone, Copy)]
 struct CommentChoice {
     selection: usize,
-    thread: usize,
-    comment: usize,
+    kind: Kind,
+    id: u64,
     armed: bool,
 }

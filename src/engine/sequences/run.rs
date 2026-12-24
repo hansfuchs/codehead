@@ -150,6 +150,13 @@ impl SequenceState {
         self.waiting_since = now;
     }
 
+    /// The owner's wait is 0 working time: the budget counts on from its end.
+    fn end_wait(&mut self, now: u64) {
+        if self.wait.take().is_some() {
+            self.started += now.saturating_sub(self.waiting_since.max(self.started));
+        }
+    }
+
     /// Working time the run used (ms): 0 of the owner's waits.
     pub(crate) fn used_ms(&self, now: u64) -> u64 {
         let until = if self.wait.is_some() {
@@ -182,10 +189,11 @@ impl SequenceState {
     }
 
     pub(super) fn enter(&mut self, to: usize, now: u64) -> Moved {
+        self.end_wait(now);
         self.node = to;
         self.node_started = now;
         self.sent = false;
-        self.wait = None;
+        self.checking = false;
         self.why = None;
 
         Moved::To(to)
@@ -193,8 +201,9 @@ impl SequenceState {
 
     pub(super) fn next(&mut self, nodes: &[Resolved], now: u64) -> Moved {
         if self.node + 1 >= nodes.len() {
+            self.end_wait(now);
             self.finished = true;
-            self.wait = None;
+            self.checking = false;
             return Moved::Finished;
         }
 
@@ -205,22 +214,37 @@ impl SequenceState {
     pub(crate) fn step_done(&mut self, nodes: &[Resolved], again: bool, pass: bool, now: u64) -> Moved {
         let Some(node) = nodes.get(self.node).cloned() else {
             self.finished = true;
+            self.checking = false;
             return Moved::Finished;
         };
         if let Some(wait) = &self.wait {
             return Moved::Wait(wait.clone());
         }
 
-        if let (true, Some((to, _, max))) = (again, &node.loops) {
-            return repeat_node(nodes, &node, *to, *max, now, self);
+        let round = self.round(&node.id) + 1;
+
+        if let Some((to, _, _)) = node.loops.as_ref().filter(|(_, _, max)| again && round < *max) {
+            self.rounds.insert(node.id.clone(), round);
+            self.leave(nodes, "loop", now);
+            return self.enter(*to, now);
         }
+
+        // the loop ends: a later pass gets all its rounds again
+        self.rounds.remove(&node.id);
 
         if node.gate && !pass {
             self.hold(Wait::Gate, now);
             return Moved::Wait(Wait::Gate);
         }
 
-        self.leave(nodes, if node.gate { "passed by agent" } else { "done" }, now);
+        // the owner is never a loop's exit: at its max the sequence goes on, the history says so
+        let how = match (again && node.loops.is_some(), node.gate) {
+            (true, _) => "loop max, moved on",
+            (false, true) => "passed by agent",
+            (false, false) => "done",
+        };
+
+        self.leave(nodes, how, now);
 
         self.next(nodes, now)
     }
@@ -229,7 +253,8 @@ impl SequenceState {
     pub(crate) fn answer(&mut self, nodes: &[Resolved], choice: &str, now: u64) -> Result<Moved, String> {
         let node = nodes.get(self.node).cloned().ok_or("0 current step")?;
 
-        let waited = now.saturating_sub(self.waiting_since.max(self.started));
+        let started = self.started;
+        let waited = now.saturating_sub(self.waiting_since.max(started));
         let moved = match self.wait.clone() {
             Some(Wait::Gate) => answer_gate(nodes, choice, now, &node, self),
             Some(Wait::LoopMax) => answer_loop_limit(nodes, choice, now, &node, self),
@@ -240,8 +265,9 @@ impl SequenceState {
             None => Err("the sequence waits on 0 answer".into()),
         }?;
 
-        // the owner's wait is 0 working time: the budget counts on from the answer
-        self.started += waited;
+        // set, not added: a move on ended the wait already, a new wait or a retry did not
+        self.started = started + waited;
+
         Ok(moved)
     }
 
@@ -334,6 +360,7 @@ fn answer_loop_limit(
             Ok(state.enter(to, now))
         }
         "next" => {
+            state.rounds.remove(&node.id);
             state.leave(nodes, "done", now);
             Ok(state.next(nodes, now))
         }
@@ -358,6 +385,7 @@ fn answer_check_limit(
         }
         "next" => {
             state.fails.remove(&node.id);
+            state.facts.insert(node.id.clone(), "skipped".into());
             state.leave(nodes, "check overridden by owner", now);
             Ok(state.next(nodes, now))
         }
@@ -386,25 +414,4 @@ fn answer_gate(
 
     state.leave(nodes, &label, now);
     Ok(state.enter(to, now))
-}
-
-fn repeat_node(
-    nodes: &[Resolved],
-    node: &Resolved,
-    target: usize,
-    maximum: u32,
-    now: u64,
-    state: &mut SequenceState,
-) -> Moved {
-    let round = state.round(&node.id);
-
-    // the owner is never a loop's exit: at its max the sequence goes on, the history says so
-    if round + 1 >= maximum {
-        state.leave(nodes, "loop max, moved on", now);
-        return state.next(nodes, now);
-    }
-
-    state.rounds.insert(node.id.clone(), round + 1);
-    state.leave(nodes, "loop", now);
-    state.enter(target, now)
 }

@@ -1,6 +1,6 @@
 use super::*;
 
-fn sub(id: &str, master: &str, parent: Option<&str>) -> Sub {
+pub(super) fn sub(id: &str, master: &str, parent: Option<&str>) -> Sub {
     Sub {
         id: id.into(),
         master: master.into(),

@@ -1,4 +1,5 @@
-use super::{ACTIONS, BRANCH, Command, KeyCode, KeyEvent, Level, TextArea, dropdown};
+use super::{ACTIONS, Command, KeyCode, KeyEvent, Level, STARTS, TASKS, TextArea, dropdown};
+use ratatui::crossterm::event::KeyModifiers;
 
 impl Command {
     /// Key for the dropdown. true: used (the input must not see it).
@@ -97,7 +98,11 @@ fn key_command(command: &mut Command, key: KeyEvent, input: &mut TextArea) -> bo
         }
         KeyCode::Esc if plain => super::back(input, at, &query, command),
         // a filter char after a preview: the typed query again, the char after it
-        KeyCode::Char(character) if plain && !character.is_whitespace() && command.preview.revert(input) => {
+        KeyCode::Char(character)
+            if (plain || key.modifiers == KeyModifiers::SHIFT)
+                && !character.is_whitespace()
+                && command.preview.revert(input) =>
+        {
             return false;
         }
         KeyCode::Left | KeyCode::Backspace if plain && depth > 0 && query.is_empty() => {
@@ -111,8 +116,6 @@ fn key_command(command: &mut Command, key: KeyEvent, input: &mut TextArea) -> bo
 
 /// cmd+enter / ctrl+enter: the prompt's send key.
 fn send_key(key: KeyEvent) -> bool {
-    use ratatui::crossterm::event::KeyModifiers;
-
     !key.modifiers.is_empty() && (KeyModifiers::CONTROL | KeyModifiers::SUPER).contains(key.modifiers)
 }
 
@@ -120,13 +123,15 @@ fn send_key(key: KeyEvent) -> bool {
 fn runs_at_once(command: &Command, query: &str) -> bool {
     super::menu(Level::Commands, query, command)
         .get(command.cursor[0])
-        .is_some_and(|i| ACTIONS.contains(i))
+        .is_some_and(|i| ACTIONS.contains(i) || STARTS.contains(i))
 }
 
-/// → opens the current row's next level (never runs `branch`, never picks a `sandbox` row).
+/// → opens the current row's next level (never runs a command, never picks a `sandbox` row).
 fn opens_on_right(command: &Command, depth: usize) -> bool {
     match super::level(depth, command) {
-        Level::Commands => super::menu(Level::Commands, "", command).get(command.cursor[0]) != Some(&BRANCH),
+        Level::Commands => super::menu(Level::Commands, "", command)
+            .get(command.cursor[0])
+            .is_some_and(|i| ![&ACTIONS[..], &STARTS, &TASKS].concat().contains(i)),
         Level::Sandbox => false,
         _ => true,
     }

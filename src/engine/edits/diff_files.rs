@@ -43,10 +43,15 @@ pub(super) fn files(diff: &str) -> Vec<File> {
     let mut out: Vec<File> = Vec::new();
     let mut old: Option<String> = None;
 
+    // a removed `-- x` reads `--- x`: headers stand before a file's 1st hunk only
+    let mut header = true;
+
     for line in diff.lines() {
-        if let Some(path) = line.strip_prefix("--- ") {
-            old = (path != "/dev/null").then(|| path.trim_start_matches("a/").to_string());
-        } else if let Some(path) = line.strip_prefix("+++ ") {
+        header = line.starts_with("diff --git ") || (header && !line.starts_with("@@ "));
+
+        if let Some(path) = line.strip_prefix("--- ").filter(|_| header) {
+            old = crate::infra::git::header_path(path);
+        } else if let Some(path) = line.strip_prefix("+++ ").filter(|_| header) {
             let file = diff_file(path, old.as_deref());
 
             out.push(file);
@@ -109,17 +114,16 @@ fn append_range(file: &mut File, hunk: &str) {
 }
 
 fn diff_file(path: &str, old: Option<&str>) -> File {
-    if path == "/dev/null" {
-        File {
+    match crate::infra::git::header_path(path) {
+        None => File {
             path: old.unwrap_or_default().to_string(),
             gone: true,
             ..File::default()
-        }
-    } else {
-        File {
-            path: path.trim_start_matches("b/").to_string(),
+        },
+        Some(path) => File {
+            path,
             new: old.is_none(),
             ..File::default()
-        }
+        },
     }
 }

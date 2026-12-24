@@ -13,7 +13,14 @@ impl View {
         };
 
         // sent, not in the log yet: a crash before the host has it loses 0 messages
-        let unsent: Vec<&str> = self.prompt.pending.iter().map(|(sent, ..)| sent.as_str()).collect();
+        let queued = self.queued_text().map(|text| json!({"text": text}));
+        let unsent: Vec<Value> = self
+            .prompt
+            .pending
+            .iter()
+            .map(super::pending::Pending::draft)
+            .chain(queued)
+            .collect();
         if text.trim().is_empty() && unsent.is_empty() {
             return String::new();
         }
@@ -45,7 +52,7 @@ impl View {
             return;
         }
 
-        let sends = self.prompt.pending.len();
+        let sends = self.unlogged();
         let due = self
             .prompt
             .prompt_saved_at
@@ -54,6 +61,10 @@ impl View {
         if due || draft.is_empty() {
             self.write_prompt(draft);
         }
+    }
+
+    fn unlogged(&self) -> usize {
+        self.prompt.pending.len() + usize::from(self.prompt.queued.is_some())
     }
 
     fn write_prompt(&mut self, draft: String) {
@@ -68,7 +79,7 @@ impl View {
         match saved {
             Ok(()) => {
                 self.prompt.prompt_saved = draft;
-                self.prompt.prompt_saved_at = Some((std::time::Instant::now(), self.prompt.pending.len()));
+                self.prompt.prompt_saved_at = Some((std::time::Instant::now(), self.unlogged()));
             }
             Err(error) => self.toast(format!("prompt draft not saved: {error}")),
         }
@@ -84,19 +95,21 @@ impl View {
         };
 
         // messages the log never got (a crash right after the send): back in the prompt
-        let sent = self.thread.sent();
+        let sent: Vec<(u64, &str)> = self
+            .thread
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                super::chat::Item::Prompt { from, text, ts, .. } if from == "owner" => Some((*ts, text.as_str())),
+                _ => None,
+            })
+            .collect();
 
         let mut parts: Vec<String> = value["unsent"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(Value::as_str)
-            .filter(|unsent| {
-                !sent
-                    .iter()
-                    .any(|logged| logged.starts_with(unsent) || unsent.starts_with(logged.as_str()))
-            })
-            .map(String::from)
+            .filter_map(|unsent| super::pending::never_logged(unsent, &sent))
             .collect();
 
         let text = value["text"].as_str().unwrap_or_default();

@@ -121,6 +121,8 @@ fn humanizes() {
     assert_eq!(human(0), "·");
     assert_eq!(human(250), "250");
     assert_eq!(human(98_049), "98.0k");
+    assert_eq!(human(999_949), "999.9k");
+    assert_eq!(human(999_950), "1.0M");
     assert_eq!(human(12_812_803), "12.8M");
 }
 

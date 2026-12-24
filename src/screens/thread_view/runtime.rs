@@ -178,7 +178,7 @@ impl Runtime {
             return Ok(Step::Exit(Some(exit)));
         }
 
-        if self.view.handoff_due() || self.view.fork_due() {
+        if self.view.handoff_due() || self.view.fork_due() || self.view.thread_went() {
             return Ok(Step::Exit(Some(self.exit())));
         }
 
@@ -255,9 +255,8 @@ impl Runtime {
 fn prepare_view(view: &mut View, id: &str, note: Option<&str>) {
     if crate::domain::handoff::writing(id) == crate::domain::handoff::Writing::Busy {
         view.start_handoff_wait();
-    } else if let Some(draft) = crate::domain::handoff::take_draft(id) {
-        view.prompt.input.set_text(&draft);
-        view.prompt.input.move_end();
+    } else {
+        view.take_handoff_draft();
     }
 
     if let Some(note) = note.filter(|note| !note.is_empty()) {

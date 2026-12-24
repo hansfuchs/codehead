@@ -34,6 +34,7 @@ fn next_home(outcome: Outcome, application: &mut Application) -> Option<ReturnTa
         Outcome::Quit => {
             crate::domain::terminals::forget_output();
             application.session.tty.leave(&mut application.session.out);
+            super::thread::finish_steps();
             None
         }
         Outcome::Copy(paths) => {
@@ -129,10 +130,6 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
     engine::trace("start: submit");
     engine::transition_begin("start: submit → thread view");
 
-    if let Some((url, path)) = &clone {
-        clone_home_repo(url, path, application);
-    }
-
     // 0 repo: the thread works in $HOME, wherever codehead was opened
     let home = crate::infra::config::home();
     let repo = application.app.cfg.repo.clone().unwrap_or_else(|| home.clone());
@@ -142,6 +139,10 @@ fn new_thread(outcome: Outcome, application: &mut Application) -> Option<ReturnT
         application.session.tty.leave(&mut application.session.out);
         print_plan(&repo, &plan, &target, &message, &picked);
         return None;
+    }
+
+    if let Some((url, path)) = &clone {
+        clone_home_repo(url, path, application);
     }
 
     // a status frame only for a `git switch` (ms to s): any other start takes ~1 ms, a blank frame would flash
@@ -462,7 +463,7 @@ fn mcp_login(login: &crate::features::settings::mcp_tab::Login, application: &mu
     let argv: Vec<&str> = login.argv.iter().map(String::as_str).collect();
     let result = in_terminal(&format!("signing in to {}", login.name), &argv);
 
-    application.app.mcp_login_ended(&login.name, result);
+    application.app.mcp_login_ended(login, result);
 }
 
 /// The browser sign-in of account NAME of PROVIDER (`codehead account add`) in the plain terminal.

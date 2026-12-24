@@ -76,6 +76,11 @@ fn json_object_reads_plain_fenced_and_noted_answers() {
     assert_eq!(json_object("{\"groups\": []}"), Some(want.clone()));
     assert_eq!(json_object("```json\n{\"groups\": []}\n```"), Some(want.clone()));
     assert_eq!(json_object("Here it is:\n{\"groups\": []}\nDone."), Some(want));
+    assert_eq!(
+        json_object("I checked fn a() {} and `if x { y }`.\n{\"n\": 1}\nDone {ok}."),
+        Some(json!({"n": 1}))
+    );
+    assert_eq!(json_object("{\"groups\": [{\"n\": 1}, "), None);
     assert_eq!(json_object("no json"), None);
     assert_eq!(json_object("[1, 2]"), None);
 }

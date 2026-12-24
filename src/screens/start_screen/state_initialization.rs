@@ -195,6 +195,8 @@ impl DraftSelectionState {
             drafts_repo: crate::ui::tab_group::TabGroup::default(),
             draft_btn: 0,
             draft_armed: None,
+            draft_error: None,
+            place_wanted: None,
         }
     }
 }

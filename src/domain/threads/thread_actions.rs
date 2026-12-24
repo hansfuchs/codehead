@@ -4,12 +4,21 @@ use super::{
 
 /// Stop thread ID's host, end what it left, delete its records.
 pub(crate) fn delete_thread(id: &str) -> bool {
+    stop_thread(id);
+    store::delete(id).is_ok()
+}
+
+/// Stops thread ID's host and ends what its agents left running (a dev server, a watcher). Returns that count.
+pub(crate) fn stop_thread(id: &str) -> usize {
     if client::alive(id) {
-        let _ = client::send(id, &serde_json::json!({"op": "stop"}));
+        let _ = client::send_within(
+            id,
+            &serde_json::json!({"op": "stop"}),
+            std::time::Duration::from_secs(3),
+        );
     }
 
-    drop_leftovers(id);
-    store::delete(id).is_ok()
+    drop_leftovers(id)
 }
 
 /// Ends the agents' processes (`setsid` ones too) and drops the bench checkouts. Returns the number of processes.

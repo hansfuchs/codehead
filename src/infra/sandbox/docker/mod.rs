@@ -1,7 +1,6 @@
 //! codehead's Docker API proxy for sandboxes: the daemon's socket stays hidden, a container there is root on the host.
 
 mod create;
-mod http;
 mod mounts;
 mod routes;
 
@@ -12,9 +11,9 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use http::{Head, copy_body, read_body, refusal};
 use routes::Route;
 
+use super::http::{Head, copy_body, read_body, refusal};
 use super::proxy::{Duplex, read_head, serve as serve_each, splice};
 
 /// The Docker proxy of a sandbox: its socket, the CLI's config dir (0 login of the owner's).
@@ -58,7 +57,7 @@ fn handle(mut client: UnixStream, upstream: &Path, guard: &Guard) {
 
     let _ = client.set_read_timeout(None);
 
-    let Some(head) = Head::parse(&bytes) else {
+    let Some(head) = Head::parse(&bytes).filter(|head| head.target.starts_with('/')) else {
         let _ = client.write_all(&refusal(400, "0 request line"));
 
         return;
@@ -66,13 +65,20 @@ fn handle(mut client: UnixStream, upstream: &Path, guard: &Guard) {
 
     // the bytes past the head, then the connection
     let Ok(more) = client.duplicate() else { return };
-    let mut reader = BufReader::new(std::io::Cursor::new(rest.clone()).chain(more));
+    let mut reader = BufReader::new(std::io::Cursor::new(rest).chain(more));
     let route = routes::route(&head.method, head.path());
 
     // a checked body is read and checked before the daemon hears of the call
     let body = match &route {
         Route::Refuse(why) => Err(why.clone()),
-        Route::Create | Route::Exec | Route::Volume => checked(&head, &route, &mut reader, &client, guard).map(Some),
+        Route::Create | Route::Exec | Route::Volume | Route::Update => {
+            checked(&head, &route, &mut reader, &client, guard).map(Some)
+        }
+        // an old API takes a whole HostConfig here: 0 body goes on
+        Route::Start(id) => read_body(&head, &mut reader)
+            .and_then(|_| sources(upstream, id, guard))
+            .map(|()| Some(Vec::new())),
+        Route::Build => create::build(&head).map(|()| None),
         Route::Pass | Route::Hijack => Ok(None),
     };
 
@@ -93,9 +99,7 @@ fn handle(mut client: UnixStream, upstream: &Path, guard: &Guard) {
     };
 
     if route == Route::Hijack {
-        if daemon.write_all(&bytes).and_then(|()| daemon.write_all(&rest)).is_ok() {
-            splice(client, daemon);
-        }
+        let _ = hijack((&bytes, &head), reader, client, daemon);
 
         return;
     }
@@ -109,6 +113,91 @@ fn handle(mut client: UnixStream, upstream: &Path, guard: &Guard) {
 
     if sent.is_ok() {
         answer(client, daemon);
+    }
+}
+
+/// The bytes past the client's head, then its connection.
+type Rest = BufReader<std::io::Chain<std::io::Cursor<Vec<u8>>, UnixStream>>;
+
+/// HEAD (raw: BYTES) and its body to DAEMON, then bytes both ways once the daemon left HTTP. Another answer (a 404)
+/// ends the call: the connection would take a 2nd request that nobody checked.
+fn hijack(
+    (bytes, head): (&[u8], &Head),
+    mut rest: Rest,
+    mut client: UnixStream,
+    mut daemon: UnixStream,
+) -> std::io::Result<()> {
+    daemon.write_all(bytes)?;
+    copy_body(head, &mut rest, &mut daemon)?;
+
+    let Some((answer, more)) = read_head(&mut daemon) else {
+        return Ok(());
+    };
+
+    daemon.set_read_timeout(None)?;
+    client.write_all(&answer)?;
+
+    let Some((code, answer)) = Head::answer(&answer) else {
+        return Ok(());
+    };
+
+    let raw = answer
+        .header("content-type")
+        .is_some_and(|kind| kind.contains("raw-stream") || kind.contains("multiplexed-stream"));
+
+    if code != 101 && !(code == 200 && raw) {
+        copy_body(&answer, &mut BufReader::new(more.chain(daemon)), &mut client)?;
+
+        return client.shutdown(std::net::Shutdown::Both);
+    }
+
+    client.write_all(&more)?;
+
+    // what the client sent early, held back until here
+    let mut early = rest.buffer().to_vec();
+    let (cursor, _) = rest.into_inner().into_inner();
+
+    early.extend(
+        cursor
+            .get_ref()
+            .iter()
+            .skip(usize::try_from(cursor.position()).unwrap_or(usize::MAX)),
+    );
+    daemon.write_all(&early)?;
+    splice(client, daemon);
+
+    Ok(())
+}
+
+/// The bind sources of container ID at the daemon (UPSTREAM) are what they were when it was made. Err: why refused.
+fn sources(upstream: &Path, id: &str, guard: &Guard) -> Result<(), String> {
+    let failed = |error: std::io::Error| format!("container {id}: {error}");
+    let mut daemon = UnixStream::connect(upstream).map_err(failed)?;
+    let _ = daemon.set_read_timeout(Some(BODY_WAIT));
+    let mut reply = Vec::new();
+
+    // HTTP/1.0: 0 chunked reply
+    daemon
+        .write_all(format!("GET /containers/{id}/json HTTP/1.0\r\nHost: docker\r\n\r\n").as_bytes())
+        .and_then(|()| daemon.read_to_end(&mut reply))
+        .map_err(failed)?;
+
+    let split = reply
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .map_or(reply.len(), |end| end + 4);
+    let (head, body) = reply.split_at(split);
+
+    match Head::answer(head) {
+        // 0 such container: the daemon says so itself
+        Some((404, _)) => Ok(()),
+        Some((200, _)) => {
+            let value: serde_json::Value =
+                serde_json::from_slice(body).map_err(|error| format!("container {id}: {error}"))?;
+
+            guard.unmoved(&value["Mounts"])
+        }
+        _ => Err(format!("container {id}: 0 inspection")),
     }
 }
 
@@ -136,6 +225,7 @@ fn checked(
     match route {
         Route::Create => create::container(&mut value, guard)?,
         Route::Exec => create::exec(&value)?,
+        Route::Update => create::update(&value)?,
         _ => create::volume(&value)?,
     }
 

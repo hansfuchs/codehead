@@ -1,4 +1,4 @@
-use super::{Duration, Instant, Msg, Path, Value, json};
+use super::{Duration, Instant, Msg, Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,20 +13,20 @@ impl Drop for Unsub {
 pub(super) fn subscribe(id: &str, tx: crate::infra::bus::Tx<Msg>) -> Unsub {
     let stop = std::sync::Arc::new(AtomicBool::new(false));
     let done = stop.clone();
-    let path = crate::engine::host::socket(id);
+    let id = id.to_string();
     let born = Instant::now();
 
-    std::thread::spawn(move || run_subscription(&tx, &done, &path, born));
+    std::thread::spawn(move || run_subscription(&tx, &done, &id, born));
 
     Unsub(stop)
 }
 
-fn run_subscription(tx: &crate::infra::bus::Tx<Msg>, done: &AtomicBool, path: &Path, born: Instant) {
-    while !done.load(Ordering::Relaxed) && subscription_step(tx, done, path, born) {}
+fn run_subscription(tx: &crate::infra::bus::Tx<Msg>, done: &AtomicBool, id: &str, born: Instant) {
+    while !done.load(Ordering::Relaxed) && subscription_step(tx, done, id, born) {}
 }
 
-fn subscription_step(tx: &crate::infra::bus::Tx<Msg>, done: &AtomicBool, path: &Path, born: Instant) -> bool {
-    let Ok(stream) = open_subscription(path) else {
+fn subscription_step(tx: &crate::infra::bus::Tx<Msg>, done: &AtomicBool, id: &str, born: Instant) -> bool {
+    let Ok(stream) = open_subscription(id) else {
         std::thread::sleep(if born.elapsed() < Duration::from_secs(3) {
             Duration::from_millis(20)
         } else {
@@ -38,11 +38,15 @@ fn subscription_step(tx: &crate::infra::bus::Tx<Msg>, done: &AtomicBool, path: &
     read_subscription(stream, tx, done)
 }
 
-fn open_subscription(path: &Path) -> std::io::Result<UnixStream> {
-    let mut stream = UnixStream::connect(path)?;
+fn open_subscription(id: &str) -> std::io::Result<UnixStream> {
+    let mut stream = UnixStream::connect(crate::engine::host::socket(id))?;
 
     stream.set_read_timeout(Some(Duration::from_secs(1)))?;
-    writeln!(stream, "{}", crate::engine::auth::signed(&json!({"op":"subscribe"})))?;
+    writeln!(
+        stream,
+        "{}",
+        crate::engine::auth::signed(id, &json!({"op":"subscribe"}))
+    )?;
     Ok(stream)
 }
 

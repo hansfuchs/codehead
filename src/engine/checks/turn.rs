@@ -13,6 +13,11 @@ const CAUSES: usize = 50;
 /// Threads with a check run under way in this process.
 static RUNNING: crate::engine::runs::Runs = crate::engine::runs::Runs::new();
 
+/// Thread ID's after-turn checks run now.
+pub(crate) fn running(id: &str) -> bool {
+    RUNNING.busy(id)
+}
+
 /// An agent turn ended in DIR: the checks run when the worktree moved since the ledger's last run.
 pub(crate) fn after_turn(id: &str, dir: &Path) {
     let Some(tree) = crate::engine::edits::tree(dir) else {
@@ -132,9 +137,11 @@ fn base_runs(id: &str, dir: &Path, commit: &str, config: &Config) {
         return;
     }
 
-    let fresh = ledger::load(id)
-        .and_then(|ledger| ledger.base)
-        .is_some_and(|base| base.commit == commit);
+    let fresh = ledger::load(id).and_then(|ledger| ledger.base).is_some_and(|base| {
+        let ran = base.runs.iter().map(|run| (run.kind, run.command.clone()));
+
+        base.commit == commit && ran.eq(config.commands())
+    });
     if fresh {
         return;
     }

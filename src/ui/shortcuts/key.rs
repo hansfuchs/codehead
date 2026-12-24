@@ -130,8 +130,23 @@ fn key_escape(tab: &mut Tab) -> bool {
     true
 }
 
+/// ctrl+s / ctrl+enter in the name or the text: saved, back to the list.
+fn saves(key: KeyEvent) -> bool {
+    let strong = KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER;
+
+    key.code == KeyCode::Char('s') && key.modifiers.contains(KeyModifiers::CONTROL)
+        || key.code == KeyCode::Enter && key.modifiers.intersects(strong)
+}
+
+fn save_and_leave(tab: &mut Tab) {
+    if tab.store() {
+        tab.focus = Focus::List;
+    }
+}
+
 fn key_name(tab: &mut Tab, key: KeyEvent) -> bool {
     match key.code {
+        _ if saves(key) => save_and_leave(tab),
         KeyCode::Enter | KeyCode::Down => {
             let name = tab.name.text().trim().to_string();
 
@@ -159,24 +174,8 @@ fn key_name(tab: &mut Tab, key: KeyEvent) -> bool {
 }
 
 fn key_text(tab: &mut Tab, key: KeyEvent) -> bool {
-    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-
     match key.code {
-        // ctrl+s / ctrl+enter: saved, back to the list
-        KeyCode::Char('s') if ctrl => {
-            if tab.store() {
-                tab.focus = Focus::List;
-            }
-        }
-        KeyCode::Enter
-            if key
-                .modifiers
-                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER) =>
-        {
-            if tab.store() {
-                tab.focus = Focus::List;
-            }
-        }
+        _ if saves(key) => save_and_leave(tab),
         KeyCode::Up if tab.text.on_first_row() => tab.focus = Focus::Name,
         _ => {
             if !matches!(tab.text.key(key), crate::ui::textarea::Outcome::Handled) && key.code == KeyCode::Enter {

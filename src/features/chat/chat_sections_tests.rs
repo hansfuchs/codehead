@@ -7,7 +7,7 @@ pub(in crate::features::chat) struct Scene {
     pub thread: Thread,
     pub width: u16,
     pub look: Look,
-    now: u64,
+    pub(in crate::features::chat) now: u64,
     calls: usize,
     open: HashSet<usize>,
     parts: HashSet<(usize, usize)>,

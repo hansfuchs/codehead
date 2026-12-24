@@ -180,12 +180,15 @@ fn set_pr_view(view: &mut View, pr: &crate::infra::gh::Pr) {
     src.commits.clone_from(&pr.commits);
     src.threads = threads;
 
+    let mut unpicked = false;
+
     if src
         .commit
         .as_ref()
         .is_some_and(|picked| !pr.commits.iter().any(|commit| &commit.oid == picked))
     {
         src.commit = None;
+        unpicked = true;
     }
 
     let pushed = !src.head.is_empty() && src.head != pr.head_oid;
@@ -196,7 +199,9 @@ fn set_pr_view(view: &mut View, pr: &crate::infra::gh::Pr) {
         view.layout.built = None;
     }
 
-    if pushed {
+    if pushed || unpicked {
+        // a read on its way has the old head's diff
+        view.loading = None;
         view.refresh(true);
     }
 }

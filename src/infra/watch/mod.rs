@@ -485,16 +485,22 @@ fn classify_work(
         return;
     }
 
+    let gone = std::fs::symlink_metadata(work.join(&rel)).is_err();
+
     // a nested repo or worktree came: its dir is not this work tree's, an older verdict of it is replaced
     if let Some(parent) = rel
         .parent()
         .filter(|_| rel.file_name().is_some_and(|name| name == ".git"))
     {
-        watch
-            .ignores
-            .entry(work)
-            .or_default()
-            .insert(parent.to_path_buf(), true);
+        let verdicts = watch.ignores.entry(work.clone()).or_default();
+
+        // its `.git` went away: normal files of this work tree from now on
+        if gone && !parent.as_os_str().is_empty() {
+            verdicts.retain(|dir, _| !dir.starts_with(parent));
+            pending.entry(work).or_default().push(parent.to_path_buf());
+        } else {
+            verdicts.insert(parent.to_path_buf(), true);
+        }
 
         return;
     }

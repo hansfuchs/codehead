@@ -301,3 +301,106 @@ fn builtin_texts_name_the_sequence_tool() {
         assert!(!text.contains("`flow`"), "{}", path.display());
     }
 }
+
+/// An agent may plant a link or a FIFO in the checkout: the host never follows the one or hangs on the other.
+#[test]
+fn a_planted_step_or_sequence_file_is_never_read() {
+    let dir = crate::infra::fixture::temp_dir("seq-planted");
+    let steps = dir.join(".codehead/steps");
+
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    std::fs::create_dir_all(&steps).unwrap();
+    std::fs::write(dir.join("secret"), "TOKEN").unwrap();
+    std::fs::write(steps.join("own.md"), "own text").unwrap();
+    std::os::unix::fs::symlink(dir.join("secret"), steps.join("implement.md")).unwrap();
+    crate::infra::fixture::sh(&steps, "mkfifo pipe.md");
+
+    let lib = Library::load(Some(&dir));
+
+    assert_eq!(lib.step("own").unwrap().text.trim(), "own text");
+    assert_eq!(lib.step("implement").unwrap().layer, Layer::Builtin);
+    assert!(lib.step("pipe").is_none());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A sequence file with a typo is the owner's text: 0 save goes over it, and its name is not free.
+#[test]
+fn a_broken_sequence_file_is_never_replaced() {
+    let _env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let file = user_dir(SEQUENCES).join("broken-one.toml");
+
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "name = \"mine").unwrap();
+    let lib = Library::load(None);
+    let sequence = Sequence {
+        slug: "broken-one".into(),
+        name: "new".into(),
+        ..Sequence::default()
+    };
+
+    let refused = lib.save_sequence(&sequence).unwrap_err();
+    let free = lib.free_sequence_slug("broken-one");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let _ = std::fs::remove_file(&file);
+
+    assert!(refused.contains("broken-one.toml"), "{refused}");
+    assert_eq!(free, "broken-one-2");
+    assert_eq!(text, "name = \"mine");
+}
+
+/// A built-in step stays: 0 sequence is touched before the refusal.
+#[test]
+fn deleting_a_builtin_step_changes_no_sequence() {
+    let _env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let lib = Library::load(None);
+    let used = lib
+        .steps
+        .iter()
+        .find(|step| step.layer == Layer::Builtin && !lib.users_of(&step.name).is_empty())
+        .unwrap();
+    let edited = |lib: &Library| lib.sequences.iter().filter(|sequence| sequence.edited).count();
+
+    assert!(lib.delete_step(&used.name).is_err());
+    assert_eq!(edited(&Library::load(None)), edited(&lib));
+}
+
+/// 2 nodes `after` the same step stay in the order they were written.
+#[test]
+fn nodes_after_the_same_step_keep_their_order() {
+    let node = |id: &str, after: Option<&str>| Node {
+        id: Some(id.into()),
+        after: after.map(String::from),
+        ..Node::default()
+    };
+    let base = Sequence {
+        steps: vec![node("plan", None), node("implement", None)],
+        ..Sequence::default()
+    };
+    let own = [node("one", Some("plan")), node("two", Some("plan")), node("last", None)];
+
+    let ids: Vec<_> = extend::merged(&base, &own)
+        .into_iter()
+        .filter_map(|node| node.id)
+        .collect();
+
+    assert_eq!(ids, ["plan", "one", "two", "implement", "last"]);
+}
+
+/// Quotes at both ends of a text are text, not its wrapping.
+#[test]
+fn a_description_with_quotes_round_trips() {
+    for description in ["\"a\" and \"b\"", "\"all of it\"", "'x'", "plain", "it's"] {
+        let step = Step {
+            name: "quoted".into(),
+            description: description.into(),
+            ..Step::default()
+        };
+
+        assert_eq!(parse_step("quoted", &render_step(&step)).description, description);
+    }
+}

@@ -111,12 +111,12 @@ fn seen_path() -> PathBuf {
 }
 
 /// Drops the marks of gone threads out of SEEN. A sub-thread (0 card) keeps its mark while its dir is there.
-fn prune_seen(seen: &mut HashMap<String, u64>, threads: &[crate::domain::threads::Thread]) -> bool {
+fn prune_seen(seen: &mut HashMap<String, u64>, threads: &[crate::domain::threads::Thread]) -> Vec<String> {
     let listed: std::collections::HashSet<&str> = threads.iter().map(|thread| thread.id.as_str()).collect();
-    let before = seen.len();
 
-    seen.retain(|id, _| listed.contains(id.as_str()) || crate::engine::store::thread_dir(id).is_dir());
-    seen.len() != before
+    seen.extract_if(|id, _| !listed.contains(id.as_str()) && !crate::engine::store::thread_dir(id).is_dir())
+        .map(|(id, _)| id)
+        .collect()
 }
 
 fn read_seen() -> HashMap<String, u64> {
@@ -126,20 +126,19 @@ fn read_seen() -> HashMap<String, u64> {
         .unwrap_or_default()
 }
 
-fn write_seen(seen: &HashMap<String, u64>) {
+/// CHANGE on the marks as they are in the file now: another codehead writes them too.
+fn update_seen(change: impl FnOnce(&mut HashMap<String, u64>)) {
     let path = seen_path();
 
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
+    let _ = crate::engine::locked(&path.with_extension("lock"), || {
+        let mut seen = read_seen();
 
-    if let Ok(json) = serde_json::to_string(seen) {
-        let tmp = path.with_extension("tmp");
+        change(&mut seen);
 
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(tmp, path);
+        if let Ok(json) = serde_json::to_string(&seen) {
+            let _ = crate::engine::write_atomic(&path, json.as_bytes());
         }
-    }
+    });
 }
 
 /// Thread ID shown now: its agent items so far are read.
@@ -157,7 +156,7 @@ fn mark_seen_at(id: &str, force: bool) {
         return;
     }
 
-    let mut seen = read_seen();
+    let seen = read_seen();
     let now = crate::engine::now_ms();
 
     // the thread view marks every 3s: 1 write per 15s is enough (its last mark comes at its end)
@@ -165,8 +164,9 @@ fn mark_seen_at(id: &str, force: bool) {
         return;
     }
 
-    seen.insert(id.to_string(), now);
-    write_seen(&seen);
+    update_seen(|seen| {
+        seen.insert(id.to_string(), now);
+    });
 }
 
 /// The thread the owner had open last (a plain `codehead` opens it).
@@ -214,11 +214,13 @@ fn read_last_item(path: &std::path::Path, len: u64) -> Option<u64> {
     let mut file = std::fs::File::open(path).ok()?;
 
     file.seek(SeekFrom::Start(len.saturating_sub(64 << 10))).ok()?;
-    let mut buf = String::new();
+    let mut buf = Vec::new();
 
-    file.read_to_string(&mut buf).ok()?;
+    file.read_to_end(&mut buf).ok()?;
 
-    buf.lines()
+    // the cut may lie inside a character: only its line is lost
+    String::from_utf8_lossy(&buf)
+        .lines()
         .rev()
         .filter_map(|line| serde_json::from_str::<crate::engine::store::Event>(line).ok())
         .find_map(|event| {
@@ -237,7 +239,8 @@ pub(crate) fn load() -> Vec<Card> {
         .collect();
 
     let mut seen = read_seen();
-    let mut new_seen = prune_seen(&mut seen, &threads);
+    let gone = prune_seen(&mut seen, &threads);
+    let mut shown_first: Vec<(String, u64)> = Vec::new();
 
     // the file reads of each thread on several OS threads: 140 threads read 1 by 1 cost 14 ms cold
     let reads = crate::infra::background::par_map(&threads, Reads::of);
@@ -251,8 +254,7 @@ pub(crate) fn load() -> Vec<Card> {
                 (Some(at), Some(seen_at)) => at > *seen_at,
                 // a thread codehead never showed: its items so far count as read
                 (Some(at), None) => {
-                    seen.insert(thread.id.clone(), at);
-                    new_seen = true;
+                    shown_first.push((thread.id.clone(), at));
                     false
                 }
                 (None, _) => false,
@@ -262,8 +264,13 @@ pub(crate) fn load() -> Vec<Card> {
         })
         .collect();
 
-    if new_seen {
-        write_seen(&seen);
+    if !gone.is_empty() || !shown_first.is_empty() {
+        update_seen(|seen| {
+            // a thread another codehead showed in between keeps that entry
+            shown_first.retain(|(id, _)| !seen.contains_key(id));
+            seen.retain(|id, _| !gone.contains(id));
+            seen.extend(shown_first);
+        });
     }
 
     cards.sort_by_key(|card| std::cmp::Reverse(card.activity));

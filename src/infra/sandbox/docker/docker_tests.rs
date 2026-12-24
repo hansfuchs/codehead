@@ -12,7 +12,6 @@ fn heads_name_their_call() {
     assert_eq!(head.path(), "containers/create");
     assert_eq!(head.length(), Ok(Some(2)));
     assert_eq!(bare.path(), "_ping");
-    assert_eq!(Head::parse(b"GET http://x/ HTTP/1.1\r\n\r\n"), None);
 }
 
 /// Each request leaves with `Connection: close`: the daemon ends the connection after its reply.
@@ -34,13 +33,15 @@ fn routes_let_dev_calls_through() {
     for (method, path, expected) in [
         ("GET", "containers/json", Route::Pass),
         ("POST", "containers/create", Route::Create),
-        ("POST", "containers/abc/start", Route::Pass),
+        ("POST", "containers/abc/start", Route::Start("abc".into())),
+        ("POST", "containers/abc/stop", Route::Pass),
+        ("POST", "containers/abc/update", Route::Update),
         ("POST", "containers/abc/attach", Route::Hijack),
         ("POST", "containers/abc/exec", Route::Exec),
         ("POST", "exec/abc/start", Route::Hijack),
         ("POST", "images/create", Route::Pass),
         ("POST", "images/ghcr.io/o/r/push", Route::Pass),
-        ("POST", "build", Route::Pass),
+        ("POST", "build", Route::Build),
         ("POST", "session", Route::Hijack),
         ("POST", "volumes/create", Route::Volume),
         ("PUT", "containers/abc/archive", Route::Pass),
@@ -163,4 +164,87 @@ fn proxy_checks_each_call_before_the_daemon() {
     assert!(log[1].ends_with(plain), "{}", log[1]);
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A line end the daemon reads and this parser does not would hide a 2nd request in 1 header.
+#[test]
+fn heads_another_parser_splits_differently_are_refused() {
+    for head in [
+        "GET /_ping HTTP/1.1\r\nX: a\n\nPOST /containers/create HTTP/1.1\r\n\r\n",
+        "GET /_ping HTTP/1.1\r\nX: a\rb\r\n\r\n",
+        "GET /_ping HTTP/1.1\r\nX: a\0\r\n\r\n",
+        "POST /session HTTP/1.1\r\nX: a\r\n Content-Length: 5\r\n\r\n",
+        "POST /session HTTP/1.1\r\nContent-Length : 5\r\n\r\n",
+    ] {
+        assert_eq!(Head::parse(head.as_bytes()), None, "{head:?}");
+    }
+}
+
+/// What CONN sends after its head and the REPLY to it.
+fn after_reply(conn: &mut UnixStream, reply: &str) -> Vec<u8> {
+    let Some((_, mut more)) = read_head(conn) else {
+        return Vec::new();
+    };
+
+    let _ = conn.write_all(reply.as_bytes());
+    let _ = conn.set_read_timeout(Some(std::time::Duration::from_millis(300)));
+    let _ = conn.read_to_end(&mut more);
+
+    more
+}
+
+/// A daemon that gives each connection REPLY after its head, then logs what else comes.
+fn scripted(socket: &Path, reply: &'static str) -> Arc<Mutex<String>> {
+    let log = Arc::new(Mutex::new(String::new()));
+    let listener = UnixListener::bind(socket).expect("daemon socket");
+    let written = log.clone();
+
+    std::thread::spawn(move || {
+        for mut conn in listener.incoming().flatten() {
+            let more = after_reply(&mut conn, reply);
+
+            written.lock().expect("log").push_str(&String::from_utf8_lossy(&more));
+        }
+    });
+
+    log
+}
+
+/// ATTACH and more bytes on 1 connection, to a daemon that answers REPLY: the client's and the daemon's view.
+fn attach(tag: &str, reply: &'static str) -> (String, String) {
+    let dir = PathBuf::from(format!("/tmp/codehead-dk-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    std::fs::create_dir_all(&dir).expect("dir");
+    let log = scripted(&dir.join("up.sock"), reply);
+
+    serve(&dir.join("proxy.sock"), dir.join("up.sock"), Guard::default()).expect("proxy");
+
+    let answer = call(
+        &dir.join("proxy.sock"),
+        "POST /containers/x/attach HTTP/1.1\r\nUpgrade: tcp\r\n\r\nPOST /containers/create HTTP/1.1\r\n\r\n",
+    );
+
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    let _ = std::fs::remove_dir_all(&dir);
+    let seen = log.lock().expect("log").clone();
+
+    (answer, seen)
+}
+
+/// `attach` on a missing container: the daemon still speaks HTTP, 0 later byte of the client reaches it.
+#[test]
+fn a_refused_attach_passes_no_2nd_request() {
+    let (answer, seen) = attach("404", "HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}");
+
+    assert!(answer.starts_with("HTTP/1.1 404") && answer.ends_with("{}"), "{answer}");
+    assert_eq!(seen, "");
+}
+
+#[test]
+fn an_attach_the_daemon_takes_passes_both_ways() {
+    let (answer, seen) = attach("101", "HTTP/1.1 101 UPGRADED\r\nUpgrade: tcp\r\n\r\nhello");
+
+    assert!(answer.ends_with("hello"), "{answer}");
+    assert!(seen.starts_with("POST /containers/create"), "{seen}");
 }

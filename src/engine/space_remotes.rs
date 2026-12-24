@@ -127,32 +127,14 @@ pub(crate) fn resolve(url: &str, hostname: &dyn Fn(&str) -> Option<String>) -> O
     Some((real, owner))
 }
 
-/// Checks gh's `-R` / `--repo` flags against SPACE's owners. Ok: the indexes of the flags and their values.
-pub(crate) fn gh_repo_flags(command: &str, words: &[&String], space: &Space) -> Result<Vec<usize>, String> {
-    let mut flags = Vec::new();
-
-    for (i, word) in words.iter().enumerate() {
-        let value = match word.as_str() {
-            "-R" | "--repo" => words.get(i + 1).map(|value| value.as_str()),
-            _ => word.strip_prefix("--repo="),
-        };
-        let Some(value) = value else {
-            continue;
-        };
-
-        let (host, owner) = gh_repo_owner(value).ok_or_else(|| format!("gh {command} -R {value}: OWNER/NAME only"))?;
-        if !lists_owner(space, &host, &owner) {
-            return Err(refusal(&format!("gh {command} -R"), &owner, space));
-        }
-
-        flags.push(i);
-
-        if !word.starts_with("--repo=") {
-            flags.push(i + 1);
-        }
+/// Checks gh's `-R` VALUE against SPACE's owners.
+pub(crate) fn check_repo_flag(command: &str, value: &str, space: &Space) -> Result<(), String> {
+    let (host, owner) = gh_repo_owner(value).ok_or_else(|| format!("gh {command} -R {value}: OWNER/NAME only"))?;
+    if !lists_owner(space, &host, &owner) {
+        return Err(refusal(&format!("gh {command} -R"), &owner, space));
     }
 
-    Ok(flags)
+    Ok(())
 }
 
 /// Host and owner of gh's `-R` VALUE: `OWNER/NAME` (github.com) or `HOST/OWNER/NAME`.

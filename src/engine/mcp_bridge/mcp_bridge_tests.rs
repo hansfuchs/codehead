@@ -40,8 +40,21 @@ fn an_empty_answer_is_0_messages() {
 
 #[test]
 fn an_unknown_server_is_refused() {
-    let reply = forward(&json!({"op": "mcp", "server": "nope", "message": {"id": 1}}));
+    let reply = forward("t", &json!({"op": "mcp", "server": "nope", "message": {"id": 1}}));
 
     assert_eq!(reply["ok"], false);
     assert!(reply["error"].as_str().unwrap().contains("nope"), "{reply}");
+}
+
+#[test]
+fn a_server_of_another_space_is_refused() {
+    let spaces = [crate::domain::spaces::Space {
+        id: "work".into(),
+        mcp: vec!["jira".into()],
+        ..crate::domain::spaces::Space::default()
+    }];
+
+    assert!(in_space("jira", &spaces, Some("work")).is_ok());
+    assert!(in_space("jira", &spaces, Some("personal")).is_err());
+    assert!(in_space("notion", &spaces, Some("personal")).is_ok());
 }

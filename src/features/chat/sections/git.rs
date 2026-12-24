@@ -7,7 +7,7 @@ use super::body::Body;
 use super::row::{Closed, Verdict, counted, plus_minus};
 use super::shell::{self, OUTPUT, trouble};
 use crate::domain::outcome::Sort;
-use crate::domain::outcome::command::{heredoc, programs};
+use crate::domain::outcome::command::{Program, heredoc, programs};
 use crate::features::chat::run::{Call, Run};
 use crate::ui::theme;
 
@@ -102,6 +102,25 @@ fn committed(call: &Call) -> Closed {
     Closed { lit: true, ..row }
 }
 
+/// What PROGRAM (`git merge`, `git pull origin main`, …) took: its first argument, of a pull the last one.
+fn source(program: &Program) -> Option<String> {
+    let of_option = |word: &str| ["-m", "-s", "-X", "-F", "--strategy", "--strategy-option"].contains(&word);
+    let at = program.words.iter().position(|word| word == program.git())? + 1;
+    let words = &program.words[at..];
+
+    let mut names = words
+        .iter()
+        .enumerate()
+        .filter(|(i, word)| !word.starts_with('-') && (*i == 0 || !of_option(&words[i - 1])))
+        .map(|(_, word)| word.clone());
+
+    if program.git() == "pull" {
+        names.next_back()
+    } else {
+        names.next()
+    }
+}
+
 fn took(call: &Call) -> Closed {
     let Some(head) = &call.head else {
         return Closed::new("ran", shell::said(call));
@@ -110,14 +129,7 @@ fn took(call: &Call) -> Closed {
     let from = programs(call.command())
         .iter()
         .find(|program| ["merge", "rebase", "cherry-pick", "pull"].contains(&program.git()))
-        .and_then(|program| {
-            program
-                .words
-                .iter()
-                .skip(2)
-                .rfind(|word| !word.starts_with('-'))
-                .cloned()
-        });
+        .and_then(source);
 
     let made = programs(call.command()).iter().any(|program| {
         ["checkout", "switch"].contains(&program.git()) && ["-b", "-B", "-c", "-C"].iter().any(|flag| program.has(flag))

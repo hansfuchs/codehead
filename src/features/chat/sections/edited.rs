@@ -368,7 +368,11 @@ fn name_of(context: &str) -> Option<String> {
     let name = words
         .iter()
         .position(keyword)
-        .and_then(|at| words.get(at + 1))
+        .and_then(|at| {
+            words[at + 1..]
+                .iter()
+                .find(|next| !keyword(next) && !["mut", "unsafe", "async", "static"].contains(next))
+        })
         .map(|next| word(next))?;
 
     (!name.is_empty()).then_some(name)
@@ -461,6 +465,7 @@ fn other_lines(run: &Run, files: &[Touched], body: &mut Body<'_, '_>) {
         ["deleted", "renamed", "mode", "changed"]
             .iter()
             .position(|known| known == word)
+            .unwrap_or(usize::MAX)
     });
 
     let long = rows.len() > 12;

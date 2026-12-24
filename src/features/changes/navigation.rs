@@ -1,4 +1,4 @@
-use super::{Act, Body, Comment, FileDiff, Row, View, lkey, worktree_lines, write_marks};
+use super::{Act, Body, Comment, FileDiff, Kind, Row, View, lkey, worktree_lines, write_marks};
 
 impl View {
     /// Where the IDE opens: the 1st selected line, else the cursor's; a removed line: the line it sat before.
@@ -85,19 +85,17 @@ impl View {
 
     /// The keys where FROM (another checkout's changes) had them: the panel, its commit message.
     pub(crate) fn focus_like(&mut self, view: &View) {
-        if view.panel_focus() {
-            self.focus_panel(true);
-            self.scm.msg_focus = view.scm.msg_focus;
-        }
+        self.focus_panel(view.panel_focus());
+        self.scm.msg_focus = view.panel_focus() && view.scm.msg_focus;
     }
 
-    /// `d`: the 1st press arms the delete of row AT (PANEL: of the panel); true: the 2nd press.
-    pub(crate) fn del_armed(&mut self, panel: bool, at: usize) -> bool {
-        if self.del_prev == Some((panel, at)) {
+    /// `d`: the 1st press arms the delete of ITEM (its name, never its row number); true: the 2nd press.
+    pub(super) fn del_armed(&mut self, item: Option<String>) -> bool {
+        if item.is_some() && self.del_prev == item {
             return true;
         }
 
-        self.del = Some((panel, at));
+        self.del = item;
         false
     }
 
@@ -172,6 +170,22 @@ impl View {
     }
 }
 
+/// The worktree line of ROW: a removed line gets the line it sat before, a hunk's head its 1st changed line.
+pub(super) fn row_line(file: &FileDiff, row: &Row) -> Option<u32> {
+    let (hunk, line) = match row.body {
+        Body::Diff(hunk, line) => (hunk, Some(line)),
+        Body::Side(hunk, removed, added) => (hunk, added.or(removed)),
+        Body::Hunk(hunk) => (
+            hunk,
+            file.hunks[hunk].lines.iter().position(|line| line.kind != Kind::Ctx),
+        ),
+        _ => return row.at,
+    };
+
+    line.and_then(|line| worktree_lines(&file.hunks[hunk]).get(line).copied())
+        .or(row.at)
+}
+
 fn open_spot_view(view: &View) -> Option<(String, u32)> {
     let cur = view.file_at();
 
@@ -213,13 +227,7 @@ fn open_spot_view(view: &View) -> Option<(String, u32)> {
 
     let (file, row) = (cur?, view.layout.rows.get(view.at)?);
 
-    let line = match row.body {
-        Body::Diff(hunk, line) => worktree_lines(&file.hunks[hunk]).get(line).copied(),
-        Body::Side(hunk, removed, added) => added
-            .or(removed)
-            .and_then(|line| worktree_lines(&file.hunks[hunk]).get(line).copied()),
-        _ => row.at,
-    };
+    let line = row_line(file, row);
 
     Some((file.path.clone(), line.unwrap_or_else(|| file.first_line()).max(1)))
 }
@@ -310,11 +318,17 @@ fn hunk_at(view: &View) -> Option<usize> {
 /// v on a hunk: that hunk reviewed (✓) / not; all of a file's hunks: the file too (it folds).
 fn toggle_hunk(view: &mut View, file: &super::FileDiff, hunk: usize) -> Act {
     let key = super::hunk_mark(file, hunk);
-    let on = !view.marks.contains_key(&key.0);
+    let on = !view.hunk_reviewed(file, hunk);
 
     if on {
         view.marks.insert(key.0, key.1);
     } else {
+        // the file's mark stood for all of its hunks: the others keep theirs
+        if view.is_reviewed(file) {
+            view.marks
+                .extend((0..file.hunks.len()).map(|index| super::hunk_mark(file, index)));
+        }
+
         view.marks.remove(&key.0);
         view.marks.remove(&file.path);
     }
@@ -323,10 +337,24 @@ fn toggle_hunk(view: &mut View, file: &super::FileDiff, hunk: usize) -> Act {
 
     if all {
         view.marks.insert(file.path.clone(), file.hash);
+        view.toggled.remove(&file.path);
+    } else if view.folded(file) && !view.toggled.remove(&file.path) {
+        // the cursor is in the open box: the mark's end never folds it
+        view.toggled.insert(file.path.clone());
     }
 
     write_marks(&view.marks_id, &view.marks);
     view.rebuild_on_file();
+
+    if let Some(index) = view.layout.rows.get(view.at).map(|row| row.file)
+        && let Some(row) = view
+            .layout
+            .rows
+            .iter()
+            .position(|row| row.file == index && matches!(row.body, Body::Hunk(shown) if shown == hunk))
+    {
+        view.at = row;
+    }
 
     if on {
         view.jump(true, |row| row.hunk || row.head);

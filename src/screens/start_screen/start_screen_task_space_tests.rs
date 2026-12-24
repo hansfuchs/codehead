@@ -239,3 +239,46 @@ pub(crate) fn new_thread_of_0_space(width: u16, height: u16) -> ratatui::buffer:
 
     buffer(&mut app, width, height)
 }
+
+/// A space file with a typo: the repo's space is unknown, so 0 thread starts outside its walls.
+#[test]
+fn a_broken_space_file_stops_the_start() {
+    let (mut app, _repo) = app_with_spaces("broken", None);
+
+    dump(&mut app, 140, 50);
+    std::fs::write(app.task_space.dir.join("work.toml"), "name = \"work").unwrap();
+    let read = spaces::all_in(&app.task_space.dir);
+
+    app.task_space.take(read);
+    key(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
+
+    assert!(app.outcome.is_none());
+    assert!(app.space_ready().unwrap_err().contains("spaces/work.toml"));
+}
+
+#[test]
+fn a_reload_of_the_spaces_keeps_the_pick() {
+    let (mut app, _) = app_with_spaces("reload", None);
+
+    app.sync_task_space();
+    app.task_space.picked = Some("work".into());
+
+    let spaces = app.task_space.spaces.clone();
+
+    app.task_space.set_spaces(spaces);
+    app.sync_task_space();
+
+    assert_eq!(app.thread_space().as_deref(), Some("work"));
+}
+
+#[test]
+fn a_dry_start_writes_nothing_to_the_picked_space() {
+    let (mut app, repo) = app_with_spaces("dry", None);
+
+    app.cfg.dry = true;
+    app.sync_task_space();
+    app.start();
+
+    assert!(app.outcome.is_some());
+    assert!(!space_of(&app, "personal").roots.contains(&repo.display().to_string()));
+}

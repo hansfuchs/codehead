@@ -252,6 +252,17 @@ impl Run {
         self.calls.last()
     }
 
+    pub(super) fn push(&mut self, call: Call) {
+        self.patch = OnceCell::new();
+        self.calls.push(call);
+    }
+
+    /// A call of the row ended at TS: a failed edit changed 0 lines.
+    pub(super) fn ended(&mut self, ts: u64) {
+        self.patch = OnceCell::new();
+        self.end = ts;
+    }
+
     /// Call AT leaves the row: the thoughts before it.
     pub(super) fn drop_call(&mut self, at: usize) -> Vec<String> {
         let (own, mut rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.thoughts)
@@ -262,6 +273,7 @@ impl Run {
             *before -= usize::from(*before > at);
         }
 
+        self.patch = OnceCell::new();
         self.calls.remove(at);
         self.thoughts = rest;
 

@@ -14,8 +14,8 @@ use crate::ui::{space_filter, theme};
 
 /// The repo whose values `TaskSpace` holds.
 enum Resolved {
-    /// 0 repo read yet, or new spaces.
-    Stale,
+    /// New spaces since the values were read for this repo (None: 0 repo read yet).
+    Stale(Option<PathBuf>),
     /// The values are of this repo (None: 0 repo).
     Repo(Option<PathBuf>),
 }
@@ -25,6 +25,8 @@ pub(super) struct TaskSpace {
     pub(super) dir: PathBuf,
     /// The spaces, loaded with the roster (tests: the ones the test sets).
     pub(super) spaces: Vec<Space>,
+    /// Why the spaces' files do not load: 0 thread starts in a repo then, its space is unknown.
+    broken: Option<String>,
     /// The repo of the values below.
     resolved: Resolved,
     /// The repo's space: by its folder or its origin owner.
@@ -42,24 +44,36 @@ pub(super) struct TaskSpace {
 impl TaskSpace {
     /// The spaces of DIR; 0 dir: 0 spaces (the tests set theirs, the tutorial has none).
     pub(super) fn load(dir: Option<&Path>) -> Self {
-        let spaces = dir.map_or_default(spaces::all_in);
-
-        Self {
+        let mut task_space = Self {
             dir: dir.map_or_else(spaces::dir, Path::to_path_buf),
-            spaces,
-            resolved: Resolved::Stale,
+            spaces: Vec::new(),
+            broken: None,
+            resolved: Resolved::Stale(None),
             found: None,
             owner: None,
             picked: None,
             cursor: 0,
             form: None,
-        }
+        };
+
+        task_space.take(dir.map_or(Ok(Vec::new()), spaces::all_in));
+
+        task_space
+    }
+
+    /// What a read of the files gave: the spaces, or why there are none.
+    pub(super) fn take(&mut self, read: Result<Vec<Space>, String>) {
+        self.broken = read.as_ref().err().cloned();
+        self.set_spaces(read.unwrap_or_default());
     }
 
     /// New spaces (the roster's reload, a saved form): the repo's space read again.
     pub(super) fn set_spaces(&mut self, spaces: Vec<Space>) {
         self.spaces = spaces;
-        self.resolved = Resolved::Stale;
+
+        let (Resolved::Stale(repo) | Resolved::Repo(repo)) = &self.resolved;
+
+        self.resolved = Resolved::Stale(repo.clone());
     }
 
     /// The values of REPO, read once per repo: its git config, 0 git call.
@@ -68,6 +82,12 @@ impl TaskSpace {
             return;
         }
 
+        let same = matches!(&self.resolved, Resolved::Stale(Some(of)) if Some(of.as_path()) == repo);
+        let kept = self
+            .picked
+            .take()
+            .filter(|id| same && self.index_of(Some(id)).is_some());
+
         self.resolved = Resolved::Repo(repo.map(Path::to_path_buf));
         self.found = repo
             .and_then(|repo| spaces::of_dir(&self.spaces, repo))
@@ -75,7 +95,7 @@ impl TaskSpace {
         self.owner = repo
             .and_then(crate::infra::git::origin_url)
             .and_then(|url| spaces::remote_owner(&url));
-        self.picked = self.suggested().filter(|_| self.found.is_none());
+        self.picked = kept.or_else(|| self.suggested()).filter(|_| self.found.is_none());
         self.cursor = self.index_of(self.picked.as_deref()).unwrap_or(0);
     }
 
@@ -146,6 +166,10 @@ impl App {
     pub(super) fn space_ready(&mut self) -> Result<(), String> {
         self.sync_task_space();
 
+        if let Some(error) = self.task_space.broken.as_ref().filter(|_| self.cfg.repo.is_some()) {
+            return Err(format!("✕ {error} · fix it: this repo's space is unknown"));
+        }
+
         if self.space_row_shown() && self.task_space.picked.is_none() {
             return Err("✕ pick a space · ←→".into());
         }
@@ -209,8 +233,7 @@ impl App {
         match form.key(key) {
             Some(Exit::Saved(id)) => {
                 self.task_space.form = None;
-                self.task_space
-                    .set_spaces(spaces::load(&self.task_space.dir).unwrap_or_default());
+                self.task_space.take(spaces::load(&self.task_space.dir));
                 self.sync_task_space();
                 self.task_space.picked = Some(id.clone());
                 self.task_space.cursor = self.task_space.index_of(Some(&id)).unwrap_or(0);

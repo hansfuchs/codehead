@@ -37,6 +37,7 @@ impl View {
             crate::features::sequences::sequence_bar::Act::None => {}
             crate::features::sequences::sequence_bar::Act::Host(op, mut command) => {
                 command["agent"] = json!(agent);
+                command["shown"] = self.shown_step(agent);
                 self.host(op, command);
             }
             crate::features::sequences::sequence_bar::Act::Answer(choice) => {
@@ -47,6 +48,13 @@ impl View {
                 self.exit = Exit::Home(crate::screens::quick_menu::Home::Sequences(Some(slug)));
             }
         }
+    }
+
+    /// The step AGENT's row shows: the host refuses a skip or an answer for another one.
+    fn shown_step(&self, agent: &str) -> serde_json::Value {
+        let bar = self.sequence_bars.iter().find(|bar| bar.agent == agent);
+
+        json!(bar.and_then(|bar| bar.state.as_ref()).map(|state| state.node))
     }
 
     pub(super) fn mention_open(&self) -> bool {
@@ -233,15 +241,20 @@ fn close_other_sequences(view: &mut View, index: usize) {
 }
 
 fn answer_sequence(view: &mut View, agent: &str, choice: &str) {
-    let note = view.prompt.input.text().trim().to_string();
+    // as in a message: a `#shortcut` is its text, a paste its file
+    let note = crate::domain::shortcuts::expand(view.prompt.input.text().trim());
+    let note = view.with_attachments(note);
 
     if !note.is_empty() {
         view.prompt.input.load_text("");
+        view.prompt.attachments.clear();
     }
+
+    view.prompt.gate_note = (!note.is_empty()).then(|| note.clone());
 
     view.host(
         "flow_answer",
-        json!({"op": "flow_answer", "agent": agent, "choice": choice, "note": note}),
+        json!({"op": "flow_answer", "agent": agent, "choice": choice, "note": note, "shown": view.shown_step(agent)}),
     );
     view.toast(if note.is_empty() {
         format!("sequence: {choice}")

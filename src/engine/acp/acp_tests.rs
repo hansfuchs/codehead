@@ -318,3 +318,20 @@ fn a_model_switch_logs_the_new_model() {
     assert_eq!(models, ["llamacpp/local-model"]);
     assert_eq!(state.usage.model, "llamacpp/local-model");
 }
+
+/// A stop before the agent has a session names no session, and ends the turn of the waiting message.
+#[test]
+fn a_stop_before_the_session_ends_the_turn() {
+    let (mut state, lines, rx) = session_state(true, "");
+
+    state.session = None;
+    state.queue.push_back("hi".into());
+
+    Conn(Arc::new(Mutex::new(state))).cancel().unwrap();
+
+    assert_eq!(lines.try_iter().count(), 0);
+    assert!(matches!(
+        rx.try_iter().next(),
+        Some((_, Out::Event(Kind::TurnEnd { error: Some(_), .. })))
+    ));
+}

@@ -52,7 +52,8 @@ pub(super) fn pick(diff: &str, pick: &Pick, direction: Dir) -> Option<String> {
         kept: false,
     };
 
-    for line in diff.lines() {
+    // `lines()` would drop the `\r` of a CRLF file
+    for line in diff.split_terminator('\n') {
         selection.line(line)?;
     }
 
@@ -132,7 +133,8 @@ impl PatchSelection<'_> {
     fn finish(mut self) -> Option<String> {
         let mut body = PatchBody::default();
 
-        for hunk in &self.hunks {
+        for hunk in &mut self.hunks {
+            end_last_line(&mut hunk.lines);
             body.hunk(hunk, self.direction);
         }
 
@@ -142,6 +144,21 @@ impl PatchSelection<'_> {
 
         Some(self.header.render(&body) + &body.text)
     }
+}
+
+/// A kept last line without a newline, with a line after it now: it gets its newline, else git joins the 2.
+fn end_last_line(lines: &mut Vec<(Role, String)>) {
+    let Some(mark) = lines.iter().position(|(role, _)| *role == Role::Mark) else {
+        return;
+    };
+    if mark == 0 || mark + 1 == lines.len() || lines[mark - 1].0 != Role::Ctx {
+        return;
+    }
+
+    let text = lines[mark - 1].1.clone();
+
+    lines[mark - 1].0 = Role::Old;
+    lines.insert(mark + 1, (Role::New, text));
 }
 
 fn selected_role(selected: bool, direction: Dir, role: Role) -> Option<Role> {
@@ -184,23 +201,24 @@ impl PatchHeader {
         }
 
         let mode = if self.mode.is_empty() { "100644" } else { &self.mode };
-        let mut header = format!("diff --git a/{} b/{}\n", self.old_path, self.new_path);
+        let (old, new) = (quoted('a', &self.old_path), quoted('b', &self.new_path));
+        let mut header = format!("diff --git {old} {new}\n");
 
         if self.old_null && body.old_lines == 0 {
             let _ = write!(header, "new file mode {mode}\n--- /dev/null\n");
         } else {
-            let _ = writeln!(header, "--- a/{}", self.old_path);
+            let _ = writeln!(header, "--- {old}");
         }
 
         if self.new_null && body.new_lines == 0 {
             header = header.replacen(
-                &format!("--- a/{}\n", self.old_path),
-                &format!("deleted file mode {mode}\n--- a/{}\n", self.old_path),
+                &format!("--- {old}\n"),
+                &format!("deleted file mode {mode}\n--- {old}\n"),
                 1,
             );
             header.push_str("+++ /dev/null\n");
         } else {
-            let _ = writeln!(header, "+++ b/{}", self.new_path);
+            let _ = writeln!(header, "+++ {new}");
         }
 
         header
@@ -328,6 +346,11 @@ fn marker(line: &str, selection: &mut PatchSelection<'_>) {
     }
 }
 
+/// TEXT as the diff view holds it: tabs as spaces, 0 `\r` of a CRLF file.
+fn shown(text: &str) -> String {
+    text.strip_suffix('\r').unwrap_or(text).replace('\t', "    ")
+}
+
 fn role(prefix: u8, text: &str, selection: &mut PatchSelection<'_>) -> Option<Role> {
     match prefix {
         b' ' => {
@@ -341,11 +364,7 @@ fn role(prefix: u8, text: &str, selection: &mut PatchSelection<'_>) -> Option<Ro
             selected_role(selected, selection.direction, Role::New)
         }
         b'-' => {
-            let selected = selection.pick.all
-                || selection
-                    .pick
-                    .dels
-                    .contains(&(selection.new_line, text.replace('\t', "    ")));
+            let selected = selection.pick.all || selection.pick.dels.contains(&(selection.new_line, shown(text)));
 
             selected_role(selected, selection.direction, Role::Old)
         }
@@ -354,17 +373,35 @@ fn role(prefix: u8, text: &str, selection: &mut PatchSelection<'_>) -> Option<Ro
 }
 
 fn set_old_path(path: &str, header: &mut PatchHeader) {
-    header.old_null = path == "/dev/null";
+    let path = crate::infra::git::header_path(path);
 
-    if !header.old_null {
-        path.strip_prefix("a/").unwrap_or(path).clone_into(&mut header.old_path);
-    }
+    header.old_null = path.is_none();
+    header.old_path = path.unwrap_or_default();
 }
 
 fn set_new_path(path: &str, header: &mut PatchHeader) {
-    header.new_null = path == "/dev/null";
+    let path = crate::infra::git::header_path(path);
 
-    if !header.new_null {
-        path.strip_prefix("b/").unwrap_or(path).clone_into(&mut header.new_path);
+    header.new_null = path.is_none();
+    header.new_path = path.unwrap_or_default();
+}
+
+/// NAME for a patch header: C-quoted when a character in it would end or change it.
+fn quoted(side: char, name: &str) -> String {
+    let odd = |character: char| character.is_ascii_control() || matches!(character, '"' | '\\');
+    if !name.contains(odd) {
+        return format!("{side}/{name}");
     }
+
+    let mut text = format!("\"{side}/");
+
+    for character in name.chars() {
+        if odd(character) {
+            let _ = write!(text, "\\{:03o}", u32::from(character));
+        } else {
+            text.push(character);
+        }
+    }
+
+    text + "\""
 }

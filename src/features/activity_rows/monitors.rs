@@ -26,6 +26,8 @@ struct MonitorReads {
 #[derive(Default)]
 pub(crate) struct Monitors {
     pub watches: Vec<Watch>,
+    /// The thread's id: `d` ends processes of its host only.
+    thread: String,
     reader: MonitorReads,
     open: bool,
     selected: usize,
@@ -47,6 +49,7 @@ impl Monitors {
     pub(crate) fn new(thread: &str) -> Self {
         Self {
             watches: crate::infra::background::snapshot(&format!("monitors-{thread}")).unwrap_or_default(),
+            thread: thread.to_string(),
             ..Default::default()
         }
     }
@@ -123,12 +126,14 @@ impl Monitors {
 #[path = "activity_rows_monitors_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "activity_rows_monitors_process_tests.rs"]
+mod process_tests;
+
 pub(crate) use crate::domain::monitors::*;
 
 #[cfg(test)]
 use serde_json::Value;
-#[cfg(test)]
-use std::process::Command;
 
 /// `d`: end the selected watch (its process), then hide it.
 fn end_selected(monitors: &mut Monitors) {
@@ -136,7 +141,7 @@ fn end_selected(monitors: &mut Monitors) {
         return;
     };
 
-    let killed = kill(&watch.command);
+    let killed = kill(&monitors.thread, &watch.command);
 
     monitors.note = Some(match killed {
         0 => format!(
@@ -162,6 +167,8 @@ fn select_clicked_monitor(event: MouseEvent, monitors: &mut Monitors) {
     let row = usize::from(event.row.saturating_sub(monitors.popup.y + 1));
 
     if row < monitors.watches.len() {
+        // the 1st `d` was for the row selected before
+        monitors.armed = false;
         monitors.select(row);
     }
 }
@@ -221,7 +228,14 @@ fn tick_monitors(monitors: &mut Monitors, thread: &str, kids: &[String]) -> bool
     }
 
     let mut changed = false;
+    let before = monitors.watches.len();
     let mut next = monitors.watches.clone();
+
+    // closed: the ended ones the box kept go, before a fresh read may list one of them as running again
+    if !monitors.open {
+        next.retain(|watch| !monitors.finished.contains(&watch.key()));
+        monitors.finished.clear();
+    }
 
     for (_, watches) in monitors.reader.reads.poll() {
         match watches {
@@ -233,12 +247,7 @@ fn tick_monitors(monitors: &mut Monitors, thread: &str, kids: &[String]) -> bool
         }
     }
 
-    if !monitors.open {
-        monitors.finished.clear();
-    }
-
     let now = crate::engine::now_ms();
-    let before = monitors.watches.len();
 
     next.retain(|watch| {
         let key = watch.key();

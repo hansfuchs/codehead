@@ -40,6 +40,29 @@ fn the_sandbox_hooks_dir_starts_with_the_repos_hooks() {
     assert_eq!(pre_commit(&root.join("wt"), &policy), "repo");
 }
 
+/// A hook that reads a file next to itself (husky) runs, also where an earlier version left a link.
+#[test]
+fn a_hook_finds_the_files_next_to_it() {
+    let root = repo("hooks-husky");
+    let hooks = root.join("main/.git/hooks");
+    let own = root.join("main/.git/codehead-sandbox/hooks");
+    let mut policy = Policy::default();
+
+    sh(
+        &hooks,
+        "echo 'echo helper' > h && printf '#!/bin/sh\\n. \"$(dirname \"$0\")/h\"\\n' > pre-commit",
+    );
+    std::fs::create_dir_all(&own).expect("dir");
+    std::os::unix::fs::symlink(hooks.join("pre-commit"), own.join("pre-commit")).expect("link");
+    attach(&[root.join("main")], &mut policy);
+
+    assert_eq!(pre_commit(&root.join("wt"), &policy), "helper");
+
+    std::fs::remove_file(hooks.join("pre-commit")).expect("hook");
+
+    assert_eq!(pre_commit(&root.join("wt"), &policy), "");
+}
+
 /// A setup's own hooks land in the sandbox's dir: the sandbox's git runs them, host-side git still runs the repo's.
 #[test]
 fn installed_hooks_run_in_the_sandbox_only() {
@@ -62,4 +85,27 @@ fn installed_hooks_run_in_the_sandbox_only() {
 
     assert_eq!(ran, ["sandbox", "sandbox"]);
     assert_eq!(host, "repo");
+}
+
+/// The agent writes the shared git dir: a link it plants there never leads the host's write to a file of the owner.
+#[test]
+fn a_planted_link_is_not_written_through() {
+    let root = repo("hooks-link");
+    let common = root.join("main/.git");
+    let repo_hooks = common.join("hooks");
+    let victim = root.join("victim");
+
+    std::fs::write(&victim, "mine").expect("victim");
+    std::fs::create_dir_all(common.join(DIR)).expect("dir");
+    std::os::unix::fs::symlink(&victim, common.join(DIR).join("config")).expect("link");
+
+    assert!(seed(&common, &repo_hooks).is_some());
+    assert_eq!(std::fs::read_to_string(&victim).expect("victim"), "mine");
+
+    std::fs::remove_dir_all(common.join(DIR)).expect("dir");
+    std::fs::create_dir(root.join("elsewhere")).expect("dir");
+    std::os::unix::fs::symlink(root.join("elsewhere"), common.join(DIR)).expect("link");
+
+    assert_eq!(seed(&common, &repo_hooks), None);
+    assert_eq!(std::fs::read_dir(root.join("elsewhere")).expect("dir").count(), 0);
 }

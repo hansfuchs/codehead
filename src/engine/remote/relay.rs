@@ -1,7 +1,7 @@
 //! `codehead relay <id>`: the local stand-in of a remote thread's host; it ends when the box's host ends.
 
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -41,12 +41,7 @@ fn relay(id: &str) -> Result<(), String> {
     let tier = super::tier_of(Some(&thread));
     let thread = local_worktree(thread)?;
     let (target, snapshot) = box_target(&tier, &thread)?;
-    let mut remote = connect(&tier, target, &thread, snapshot.as_deref())?;
-
-    if let Some(old) = &thread.remote {
-        remote.mirrored.clone_from(&old.mirrored);
-        remote.events = old.events;
-    }
+    let remote = connect(&tier, target, &thread, snapshot.as_deref())?;
 
     store::update(id, |stored| stored.remote = Some(remote.clone()))?;
 
@@ -162,14 +157,25 @@ fn connect(tier: &Tier, target: Target, thread: &Thread, snapshot: Option<&str>)
         &up.to_string(),
     )?)?;
 
+    crate::engine::auth::keep_box_key(&thread.id, reply["owner"].as_str())?;
+
+    let old = thread.remote.as_ref();
+
+    // a new record on the box: its log starts at 0
+    let events = if reply["new"].as_bool() == Some(true) {
+        0
+    } else {
+        old.map_or(0, |old| old.events)
+    };
+
     Ok(Remote {
         tier: tier.label(),
         target,
         clone,
         worktree: reply["worktree"].as_str().unwrap_or_default().to_string(),
         run: init["run"].as_str().unwrap_or_default().to_string(),
-        mirrored: None,
-        events: 0,
+        mirrored: old.and_then(|old| old.mirrored.clone()),
+        events,
     })
 }
 
@@ -382,7 +388,11 @@ pub(crate) fn apply_line(id: &str, line: &str, file: &mut impl Write) -> Line {
     if let Some(record) = line.strip_prefix("T ")
         && let Ok(from_box) = serde_json::from_str::<Thread>(record)
     {
-        let _ = store::update(id, |local| *local = records::merged(local, &from_box));
+        // archived here: its line would bring back what the archive took off
+        let _ = store::update(id, |local| match local.state.as_str() {
+            "archived" => {}
+            _ => *local = records::merged(local, &from_box),
+        });
     }
 
     Line::Other
@@ -457,30 +467,33 @@ fn mirror_worker(id: &str, requests: &mpsc::Receiver<()>) {
     }
 }
 
-/// The box's worktree of thread ID into the local worktree now.
-fn mirror_now(id: &str) -> Result<(), String> {
+/// 1 mirror at a time: 2 would share a temp index, here and on the box.
+static MIRROR: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The box's worktree of thread ID into the local worktree now. An archived thread has none: 0 mirror.
+pub(super) fn mirror_now(id: &str) -> Result<(), String> {
+    let _one = MIRROR.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let thread = store::load(id).ok_or_else(|| format!("0 thread {id}"))?;
+    let worktree = thread.worktree.as_deref().ok_or("0 worktree of its own: 0 mirror")?;
     let remote = thread.remote.clone().ok_or("0 remote")?;
     let branch = thread.branch.clone().unwrap_or_default();
 
     crate::infra::ssh::run(&remote.target, &["remote", "snapshot", id], "")?;
 
     match code::mirror(
-        &thread.work_dir(),
+        Path::new(worktree),
         &code::BoxClone::of(&remote),
         &branch,
         id,
         remote.mirrored.as_deref(),
     ) {
-        Ok(tree) => {
-            let mirrored = Remote {
+        Ok(tree) => store::update(id, |stored| {
+            stored.remote = stored.remote.take().map(|remote| Remote {
                 mirrored: Some(tree),
                 ..remote
-            };
-
-            store::update(id, |stored| stored.remote = Some(mirrored))?;
-            Ok(())
-        }
+            });
+        })
+        .map(|_| ()),
         Err(code::Held::LocalEdits) => {
             Err("the local worktree has edits the box does not: 0 mirror (commit or drop them)".into())
         }

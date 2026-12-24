@@ -156,7 +156,11 @@ impl Pick {
             Some((pos, typed)) if found.as_ref().is_some_and(|shortcut| shortcut.0 == pos) => {
                 (pos, typed.chars().skip(1).collect())
             }
-            _ => found?,
+            _ => {
+                // that `#` is gone: a new one at its place opens again
+                self.closed = self.closed.filter(|_| found.is_some());
+                found?
+            }
         };
         if self.closed == Some(at) {
             return None;
@@ -348,12 +352,24 @@ impl Tab {
             return true;
         }
 
-        self.list[self.at] = Shortcut {
+        // the file as it is now: another window or an editor can have changed the other shortcuts
+        let mut list = all();
+        let edited = Shortcut {
             name: name.clone(),
             text,
         };
 
-        if let Err(error) = save(&self.list) {
+        if name != cur.name && list.iter().any(|shortcut| shortcut.name == name) {
+            self.error = Some(format!("#{name} exists already"));
+            return false;
+        }
+
+        match list.iter_mut().find(|shortcut| shortcut.name == cur.name) {
+            Some(shortcut) => *shortcut = edited,
+            None => list.push(edited),
+        }
+
+        if let Err(error) = save(&list) {
             self.error = Some(format!("save: {error}"));
             return false;
         }
@@ -386,19 +402,26 @@ impl Tab {
         self.focus = Focus::Name;
     }
 
+    /// An esc leaves an open field here.
+    pub(crate) fn holds_esc(&self) -> bool {
+        self.focus != Focus::List
+    }
+
     fn delete(&mut self) {
-        if self.at >= self.list.len() {
+        let Some(picked) = self.list.get(self.at).cloned() else {
             return;
-        }
+        };
 
-        self.list.remove(self.at);
+        let mut list = all();
 
-        if let Err(error) = save(&self.list) {
-            self.error = Some(format!("save: {error}"));
-        }
+        list.retain(|shortcut| shortcut.name != picked.name);
+        let saved = save(&list);
+
+        self.list = all();
 
         self.at = self.at.min(self.list.len().saturating_sub(1));
         self.load();
+        self.error = saved.err().map(|error| format!("save: {error}"));
     }
 
     pub(crate) fn paste(&mut self, text: &str) {
@@ -419,12 +442,12 @@ impl Tab {
             Focus::List => &[
                 ("↑↓", "move"),
                 ("enter →", "edit text"),
-                ("r", "rename"),
+                ("R", "rename"),
                 ("n", "new"),
                 ("d d", "delete"),
                 ("↑ top", "sub-tabs"),
             ],
-            Focus::Name => &[("enter ↓", "the text"), ("esc", "back")],
+            Focus::Name => &[("enter ↓", "the text"), ("ctrl+s", "save"), ("esc", "back")],
             Focus::Text => &[
                 ("ctrl+s", "save"),
                 ("esc", "back"),

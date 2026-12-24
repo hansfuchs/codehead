@@ -55,6 +55,27 @@ pub(crate) fn prompt<P: Protocol>(state: &Mutex<P>, text: &str) -> Result<(), St
     state.pump()
 }
 
+/// A stop drops the waiting messages. With 0 turn running (BUSY false) their turn ends here: the harness never saw them.
+pub(crate) fn drop_queue<P: Protocol>(state: &mut P, busy: bool) {
+    let waited = !state.queue().is_empty();
+
+    state.queue().clear();
+
+    if waited && !busy {
+        state.out(Out::Event(Kind::TurnEnd {
+            cost: 0.0,
+            input: 0,
+            output: 0,
+            cache_read: 0,
+            cache_write: 0,
+            ctx: 0,
+            window: 0,
+            ms: 0,
+            error: Some("stopped before its turn".into()),
+        }));
+    }
+}
+
 /// Read STDOUT into STATE until it closes, then end the session (its last stderr lines first).
 pub(crate) fn read<P: Protocol>(state: &Arc<Mutex<P>>, stdout: ChildStdout, stderr: Tail) {
     let state = state.clone();

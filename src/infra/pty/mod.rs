@@ -176,8 +176,8 @@ impl Dimensions for Size {
 /// ARGV under `env`, which unsets the hidden vars: alacritty can only set them, and "" would still count as set.
 fn env_argv(argv: &[String]) -> Vec<String> {
     let hidden = HIDDEN_ENV.iter().map(|key| (*key).to_string()).chain(
-        std::env::vars()
-            .map(|(key, _)| key)
+        std::env::vars_os()
+            .filter_map(|(key, _)| key.into_string().ok())
             .filter(|key| key.starts_with("CODEHEAD_")),
     );
 

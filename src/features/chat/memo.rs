@@ -57,8 +57,15 @@ fn key(what: &str, width: usize, prefix: &[Span<'static>], input: impl FnOnce(&m
     hasher.finish()
 }
 
+fn markdown_key(text: &str, width: usize, prefix: &[Span<'static>]) -> u64 {
+    // a relative file link is laid out as the path in the process dir
+    key("md", width, prefix, |hasher| {
+        (text, std::env::current_dir().ok()).hash(hasher);
+    })
+}
+
 pub(crate) fn markdown(text: &str, width: usize, prefix: &[Span<'static>]) -> Vec<Row> {
-    get(key("md", width, prefix, |hasher| text.hash(hasher)), || {
+    get(markdown_key(text, width, prefix), || {
         crate::ui::markdown::markdown(text, width, prefix)
     })
 }
@@ -92,7 +99,7 @@ pub(crate) fn warm_markdown(jobs: Vec<Job<'_>>) {
     let mut seen = HashSet::new();
     let missing: Vec<(u64, Job<'_>)> = jobs
         .into_iter()
-        .map(|job| (key("md", job.1, &job.2, |hasher| job.0.hash(hasher)), job))
+        .map(|job| (markdown_key(job.0, job.1, &job.2), job))
         .filter(|(key, _)| seen.insert(*key))
         .filter(|(key, _)| MEMO.with_borrow(|(cur, prev)| !cur.contains_key(key) && !prev.contains_key(key)))
         .collect();

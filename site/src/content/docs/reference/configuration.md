@@ -21,7 +21,7 @@ edits = "diff"                       # $CODEHEAD_EDITS
 lean_code = "full"                   # $CODEHEAD_LEAN_CODE
 density = "fix"                      # $CODEHEAD_DENSITY
 comments = "note"                    # $CODEHEAD_COMMENTS
-classify = ""                         # $CODEHEAD_CLASSIFY (empty: the 1st installed harness)
+classify = ""                         # $CODEHEAD_CLASSIFY (empty: the lead agent's harness, else the 1st installed)
 review = ""                           # $CODEHEAD_REVIEW
 commit = ""                           # $CODEHEAD_COMMIT
 handoff = ""                          # $CODEHEAD_HANDOFF
@@ -74,11 +74,11 @@ output = 10.0
 | `lean_code` | `full` | Code rules in the system prompt, new sessions only: `off`, `lite`, `full` or `ultra`. See [code quality](/docs/dx/code-quality/#lean-code) |
 | `density` | `fix` | Blank lines between the steps of an agent's added code, a guard directly under its variable: `off`, `note` (the agent gets the places) or `fix` (codehead changes the blank lines after the turn). See [code quality](/docs/dx/code-quality/#density) |
 | `comments` | `note` | Comments of an agent longer than 1 line or wider than the repo's width: `off` or `note` (the agent gets the places with its next message, once per comment). See [code quality](/docs/dx/code-quality/#one-line-comments) |
-| `classify` | the 1st installed harness | Side job: changes view tabs and order. Sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only. Values of every side job: [models](/docs/concepts/models/#side-jobs) |
-| `review` | the 1st installed harness | Side job: changes view `V` reviews the branch diff (read-only tools on a harness) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
-| `commit` | the 1st installed harness | Side job: commit message drafts of `> ship` and the changes view |
-| `handoff` | the 1st installed harness | Side job: `> handoff` documents, `> compact` summaries, reads of earlier threads |
-| `workers` | the 1st installed harness | Side job: the `workers` MCP tool (needs a harness: it reads files) |
+| `classify` | the lead agent's harness, else the 1st installed | Side job: changes view tabs and order. Sorts the changed files into critical / high / medium / low and groups them (1 call per set of paths, in the background; cached in `threads/<id>/rank.json`), `off`: path rules only. Values of every side job: [models](/docs/concepts/models/#side-jobs) |
+| `review` | the lead agent's harness, else the 1st installed | Side job: changes view `V` reviews the branch diff (read-only tools on a harness) and returns findings (file, line, severity, title, body), kept in `threads/<id>/findings.json`; `off`: 0 reviews |
+| `commit` | the lead agent's harness, else the 1st installed | Side job: commit message drafts of `> ship` and the changes view |
+| `handoff` | the lead agent's harness, else the 1st installed | Side job: `> handoff` documents, `> compact` summaries, reads of earlier threads |
+| `workers` | the lead agent's harness, else the 1st installed | Side job: the `workers` MCP tool (needs a harness: it reads files) |
 | `endpoints` | the presets `llamacpp`, `ollama`, `lmstudio`, `vllm` | more OpenAI-compatible servers: `name=url, …`; side jobs `api:<name>:<model>`, OpenCode agents `<name>/<model>`. See [endpoints](/docs/concepts/models/#endpoints-openai-compatible-servers) |
 | `harness.<name>.side` | Claude: `haiku`; others: a cheap model of the harness's list, else its default | the model of side jobs on that harness |
 | `harness.<name>.login_env` | Claude, Hermes, OpenClaw: `CLAUDE_CODE_OAUTH_TOKEN`; Cursor: `AGENT_CLI_CREDENTIAL_STORE` | the variable that carries a hidden login into the sandbox, see [Agents → Sandbox](/docs/concepts/agents/#sandbox) |

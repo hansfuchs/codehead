@@ -43,6 +43,7 @@ impl Runtime {
 
         self.dirty |= self.view.monitors.tick(&self.id, &kids);
         self.dirty |= self.view.ship_row.tick();
+        self.view.send_failures();
         self.dirty |= self.view.subagents.tick(&self.view.thread.subs);
         self.dirty |= self.view.subthreads.tick(&self.id);
     }

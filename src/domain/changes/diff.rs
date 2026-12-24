@@ -134,16 +134,21 @@ fn update_file_header(file: &mut FileDiff, line: &str) {
         file.status = Status::Deleted;
     } else if let Some(path) = line.strip_prefix("rename from ") {
         file.status = Status::Renamed;
-        file.old_path = Some(path.to_string());
+        file.old_path = Some(named(path));
     } else if let Some(path) = line.strip_prefix("rename to ") {
-        file.path = path.to_string();
+        file.path = named(path);
     } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
         file.binary = true;
-    } else if let Some(path) = line.strip_prefix("+++ ")
-        && path != "/dev/null"
-    {
-        file.path = path.strip_prefix("b/").unwrap_or(path).to_string();
+    } else if let Some(path) = line.strip_prefix("+++ ").and_then(crate::infra::git::header_path) {
+        file.path = path;
     }
+}
+
+/// The path of a `rename from` / `rename to` line: 0 prefix, quoted as in the other headers.
+fn named(path: &str) -> String {
+    path.strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+        .map_or_else(|| path.to_string(), crate::infra::git::unquote)
 }
 
 /// Review order: category, then the most changed lines first, then the path.
@@ -205,9 +210,13 @@ fn begin_file(header: &str, parser: &mut DiffParser) {
     parser.flush();
     let path = header
         .rsplit_once(" b/")
-        .map_or(header, |(_, path)| path)
-        .trim_matches('"')
-        .to_string();
+        .or_else(|| header.rsplit_once(" \"b/"))
+        .map_or(header, |(_, path)| path);
+
+    // 0 `+++` line for a binary or empty file: this name stays
+    let path = path
+        .strip_suffix('"')
+        .map_or_else(|| path.to_string(), crate::infra::git::unquote);
 
     parser.files.push(FileDiff::new(path));
 }

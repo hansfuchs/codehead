@@ -84,10 +84,7 @@ fn enter_on_comments_edits_own_replies_to_line_threads_quotes_others() {
     merge.tab().unwrap().focus = Some(Stop::Comment(1, 0));
     key(&mut merge, KeyCode::Enter);
 
-    assert!(matches!(
-        merge.tab_ref().unwrap().input.edit,
-        Some((Edit::Reply(1, 2), _))
-    ));
+    assert!(matches!(merge.tab_ref().unwrap().input.edit, Some((Edit::Reply(2), _))));
 
     key(&mut merge, KeyCode::Esc);
 
@@ -98,8 +95,8 @@ fn enter_on_comments_edits_own_replies_to_line_threads_quotes_others() {
     assert!(matches!(
         merge.tab_ref().unwrap().input.menu,
         Some(Menu::Mine {
-            thread: 1,
-            comment: 1,
+            kind: Kind::Line,
+            id: 3,
             ..
         })
     ));
@@ -107,7 +104,7 @@ fn enter_on_comments_edits_own_replies_to_line_threads_quotes_others() {
     key(&mut merge, KeyCode::Enter);
 
     assert!(
-        matches!(merge.tab_ref().unwrap().input.edit, Some((Edit::Change(1, 1, Kind::Line, 3), ref textarea)) if textarea.text() == "because")
+        matches!(merge.tab_ref().unwrap().input.edit, Some((Edit::Change(Kind::Line, 3), ref textarea)) if textarea.text() == "because")
     );
 }
 

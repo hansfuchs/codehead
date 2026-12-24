@@ -155,3 +155,57 @@ fn a_codehead_server_signs_in_with_codehead_itself() {
 
     assert_eq!(argv[1..], ["mcp-login".to_string(), "linear".into()]);
 }
+
+#[test]
+fn codex_header_vars_come_in_as_references() {
+    let server = from_json(
+        "w",
+        &json!({"url": "https://w/mcp", "bearer_token_env_var": "TOK", "env_http_headers": {"X-Key": "KEY"}}),
+    );
+
+    assert_eq!(server.headers["Authorization"], "Bearer ${TOK}");
+    assert_eq!(server.headers["X-Key"], "${KEY}");
+    assert!(!server.oauth);
+}
+
+#[test]
+fn a_name_never_decides_an_opencode_servers_state() {
+    let natives = parse_opencode("● ✓ login-docs connected\n● ✓ offline\n");
+    let states: Vec<&str> = natives.iter().map(|native| native.status.state.as_str()).collect();
+
+    assert_eq!(states, ["connected", "connected"]);
+}
+
+/// `npx` starts the server as its child: a probe leaves none of them behind.
+#[test]
+fn a_probe_ends_the_children_of_the_server_too() {
+    let dir = crate::infra::fixture::temp_dir("mcp-probe");
+    let pid_file = dir.join("pid");
+    let script = format!(
+        r#"sleep 60 & echo $! > {}; read a; echo '{{"jsonrpc":"2.0","id":1,"error":{{"message":"port 4014"}}}}'; wait"#,
+        pid_file.display()
+    );
+    let server = Server {
+        name: "t".into(),
+        kind: "stdio".into(),
+        command: Some("sh".into()),
+        args: vec!["-c".into(), script],
+        ..Default::default()
+    };
+
+    let status = probe(&server);
+    let pid: i32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    let started = std::time::Instant::now();
+
+    // SAFETY: signal 0 only asks whether the process lives.
+    while unsafe { libc::kill(pid, 0) } == 0 && started.elapsed().as_secs() < 5 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+
+    assert_eq!(status.state, "failed", "a 401 in a text is no sign-in: {status:?}");
+
+    // SAFETY: as above.
+    assert_ne!(unsafe { libc::kill(pid, 0) }, 0, "the child lives on");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

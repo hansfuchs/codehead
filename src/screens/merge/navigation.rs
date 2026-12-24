@@ -227,7 +227,7 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
             load_label_options(merge, &pr);
         }
         Stop::Update => {
-            if !twice(tab, stop) {
+            if !twice(tab, stop, "update") {
                 return Act::Toast("enter again: the agents update the branch".into());
             }
 
@@ -243,7 +243,7 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
                 return Act::Toast("gh: 1 edit at a time".into());
             }
 
-            if !twice(tab, stop) {
+            if !twice(tab, stop, &button.verb(&pr)) {
                 return Act::Toast(format!("enter again: {}", button.verb(&pr)));
             }
 
@@ -260,7 +260,7 @@ fn activate_stop(merge: &mut Merge, stop: Stop) -> Act {
 
 fn remove_label(stop: Stop, pr: &gh::PullRequest, tab: &mut Tab, i: usize) -> Option<PendingAct> {
     if let Some(label) = pr.labels.get(i) {
-        if !twice(tab, stop) {
+        if !twice(tab, stop, &label.name) {
             return Some(PendingAct::Act(Act::Toast(format!(
                 "d again: remove the label {}",
                 label.name
@@ -365,12 +365,12 @@ fn open_comment(tab: &mut Tab, pr: &gh::PullRequest, i: usize, comment: usize) -
     if entry.mine {
         tab.input.menu = Some(Menu::Mine {
             cur: 0,
-            thread: i,
-            comment,
-            armed: false,
+            kind: entry.kind,
+            id: entry.id,
+            armed: None,
         });
     } else if entry.kind == Kind::Line {
-        edit_tab(tab, Edit::Reply(i, thread.root.id), "", false);
+        edit_tab(tab, Edit::Reply(thread.root.id), "", false);
     } else {
         edit_tab(tab, Edit::Comment, &gh::quote(&entry.author, &entry.body), false);
         tab.focus = Some(Stop::NewComment);

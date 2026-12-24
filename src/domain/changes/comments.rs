@@ -70,9 +70,10 @@ pub(crate) fn uncommitted(root: &Path) -> Option<HashSet<String>> {
 
     Some(set)
 }
-/// The ids of open comments on a file with 0 uncommitted changes; 0 id while the comment waits on an agent.
+/// The ids of open comments whose file has 0 uncommitted changes and got a commit since. 0 id: it waits on an agent.
 pub(crate) fn committed(comments: &[Comment], work: &Path) -> Vec<String> {
     let mut reads: HashMap<PathBuf, Option<HashSet<String>>> = HashMap::new();
+    let mut commits: HashMap<(PathBuf, String), u64> = HashMap::new();
     let mut ids = Vec::new();
 
     for comment in comments
@@ -82,13 +83,29 @@ pub(crate) fn committed(comments: &[Comment], work: &Path) -> Vec<String> {
         let (root, rel) = place(comment);
         let root = root.unwrap_or_else(|| work.to_path_buf());
         let dirty = reads.entry(root.clone()).or_insert_with(|| uncommitted(&root));
+        if dirty.as_ref().is_none_or(|dirty| dirty.contains(&rel)) {
+            continue;
+        }
 
-        if dirty.as_ref().is_some_and(|dirty| !dirty.contains(&rel)) {
+        // a comment on committed code: only a later commit answers it (an older comment has 0 time)
+        let last = commits
+            .entry((root, rel))
+            .or_insert_with_key(|(root, rel)| last_commit(root, rel));
+
+        if comment.at == 0 || *last >= comment.at / 1000 {
             ids.push(comment.id.clone());
         }
     }
 
     ids
+}
+
+/// The time (unix seconds) of the last commit of PATH in ROOT. 0: none.
+fn last_commit(root: &Path, path: &str) -> u64 {
+    super::git(root, &["log", "-1", "--format=%ct", "--", path])
+        .ok()
+        .and_then(|time| time.trim().parse().ok())
+        .unwrap_or(0)
 }
 /// Comments IDS of COMMENTS (open ones): resolved by codehead. True: one changed.
 pub(crate) fn resolve_committed(comments: &mut [Comment], ids: &[String]) -> bool {

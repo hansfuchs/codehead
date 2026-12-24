@@ -200,6 +200,7 @@ fn tutorial_form(repo: &Path, root: &Path) -> crate::screens::start_screen::App 
         branch: None,
         prefix: "task".into(),
         copy_mode: false,
+        dry: false,
         logs: crate::engine::logs_dir(),
         drafts: crate::domain::drafts::dir(),
         spaces: None,

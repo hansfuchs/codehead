@@ -78,8 +78,12 @@ impl Merge {
         self.dirs.insert(repo.to_string(), dir);
     }
 
-    /// Show PR (a tab of it: in front).
+    /// Show PR (a tab of it: in front). The start screen: only it, the others keep their inputs.
     pub(crate) fn show(&mut self, pr: &PrRef) {
+        if !self.thread {
+            self.prs.clear();
+        }
+
         if !self.prs.contains(pr) {
             self.prs.insert(0, pr.clone());
         }
@@ -106,6 +110,13 @@ impl Merge {
         self.prs.len()
     }
 
+    /// An inline input with text that is not saved.
+    pub(super) fn unsaved(&self) -> bool {
+        let edit = self.tab_ref().and_then(|tab| tab.input.edit.as_ref());
+
+        edit.is_some_and(|(_, textarea)| textarea.edited())
+    }
+
     /// Keys typed into an inline input / a dropdown filter.
     pub(crate) fn typing(&self) -> bool {
         self.tab_ref().is_some_and(|tab| {
@@ -113,6 +124,27 @@ impl Merge {
                 || matches!(tab.input.menu, Some(Menu::Labels { .. }))
                 || (tab.sub == Sub::Changes && tab.changes.as_ref().is_some_and(crate::features::changes::View::typing))
         })
+    }
+
+    /// TEXT pasted into the input that has the keys. False: none has.
+    pub(crate) fn paste(&mut self, text: &str) -> bool {
+        let Some(tab) = self.tab() else { return false };
+
+        if let Some((_, input)) = tab.input.edit.as_mut() {
+            input.paste(text);
+            return true;
+        }
+
+        if let Some(Menu::Labels { cur, filter }) = tab.input.menu.as_mut() {
+            filter.paste(text);
+            *cur = 0;
+
+            return true;
+        }
+
+        let changes = tab.changes.as_mut().filter(|_| tab.sub == Sub::Changes);
+
+        changes.is_some_and(|changes| changes.paste(text))
     }
 
     /// Esc is the tab's: it closes an input, a dropdown, the checks list.

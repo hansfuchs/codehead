@@ -111,3 +111,52 @@ fn an_old_state_with_roles_and_a_role_wait_loads() {
 
     assert_eq!(state.wait, Some(Wait::Gate));
 }
+
+/// A loop that ended starts from 0 rounds when a later gate sends the run back above it.
+#[test]
+fn a_loop_gets_all_its_rounds_again_on_a_2nd_pass() {
+    let (sequence, nodes) = sample_sequence();
+    let mut state = SequenceState::new(&sequence, &Library::default(), 3, 0);
+
+    state.step_done(&nodes, true, false, 1);
+    state.jump(&nodes, 3, 2).unwrap();
+    state.step_done(&nodes, true, false, 3);
+    state.jump(&nodes, 3, 4).unwrap();
+
+    assert_eq!(state.step_done(&nodes, true, false, 5), Moved::To(2));
+}
+
+#[test]
+fn a_gate_with_a_loop_asks_the_owner_at_the_loops_max() {
+    let sequence = parse_sequence(
+        "t",
+        "name = \"t\"\n[[step]]\nid = \"a\"\ntext = \"a\"\n[[step]]\ntext = \"b\"\ngate = true\nloop = { to = \"a\", until = \"ok\", max = 2 }\n[[step]]\ntext = \"c\"\n",
+    )
+    .unwrap();
+    let nodes = resolve(&sequence, &Library::default());
+    let mut state = SequenceState::new(&sequence, &Library::default(), 1, 0);
+
+    assert_eq!(state.step_done(&nodes, true, false, 1), Moved::To(0));
+
+    state.step_done(&nodes, false, false, 2);
+
+    assert_eq!(state.step_done(&nodes, true, false, 3), Moved::Wait(Wait::Gate));
+}
+
+/// The owner's skip or jump ends a check and a wait too.
+#[test]
+fn skip_and_jump_end_the_check_and_keep_the_wait_out_of_the_budget() {
+    let (sequence, nodes) = sample_sequence();
+    let mut skipped = SequenceState::new(&sequence, &Library::default(), 1, 0);
+
+    skipped.checking = true;
+    skipped.step_done(&nodes, false, false, 10);
+
+    let mut jumped = skipped.clone();
+
+    skipped.skip(&nodes, 1_000);
+    jumped.jump(&nodes, 0, 1_000).unwrap();
+
+    assert_eq!((skipped.checking, skipped.used_ms(1_000)), (false, 10));
+    assert_eq!((jumped.checking, jumped.used_ms(1_000)), (false, 10));
+}

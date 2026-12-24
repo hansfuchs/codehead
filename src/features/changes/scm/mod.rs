@@ -113,7 +113,8 @@ pub(super) struct Panel {
     pub focus: bool,
     pub msg: TextArea,
     pub msg_focus: bool,
-    drafting: Option<Receiver<Result<String, String>>>,
+    /// A drafted message on its way: the box's text when it was asked for, the draft.
+    drafting: Option<(String, Receiver<Result<String, String>>)>,
     rows: Vec<PRow>,
     pub(crate) at: usize,
     top: usize,

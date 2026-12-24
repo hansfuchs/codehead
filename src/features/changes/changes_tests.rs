@@ -216,3 +216,6 @@ Binary files a/img.png and b/img.png differ
 
 #[path = "changes_wrap_tests.rs"]
 mod wrap;
+
+#[path = "changes_places_tests.rs"]
+mod places;

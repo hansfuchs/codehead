@@ -4,14 +4,12 @@ use super::{AGENT_MENU, Frame, KeyCode, KeyEvent, KeyModifiers, Rect, View, json
 const NAME_GAP: u16 = 2;
 
 impl View {
-    /// Agents of the roster that can replace AGENT: 0 on the thread.
+    /// The agents that can take over from one of the thread: not on it, in reach of its space.
     pub(super) fn replace_candidates(&self) -> Vec<crate::domain::agents::Agent> {
-        self.agents
-            .roster
-            .iter()
-            .filter(|agent| !self.agents.members.contains(&agent.name))
-            .cloned()
-            .collect()
+        let mut agents = self.agents.reach();
+
+        agents.retain(|agent| !self.agents.members.contains(&agent.name));
+        agents
     }
 
     /// A key while the agents box has the keys.
@@ -85,14 +83,7 @@ impl View {
     pub(super) fn replace_agent(&mut self, new: String, old: String) {
         let text = format!("@{new}");
 
-        if self.thread.busy.contains(&old) {
-            self.toast(format!(
-                "{new} replaces {old} after {old}'s turn · esc: interrupt {old}"
-            ));
-            self.prompt.queued = Some((new, old, text));
-        } else {
-            self.run_replace(new, old, &text);
-        }
+        self.replace_or_queue(new, old, text);
     }
 
     /// Where the menu of AGENT opens: at its name on its card. 0 card drawn (a narrow or short screen): the prompt.

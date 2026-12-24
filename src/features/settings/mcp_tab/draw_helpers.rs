@@ -22,7 +22,12 @@ pub(super) fn draw_modal(frame: &mut Frame, area: Rect, mcp_tab: &mut McpTab) {
     };
 
     match mcp_tab.modal.as_mut() {
-        Some(Modal::Info { title, lines, login }) => {
+        Some(Modal::Info {
+            title,
+            lines,
+            login,
+            edit,
+        }) => {
             let info_area = place(lines.iter().map(|line| text_rows(line)).sum::<u16>() + 4);
             let inner = boxed(frame, info_area, title);
 
@@ -30,11 +35,11 @@ pub(super) fn draw_modal(frame: &mut Frame, area: Rect, mcp_tab: &mut McpTab) {
 
             text.push(Line::raw(""));
             text.push(Line::styled(
-                if login.is_some() {
-                    "l: sign in · enter / esc: close"
-                } else {
-                    "enter / esc: close"
-                },
+                format!(
+                    "{}{}enter / esc: close",
+                    if login.is_some() { "l: sign in · " } else { "" },
+                    if edit.is_some() { "e: edit · " } else { "" }
+                ),
                 theme::muted(),
             ));
             frame.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), inner);

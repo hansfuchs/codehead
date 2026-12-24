@@ -1,4 +1,4 @@
-use super::{File, validate, validate_alias};
+use super::{File, PLAIN_KEYS, validate, validate_alias};
 
 pub(super) fn parse(text: &str) -> Result<File, String> {
     let table: toml::Table = text.parse().map_err(|error: toml::de::Error| error.to_string())?;
@@ -108,14 +108,22 @@ fn parse_aliases(file: &mut File, value: &toml::Value) -> Result<(), String> {
 fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), String> {
     let value = value
         .as_str()
-        .ok_or_else(|| format!("{key}: must be a string"))?
-        .to_string();
+        .map(str::to_string)
+        .or_else(|| {
+            let number = value.as_integer().filter(|_| key.starts_with("terminals_"))?;
+
+            Some(number.to_string())
+        })
+        .ok_or_else(|| format!("{key}: must be a string"))?;
 
     if matches!(
         key,
         "thoughts"
             | "messages"
             | "edits"
+            | "lean_code"
+            | "density"
+            | "comments"
             | "previews"
             | "motion"
             | "ports"
@@ -135,16 +143,11 @@ fn parse_scalar(file: &mut File, key: &str, value: &toml::Value) -> Result<(), S
         validate(key, &value)?;
     }
 
-    match key {
-        "notes" | "home" | "device" | "repo" | "styles" | "prefix" | "models" | "thoughts" | "messages" | "edits"
-        | "editor" | "code_editor" | "previews" | "motion" | "ports" | "rank" | "classify" | "review" | "commit"
-        | "handoff" | "workers" | "endpoints" | "sandbox" | "network" | "network_allow" | "sandbox_access"
-        | "sandbox_write" | "sandbox_read" | "sandbox_deny" | "setup_read" | "container_image" | "terminals"
-        | "terminals_width" | "terminals_height" => {
-            file.set(key, Some(value));
-        }
-        _ => return Err(format!("unknown key {key}")),
+    // `keys.x` and `colors.x` are in tables of their own
+    if !PLAIN_KEYS.contains(&key) || key.contains('.') {
+        return Err(format!("unknown key {key}"));
     }
 
+    file.set(key, Some(value));
     Ok(())
 }

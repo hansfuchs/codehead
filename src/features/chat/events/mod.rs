@@ -30,6 +30,29 @@ impl Thread {
         self.items.get_mut(i)
     }
 
+    /// The items GONE fits go; every index into the items follows.
+    pub(crate) fn remove_items(&mut self, gone: impl Fn(&Item) -> bool) {
+        let out: Vec<usize> = (0..self.items.len()).filter(|i| gone(&self.items[*i])).collect();
+        let Some(first) = out.first().copied() else { return };
+        let before = |at: usize| out.partition_point(|removed| *removed < at);
+
+        let moved = |list: &mut Vec<usize>| {
+            let kept = list.iter().filter(|at| !out.contains(at));
+
+            *list = kept.map(|at| at - before(*at)).collect();
+        };
+
+        self.open_run.values_mut().for_each(moved);
+        moved(&mut self.fresh);
+        moved(&mut self.opened);
+        self.logged -= before(self.logged);
+        self.touched.set(self.touched.get().min(first));
+
+        for at in out.iter().rev() {
+            self.items.remove(*at);
+        }
+    }
+
     /// A hash of what the items' rows read besides the items.
     fn side_state(&self) -> u64 {
         use std::hash::{Hash, Hasher};
@@ -125,34 +148,37 @@ fn push_settled(event: &Event, agent: String, allow: bool, label: &str, thread: 
     });
 }
 
-fn end_turn(event: &Event, agent: String, error: Option<&str>, thread: &mut Thread) {
+/// AGENT's turn or its time on the thread is over: 0 call, thought or ask of it stays open.
+fn close_work(event: &Event, agent: &str, how: &Ended, thread: &mut Thread) {
     // thoughts at the turn's end: into its open run, else a message of their own
-    if let Some(rest) = thread.pending.remove(&agent) {
-        if let Some(run) = thread.last_open(&agent) {
+    if let Some(rest) = thread.pending.remove(agent) {
+        if let Some(run) = thread.last_open(agent) {
             let at = run.calls.len();
 
             run.thoughts.extend(rest.into_iter().map(|thought| (at, thought)));
         } else {
-            thread.pending.insert(agent.clone(), rest);
-            thread.text(agent.clone(), String::new(), event.ts);
+            thread.pending.insert(agent.to_string(), rest);
+            thread.text(agent.to_string(), String::new(), event.ts);
         }
     }
 
+    thread.cut_calls(agent, how, event.ts);
+    thread.open_run.remove(agent);
+    thread.busy.remove(agent);
+    thread.summarized(agent);
+    thread.asks.retain(|ask| ask.agent != agent);
+}
+
+fn end_turn(event: &Event, agent: String, error: Option<&str>, thread: &mut Thread) {
     let how = match error {
         Some(crate::engine::host::INTERRUPTED) => Ended::ByOwner,
         Some("session ended") => Ended::WithCodehead,
         _ => Ended::Unseen,
     };
 
-    thread.cut_calls(&agent, &how, event.ts);
-    thread.open_run.remove(&agent);
-    thread.busy.remove(&agent);
+    close_work(event, &agent, &how, thread);
     thread.open_red(&agent);
     thread.turn_ends(&agent, event.ts, error.is_none());
-
-    // a turn ends: its open asks are moot
-    thread.asks.retain(|ask| ask.agent != *agent);
-
     thread.note_due(&agent);
 
     match error {
@@ -180,12 +206,15 @@ fn end_subagent(event: &Event, agent: String, id: &String, state: &str, result: 
     if let Some(i) = thread.subs.iter().position(|sub| &sub.id == id && sub.running()) {
         let sub = &mut thread.subs[i];
 
+        // the row tells the first report of its subagent, not the one of a rerun
+        let rerun = sub.resumed;
+
         sub.state = Some(state.to_owned());
         sub.result.clone_from(result);
         sub.end = event.ts;
 
         // its row is still among the last ones: it tells the report
-        if matches!(state, "done" | "failed") && thread.delegated_open(&agent, id) {
+        if !rerun && matches!(state, "done" | "failed") && thread.delegated_open(&agent, id) {
             return;
         }
 
@@ -349,9 +378,8 @@ fn record_event(thread: &mut Thread, event: &Event) {
     }
 }
 
-fn push_leave(thread: &mut Thread, agent: String) {
-    thread.open_run.remove(&agent);
-    thread.busy.remove(&agent);
+fn push_leave(event: &Event, agent: String, thread: &mut Thread) {
+    close_work(event, &agent, &Ended::ByOwner, thread);
     thread.note_crowd(agent, "left");
 }
 

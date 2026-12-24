@@ -344,11 +344,18 @@ pub(crate) fn add_worktree(repo: &Path, branch: &str) -> Result<PathBuf, String>
         Err(format!("git worktree add: {err}"))
     }
 }
-pub(crate) fn unpushed(branch: &str, path: &Path) -> usize {
-    let rev = if branch == "(detached)" { "HEAD" } else { branch };
-    let (ok, out, _) = git(path, &["rev-list", "--count", rev, "--not", "--remotes"]);
+/// Commits of BRANCH (`(detached)`: HEAD) on 0 remote. None: git could not tell.
+pub(crate) fn unpushed(branch: &str, path: &Path) -> Option<usize> {
+    // the full ref: a branch named like a file is ambiguous
+    let rev = if branch == "(detached)" {
+        "HEAD".to_string()
+    } else {
+        format!("refs/heads/{branch}")
+    };
 
-    if ok { out.trim().parse().unwrap_or(0) } else { 0 }
+    let (ok, out, _) = git(path, &["rev-list", "--count", &rev, "--not", "--remotes", "--"]);
+
+    ok.then(|| out.trim().parse().ok()).flatten()
 }
 /// Moves the dir to the trash (`rm -rf` runs on its own, it can take 30 s). The caller stashes uncommitted files.
 pub(crate) fn drop_worktree(main: &Path, checkout: &Path) -> Result<(), String> {

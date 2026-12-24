@@ -1,6 +1,5 @@
 //! The base and branch bench checkouts of a repo, apart from worktrees: a bench never builds where an agent works.
 
-use std::collections::BTreeSet;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -8,11 +7,11 @@ use std::time::Duration;
 pub(crate) use crate::infra::git::stdout as git;
 use serde::{Deserialize, Serialize};
 
-/// What the base worktree holds: its commit, the builds done there (cache keys).
+/// What the base worktree holds: its commit, the last build done there (cache key): builds may share an output path.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct BaseState {
     commit: String,
-    built: BTreeSet<String>,
+    built: String,
 }
 
 /// The repo's folder under `<data>/bench`: 1 per git common dir.
@@ -48,23 +47,23 @@ pub(crate) fn base(dir: &Path, commit: &str) -> Result<PathBuf, String> {
         &root,
         &BaseState {
             commit: commit.to_string(),
-            built: BTreeSet::new(),
+            built: String::new(),
         },
     );
 
     Ok(worktree)
 }
 
-/// The base worktree holds a build of KEY already: the build is skipped.
+/// The last build in the base worktree is KEY: the build is skipped.
 pub(crate) fn base_built(dir: &Path, key: &str) -> bool {
-    read_state(&repo_dir(dir)).built.contains(key)
+    read_state(&repo_dir(dir)).built == key
 }
 
 pub(crate) fn mark_base_built(dir: &Path, key: &str) {
     let root = repo_dir(dir);
     let mut state = read_state(&root);
 
-    state.built.insert(key.to_string());
+    state.built = key.to_string();
     write_state(&root, &state);
 }
 

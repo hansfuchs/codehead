@@ -66,3 +66,28 @@ fn a_pr_not_read_keeps_its_own_notes_but_not_the_merged_one() {
 
     assert_eq!(texts, ["b#6: merge conflict with main"]);
 }
+
+/// A rename writes 0 log line: the notes still show the new title.
+#[test]
+fn a_note_shows_the_threads_title_of_now() {
+    let mut thread = store::Thread::new("before", "task", std::path::Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.save().unwrap();
+    let error = store::Kind::Error { message: "no".into() };
+
+    store::append(&thread.id, &store::Event::new(Some("ada"), error)).unwrap();
+
+    let mut cache = Cache {
+        logs: HashMap::new(),
+        prs: HashMap::new(),
+        first: HashMap::new(),
+        replies: HashMap::new(),
+        system: Vec::new(),
+    };
+
+    read_thread(&thread, &mut cache);
+    thread.title = "after".into();
+    let titles: Vec<String> = notes_of(&thread, &cache).into_iter().map(|note| note.title).collect();
+
+    assert_eq!(titles, ["after"]);
+}

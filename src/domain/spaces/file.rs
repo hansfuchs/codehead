@@ -41,8 +41,9 @@ pub(crate) fn save(dir: &Path, before: &Space, after: &Space) -> Result<(), Stri
         (&["mcp"], &before.mcp, &after.mcp),
     ];
 
-    for (key, _, new) in lists.into_iter().filter(|(_, old, new)| old != new) {
-        let array: Array = new.iter().map(String::as_str).collect();
+    for (key, old, new) in lists.into_iter().filter(|(_, old, new)| old != new) {
+        let merged = merged(list_of(&doc, key), old, new);
+        let array: Array = merged.iter().map(String::as_str).collect();
 
         set(&mut doc, key, Some(toml_edit::value(array)), &label)?;
     }
@@ -50,6 +51,36 @@ pub(crate) fn save(dir: &Path, before: &Space, after: &Space) -> Result<(), Stri
     std::fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
 
     write_checked(dir, &path, &text, &doc.to_string())
+}
+
+/// The texts of the list KEY in DOC; None: 0 such key.
+fn list_of(doc: &DocumentMut, key: &[&str]) -> Option<Vec<String>> {
+    let first = doc.get(key[0])?;
+    let item = key.get(1).map_or(Some(first), |name| first.get(name))?;
+
+    Some(
+        item.as_array()?
+            .iter()
+            .filter_map(|text| Some(text.as_str()?.to_string()))
+            .collect(),
+    )
+}
+
+/// The change OLD → NEW on the list the file has now: what another writer added since OLD stays.
+fn merged(found: Option<Vec<String>>, old: &[String], new: &[String]) -> Vec<String> {
+    let Some(mut found) = found.filter(|found| found != old) else {
+        return new.to_vec();
+    };
+
+    found.retain(|text| new.contains(text) || !old.contains(text));
+
+    for text in new {
+        if !old.contains(text) && !found.contains(text) {
+            found.push(text.clone());
+        }
+    }
+
+    found
 }
 
 /// KEY (`name`, or `github`, `user`) of DOC set to ITEM; None: the key removed.

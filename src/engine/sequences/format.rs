@@ -75,13 +75,31 @@ fn read_step_frontmatter<'text>(step: &mut Step, rest: &'text str, end: usize) -
 
     rest[end + 3..].trim_start_matches(['-']).trim_start_matches('\n')
 }
+/// VALUE without the quotes around it. `"a" and "b"`: 2 quoted words, 0 quotes around it.
 pub(crate) fn unquote(value: &str) -> &str {
-    value
-        .strip_prefix('"')
-        .and_then(|inner| inner.strip_suffix('"'))
-        .or_else(|| value.strip_prefix('\'').and_then(|inner| inner.strip_suffix('\'')))
+    ['"', '\'']
+        .into_iter()
+        .find_map(|quote| {
+            value
+                .strip_prefix(quote)
+                .and_then(|inner| inner.strip_suffix(quote))
+                .filter(|inner| !inner.contains(quote))
+        })
         .unwrap_or(value)
 }
+
+/// VALUE on 1 line, in quotes of the other kind when `unquote` would take its own away.
+fn one(value: &str) -> String {
+    let line = value.replace('\n', " ");
+    if unquote(&line) == line {
+        return line;
+    }
+
+    let quote = if line.starts_with('"') { '\'' } else { '"' };
+
+    format!("{quote}{line}{quote}")
+}
+
 /// `[a, b]` or `a, b`.
 pub(crate) fn list(value: &str) -> Vec<String> {
     let items = value.trim().trim_start_matches('[').trim_end_matches(']');
@@ -94,7 +112,6 @@ pub(crate) fn list(value: &str) -> Vec<String> {
 }
 /// STEP as its file text.
 pub(crate) fn render_step(step: &Step) -> String {
-    let one = |value: &str| value.replace('\n', " ");
     let mut out = String::from("---\n");
 
     if !step.description.is_empty() {

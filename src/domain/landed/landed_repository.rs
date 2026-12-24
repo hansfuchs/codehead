@@ -81,18 +81,36 @@ pub(crate) fn task_branch(dir: &Path, branch: Option<&str>) -> Result<(String, O
 
     Ok((current, def))
 }
-/// Uncommitted + untracked files of checkout DIR.
+/// Uncommitted + untracked files of checkout DIR, for display: a failed read counts as 0.
 pub(crate) fn dirty_count(dir: &Path) -> usize {
-    // 0 index refresh: a write of the index would come back as a topic (a loop)
-    let status = git(
-        dir,
-        &["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"],
-    )
-    .1;
-
-    status.lines().filter(|line| counts_as_dirty(dir, line)).count()
+    status_entries(dir).map_or(0, |entries| entries.len())
 }
-/// LINE of `git status --porcelain` is work: not a nested repo, a temp file or a sandbox's empty mount point.
+/// The `git status` entries of checkout DIR that are work. Err: git could not tell, so nothing may be deleted.
+pub(crate) fn status_entries(dir: &Path) -> Result<Vec<String>, String> {
+    // 0 index refresh: a write of the index would come back as a topic (a loop)
+    // NUL ends each path (0 quotes), a rename as its 2 files
+    let (ok, status, error) = git(
+        dir,
+        &[
+            "--no-optional-locks",
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+            "--no-renames",
+            "-z",
+        ],
+    );
+    if !ok {
+        return Err(format!("git status failed: {}", error.trim()));
+    }
+
+    Ok(status
+        .split('\0')
+        .filter(|entry| counts_as_dirty(dir, entry))
+        .map(String::from)
+        .collect())
+}
+/// LINE of `git status --porcelain -z` is work: not a nested repo, a temp file or a sandbox's empty mount point.
 pub(crate) fn counts_as_dirty(dir: &Path, line: &str) -> bool {
     let Some(path) = line.strip_prefix("?? ") else {
         return !line.is_empty();
@@ -112,10 +130,12 @@ pub(super) fn refs(dir: &Path, branch: &str, def: Option<&str>, seen: &mut Seen)
     let local = def.and_then(|name| oid(dir, name));
 
     // a new branch (0 move since its creation, its tip in the base): 0 work yet, not shipped
+    // (a rename adds a reflog line on the same commit)
     let fresh = git(dir, &["reflog", "show", "--format=%H", &format!("refs/heads/{branch}")])
         .1
         .lines()
-        .count()
+        .collect::<HashSet<_>>()
+        .len()
         == 1;
     if fresh
         && [&origin, &local]

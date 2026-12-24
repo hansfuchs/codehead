@@ -58,7 +58,11 @@ impl View {
         spans.push(Span::styled(title.clone(), theme::bold()));
         spans.extend(chip);
         spans.push(Span::raw(" "));
-        self.bar_chain(top, room.saturating_sub(title.chars().count() + 1), &mut spans);
+        self.bar_chain(
+            top,
+            room.saturating_sub(unicode_width::UnicodeWidthStr::width(title.as_str()) + 1),
+            &mut spans,
+        );
         frame.render_widget(Paragraph::new(Line::from(spans)), top);
 
         draw_bar_right(

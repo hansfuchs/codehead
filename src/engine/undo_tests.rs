@@ -193,3 +193,30 @@ fn undo_names_the_file_a_command_changed_too() {
         "1\n2\n3\n4\n5\n6\n7\n8\nformatted 9\n"
     );
 }
+
+/// The density fix after the turn goes back with the edit it touched.
+#[test]
+fn undo_takes_back_the_blank_lines_codehead_added() {
+    let old = "function f(a) {\n  return a;\n}\n";
+    let (id, dir) = repo("density", &[("f.ts", old)]);
+    let file = dir.join("f.ts");
+    let mut steps = Steps::default();
+
+    edits::turn_start(&id, &dir, "ada", false);
+    agent_edits(
+        &mut steps,
+        &file,
+        "  return a;\n",
+        "  const b = a + 1;\n  if (b) {\n    go(b);\n  }\n  return b;\n",
+    );
+    let dense = std::fs::read_to_string(&file).unwrap();
+
+    edits::turn_end(&id, &dir, "ada", true, steps);
+
+    assert_ne!(std::fs::read_to_string(&file).unwrap(), dense, "0 density fix ran");
+
+    let done = last_turn(&id, &dir, |_| true);
+
+    assert!(done.is_ok(), "{done:?}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), old);
+}

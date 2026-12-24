@@ -40,6 +40,7 @@ impl App {
         self.agent_list.agent_reads.invalidate();
         self.refresh_threads();
         self.refresh_agents();
+        self.read_where();
     }
 
     pub(super) fn load_threads(&mut self) {
@@ -105,6 +106,7 @@ impl App {
         match job {
             Job::Threads(lines) => {
                 self.load_threads();
+                self.read_where();
                 self.overlays.modal = Some(Modal::Info {
                     title: "delete threads".into(),
                     lines,
@@ -203,6 +205,12 @@ fn poll_controls(app: &mut App, dirty: &mut bool) {
         app.repository.where_i = picked
             .and_then(|old| app.repository.wheres.iter().position(|choice| *choice == old))
             .unwrap_or(0);
+
+        if let Some(missing) = app.take_place() {
+            app.toast(missing, true);
+        }
+
+        app.draft_selection.place_wanted = None;
         *dirty = true;
     }
 
@@ -259,8 +267,10 @@ fn poll_thread_list(app: &mut App, dirty: &mut bool) -> bool {
 }
 
 fn poll_thread_rows(app: &mut App, dirty: &mut bool, shown: bool) {
-    if app.thread_list.tlist.roster.len() != app.agent_list.agents.len() {
-        app.thread_list.tlist.roster = app.agent_list.agents.iter().map(|agent| agent.name.clone()).collect();
+    let names = app.agent_list.agents.iter().map(|agent| &agent.name);
+
+    if !app.thread_list.tlist.roster.iter().eq(names.clone()) {
+        app.thread_list.tlist.roster = names.cloned().collect();
     }
 
     let keep = if app.thread_list.tlist.view.cards() {
@@ -338,17 +348,20 @@ fn visible_position_of(app: &mut App, vis: &[usize], nw: usize, key: &str) -> Op
 }
 
 fn poll_agent_jobs(app: &mut App, dirty: &mut bool) {
-    for (_, job) in app.jobs.poll() {
-        *dirty = true;
-        app.job_done(job);
+    // an open agent form holds typed text: the reports wait until it closes
+    if !matches!(app.overlays.modal, Some(Modal::Agent(_))) {
+        for (_, job) in app.jobs.poll() {
+            *dirty = true;
+            app.job_done(job);
+        }
     }
 
     for ((), (rows, effort, usage, spaces)) in app.agent_list.agent_reads.poll() {
         *dirty = true;
 
         if let Some(spaces) = spaces {
-            app.thread_list.tlist.spaces.clone_from(&spaces);
-            app.task_space.set_spaces(spaces);
+            app.thread_list.tlist.spaces = spaces.clone().unwrap_or_default();
+            app.task_space.take(spaces);
         }
 
         let keep = app.current_agent().map(|agent| agent.name.clone());
@@ -401,9 +414,14 @@ fn poll_previews(app: &mut App, dirty: &mut bool) {
     for ((), notes) in app.note_list.note_reads.poll() {
         *dirty = true;
         app.note_list.notes = notes;
-        app.note_list
-            .selected
-            .retain(|file| app.note_list.notes.files.contains(file));
+
+        // a notes folder that is gone for now (a mount) keeps the picks
+        if app.cfg.notes.exists() {
+            app.note_list
+                .selected
+                .retain(|file| app.note_list.notes.files.contains(file));
+        }
+
         app.rebuild();
     }
 

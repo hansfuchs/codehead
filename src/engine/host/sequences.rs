@@ -19,7 +19,11 @@ impl Host {
             .filter(|title| !title.is_empty());
 
         let text = match (op, name, text.split_once(' ')) {
-            ("step" | "wait", Some(name), Some((mark, rest))) => format!("{mark} {name} · {rest}"),
+            ("step" | "wait", Some(name), Some((mark, rest)))
+                if !mark.is_empty() && !mark.chars().any(char::is_alphanumeric) =>
+            {
+                format!("{mark} {name} · {rest}")
+            }
             _ => text,
         };
 
@@ -44,10 +48,22 @@ impl Host {
         }
 
         if let Err(error) = sequence_apply(agent, &switch, None, self) {
+            self.drop_pending_switch(agent);
             self.sequence_log(agent, "warn", format!("switch to {}: {error}", switch.sequence));
         }
 
         self.deliver_later();
+    }
+
+    /// A switch that cannot apply ends: else it stops the agent at every tool call.
+    fn drop_pending_switch(&self, agent: &str) {
+        let Some(mut state) = self.thread().ok().and_then(|thread| thread.sequence_of(agent)) else {
+            return;
+        };
+
+        state.pending = None;
+
+        let _ = sequence_save(agent, &state, self);
     }
 
     /// The (agent, step) pairs for agents in TO, to send in place of TEXT; others get theirs here. Marks them sent.
@@ -81,7 +97,7 @@ impl Host {
                 let what = state
                     .pending
                     .take()
-                    .or(state.queued.take())
+                    .or_else(|| state.queued.take())
                     .ok_or("0 switch to cancel")?;
 
                 sequence_save(&agent, &state, self)?;

@@ -1,9 +1,10 @@
 //! Edits of the library: write, remove and rename step and sequence files.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::{
-    Layer, Library, OLD_SEQUENCES, SEQUENCES, Sequence, Step, dir_of, inline, render_sequence, render_step, valid_name,
+    Layer, Library, OLD_SEQUENCES, SEQUENCES, Sequence, Step, dir_of, inline, node_ids, parse_sequence,
+    render_sequence, render_step, valid_name,
 };
 
 impl Library {
@@ -44,14 +45,17 @@ impl Library {
 
         std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
         let path = dir.join(format!("{}.toml", sequence.slug));
+        let old =
+            dir_of(layer, OLD_SEQUENCES, self.repo.as_deref()).map(|old| old.join(format!("{}.toml", sequence.slug)));
+
+        for file in [Some(&path), old.as_ref()].into_iter().flatten() {
+            check_readable(&sequence.slug, file)?;
+        }
 
         crate::engine::write_atomic(&path, render_sequence(sequence)?.as_bytes())
             .map_err(|error| format!("{}: {error}", path.display()))?;
 
         // the first save moves the file: 0 copy left in the old dir
-        let old =
-            dir_of(layer, OLD_SEQUENCES, self.repo.as_deref()).map(|old| old.join(format!("{}.toml", sequence.slug)));
-
         Ok(old.filter(|old| std::fs::remove_file(old).is_ok()))
     }
 
@@ -81,8 +85,18 @@ impl Library {
         free(base, |name| self.step(name).is_some())
     }
 
+    /// A file that does not parse is no sequence of the library, its name is taken all the same.
     pub(crate) fn free_sequence_slug(&self, base: &str) -> String {
-        free(base, |name| self.sequences.iter().any(|sequence| sequence.slug == name))
+        let dirs: Vec<PathBuf> = [Layer::User, Layer::Repo]
+            .into_iter()
+            .flat_map(|layer| [SEQUENCES, OLD_SEQUENCES].map(|kind| dir_of(layer, kind, self.repo.as_deref())))
+            .flatten()
+            .collect();
+
+        free(base, |name| {
+            self.sequences.iter().any(|sequence| sequence.slug == name)
+                || dirs.iter().any(|dir| dir.join(format!("{name}.toml")).exists())
+        })
     }
 
     /// Renames step OLD to NEW in each sequence that uses it; a built-in sequence gets a user copy.
@@ -119,6 +133,10 @@ impl Library {
     /// Delete step NAME: each sequence that uses it gets the text as a one-off node.
     pub(crate) fn delete_step(&self, name: &str) -> Result<usize, String> {
         let step = self.step(name).cloned().ok_or_else(|| format!("no step {name}"))?;
+        if step.layer == Layer::Builtin {
+            return Err("a built-in step stays: edit it, or remove it from the sequences".into());
+        }
+
         let users: Vec<Sequence> = self.users_of(name).into_iter().cloned().collect();
 
         for mut sequence in users.iter().cloned() {
@@ -127,10 +145,7 @@ impl Library {
             self.save_sequence(&sequence)?;
         }
 
-        match step.layer {
-            Layer::Builtin => return Err("a built-in step stays: edit it, or remove it from the sequences".into()),
-            layer => self.remove_step_file(name, layer)?,
-        }
+        self.remove_step_file(name, step.layer)?;
 
         Ok(users.len())
     }
@@ -144,9 +159,25 @@ fn inline_removed_step(name: &str, step: &Step, sequence: &mut Sequence) {
     }
 }
 
+/// Err: FILE is there and does not read as a sequence. A save would replace the owner's text: 0.
+fn check_readable(slug: &str, file: &Path) -> Result<(), String> {
+    let read = match std::fs::read_to_string(file) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        read => read.map_err(|error| error.to_string()),
+    };
+
+    read.and_then(|text| parse_sequence(slug, &text))
+        .map(|_| ())
+        .map_err(|error| format!("{}: {error}", file.display()))
+}
+
+/// Each node keeps the id it had: loops, outcomes and `needs` name it.
 fn rename_step_uses(old: &str, new: &str, sequence: &mut Sequence) {
-    for node in &mut sequence.steps {
+    let ids = node_ids(sequence);
+
+    for (node, id) in sequence.steps.iter_mut().zip(ids) {
         if node.uses.as_deref() == Some(old) {
+            node.id = Some(id);
             node.uses = Some(new.to_string());
         }
     }

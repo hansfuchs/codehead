@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::filters::{Filters, Line, Scope, Space, StateTab, owner};
-use super::{Entry, Item, Meta, PrList, State, gh};
+use super::{Entry, Item, Meta, PrList, Provider, State, gh};
 
 /// Seconds of a day: 2 PRs a day apart give the line `updated` a use.
 const DAY: u64 = 86_400;
@@ -56,10 +56,13 @@ impl PrList {
             .opened
             .as_ref()
             .and_then(|opened| shown.iter().position(|&i| self.entries[i].item.pr == *opened));
-        let to = from.unwrap_or(self.cursor).saturating_add_signed(delta).min(last);
-        if from == Some(to) {
-            return None;
-        }
+        let start = from.unwrap_or(self.cursor).min(last);
+
+        // a row the PR view cannot show (GitLab) is stepped over
+        let to = std::iter::successors(start.checked_add_signed(delta), |to| to.checked_add_signed(delta))
+            .take_while(|to| *to <= last)
+            .find(|&to| self.entries[shown[to]].item.provider == Provider::GitHub)
+            .or(from.is_none().then_some(start))?;
 
         self.cursor = to;
         self.free = false;

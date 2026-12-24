@@ -112,7 +112,10 @@ def run(name: str, explore: bool = False):
                         "--font", str(painter.s.font_px), "--hide", painter.s.hide] + (["--bare"] if out == CARDS else []) + (["--poster", str(max(0.0, poster - begin))] if poster else []),
                        capture_output=True, text=True)
 
-    print(f"{name}: {r.stdout.strip() or r.stderr.strip()[-400:]}", flush=True)
+    if r.returncode:
+        sys.exit(f"{name}: {r.stderr.strip()[-400:]}")
+
+    print(f"{name}: {r.stdout.strip()}", flush=True)
     loop_clip(rec.meta.get("loop", ""), times, begin, out / f"{name}.mp4")
 
 

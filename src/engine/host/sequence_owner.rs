@@ -40,6 +40,7 @@ pub(super) fn command_sequence_skip(op: &str, request: &Value, now: u64, host: &
     let from = nodes.get(state.node).map_or_default(|node| node.title.clone());
 
     if op == "flow_skip" {
+        check_shown(request, &state)?;
         state.skip(&nodes, now);
         sequence_save(&agent, &state, host)?;
         host.sequence_log(&agent, "skip", format!("owner skipped {from}"));
@@ -56,6 +57,16 @@ pub(super) fn command_sequence_skip(op: &str, request: &Value, now: u64, host: &
     }
 
     sequence_enter(&agent, None, None, host)
+}
+
+/// The step the owner saw (0 `shown`: a view of an older codehead) is still the current one.
+fn check_shown(request: &Value, state: &crate::engine::sequences::run::SequenceState) -> Result<(), String> {
+    let over = request["shown"].as_u64().is_some_and(|node| node != state.node as u64);
+    if over {
+        return Err("that step is over: look at the sequence again".into());
+    }
+
+    Ok(())
 }
 
 fn finish_answered_sequence(
@@ -78,6 +89,8 @@ pub(super) fn command_sequence_answer(
 ) -> Result<Value, String> {
     let agent = sequence_agent(request, host)?;
     let (thread, mut state, _, nodes) = sequence_ctx(&agent, host)?;
+
+    check_shown(request, &state)?;
     let choice = text("choice");
     let title = nodes.get(state.node).map_or_default(|node| node.title.clone());
     let open = choice == "open" && state.wait == Some(Wait::Action);

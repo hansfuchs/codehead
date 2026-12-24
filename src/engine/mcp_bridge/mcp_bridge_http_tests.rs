@@ -50,6 +50,24 @@ fn the_curl_config_keeps_the_token_out_of_argv_and_escapes_quotes() {
     );
 
     assert!(text.contains("header = \"Authorization: Bearer t\\\"1\""));
-    assert!(text.contains("data-binary = \"{\\\"a\\\":\\\"b\\\\\\\\n\\\"}\""));
+    assert!(text.contains("data-raw = \"{\\\"a\\\":\\\"b\\\\\\\\n\\\"}\""));
     assert!(text.contains("max-time = 9"));
+}
+
+/// A line break in an agent's session id would add curl options: any URL fetched, any file written.
+#[test]
+fn a_header_with_a_line_break_is_refused() {
+    let header = "Mcp-Session-Id: x\"\nurl = \"file:///etc/hostname".to_string();
+
+    let sent = request("POST", "http://127.0.0.1:1/", &[header], None, 1);
+
+    assert!(sent.unwrap_err().starts_with("control character"));
+}
+
+/// Curl reads a config line by line, and takes a value of `data-binary` that starts with `@` for a file name.
+#[test]
+fn a_body_stays_one_config_line() {
+    let text = config("POST", "https://x.dev/", &[], Some("@a\r\nurl = \"b\""), 1);
+
+    assert_eq!(text.lines().last(), Some("data-raw = \"@a\\r\\nurl = \\\"b\\\"\""));
 }

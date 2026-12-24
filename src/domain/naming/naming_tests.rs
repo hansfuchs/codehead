@@ -117,3 +117,36 @@ fn counted_names_1_thing_without_an_s() {
         ["0 files", "1 file", "2 files"]
     );
 }
+
+/// A branch that tracks a branch of another name (`git switch -c feat origin/main`) never renames that one.
+#[test]
+fn rename_branch_leaves_a_remote_branch_of_another_name() {
+    let base = crate::infra::fixture::temp_dir("rename-upstream");
+
+    crate::infra::fixture::sh(
+        &base,
+        "git init -q --bare -b main remote.git && git clone -q remote.git r 2>/dev/null; cd r && git checkout -q -B main && git commit -q --allow-empty -m 1 && git push -q origin main && git switch -q -c feat origin/main",
+    );
+    rename_branch(&base.join("r"), "feat", "feat/new").unwrap();
+
+    let heads = crate::domain::threads::git(&base.join("remote.git"), &["branch", "--format=%(refname:short)"]).1;
+
+    assert_eq!(heads.trim(), "main");
+    assert_eq!(crate::domain::threads::current_branch(&base.join("r")), "feat/new");
+}
+
+/// A push that fails after the local rename: Ok with a note, so the record follows the branch.
+#[test]
+fn rename_branch_keeps_the_local_rename_when_the_push_fails() {
+    let base = crate::infra::fixture::temp_dir("rename-offline");
+
+    crate::infra::fixture::sh(
+        &base,
+        "git init -q --bare -b main remote.git && git clone -q remote.git r 2>/dev/null; cd r && git checkout -q -B main && git commit -q --allow-empty -m 1 && git push -q origin main && git switch -q -c feat && git push -q -u origin feat && mv ../remote.git ../gone.git",
+    );
+
+    let done = rename_branch(&base.join("r"), "feat", "feat/new");
+
+    assert!(done.is_ok(), "{done:?}");
+    assert_eq!(crate::domain::threads::current_branch(&base.join("r")), "feat/new");
+}

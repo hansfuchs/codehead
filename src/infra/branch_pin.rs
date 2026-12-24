@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::domain::threads::git;
 
-/// Client-side hooks a worktree runs: the ones of the repo get a symlink in the pinned dir.
+/// Client-side hooks a worktree runs: the pinned dir runs the ones of the repo.
 pub(crate) const HOOKS: &[&str] = &[
     "applypatch-msg",
     "pre-applypatch",
@@ -41,8 +41,6 @@ fi
 
 /// Pins the linked worktree to BRANCH. The main checkout or a `core.worktree` repo: Ok, 0 pin.
 pub(crate) fn pin(work_tree: &Path, branch: &str) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
-
     let out = |args: &[&str]| command_result(work_tree, args);
 
     let gitdir = PathBuf::from(out(&["rev-parse", "--absolute-git-dir"])?);
@@ -73,45 +71,66 @@ pub(crate) fn pin(work_tree: &Path, branch: &str) -> Result<(), String> {
         let src = orig.join(hook);
 
         if is_exec(&src) {
-            std::os::unix::fs::symlink(&src, dir.join(hook)).map_err(io)?;
+            write_hook(&dir.join(hook), &format!("#!/bin/sh\n{}", chained(&src))).map_err(io)?;
         }
     }
 
     let prev = orig.join("post-checkout");
 
-    let chain = if is_exec(&prev) {
-        format!("exec '{}' \"$@\"\n", prev.display().to_string().replace('\'', r"'\''"))
-    } else {
-        String::new()
-    };
+    let chain = if is_exec(&prev) { chained(&prev) } else { String::new() };
 
-    let guard = dir.join("post-checkout");
-
-    std::fs::write(&guard, format!("{GUARD}{chain}")).map_err(io)?;
-
-    std::fs::set_permissions(&guard, std::fs::Permissions::from_mode(0o755)).map_err(io)?;
+    write_hook(&dir.join("post-checkout"), &format!("{GUARD}{chain}")).map_err(io)?;
     std::fs::write(gitdir.join("codehead-branch"), format!("{branch}\n")).map_err(io)?;
 
-    if git(
-        work_tree,
-        &["config", "--get", "--type=bool", "extensions.worktreeConfig"],
-    )
-    .1
-    .trim()
-        != "true"
-    {
-        out(&[
-            "config",
-            "--file",
-            &common.join("config").display().to_string(),
-            "extensions.worktreeConfig",
-            "true",
-        ])?;
+    let shared = common.join("config").display().to_string();
+
+    let is_on = |key: &str| {
+        git(work_tree, &["config", "--file", &shared, "--get", "--type=bool", key])
+            .1
+            .trim()
+            == "true"
+    };
+
+    let bare = is_on("core.bare");
+
+    // with worktreeConfig git applies a shared core.bare to each worktree: it goes to the bare repo alone
+    if bare {
+        let own = common.join("config.worktree").display().to_string();
+
+        out(&["config", "--file", &own, "core.bare", "true"])?;
+    }
+
+    if !is_on("extensions.worktreeConfig") {
+        out(&["config", "--file", &shared, "extensions.worktreeConfig", "true"])?;
+    }
+
+    if bare {
+        out(&["config", "--file", &shared, "--unset-all", "core.bare"])?;
     }
 
     out(&["config", "--worktree", "core.hooksPath", &dir.display().to_string()])?;
 
     Ok(())
+}
+
+/// Shell lines that run HOOK at its own path: a hook finds its helper files next to `$0`.
+pub(crate) fn chained(hook: &Path) -> String {
+    let hook = hook.display().to_string().replace('\'', r"'\''");
+
+    format!("[ -x '{hook}' ] || exit 0\nexec '{hook}' \"$@\"\n")
+}
+
+/// Writes the executable hook PATH. Err when PATH exists: a link there is never written through.
+pub(crate) fn write_hook(path: &Path, script: &str) -> std::io::Result<()> {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o755)
+        .open(path)?
+        .write_all(script.as_bytes())
 }
 
 /// The repo's hooks dir. A relative one resolves in the main checkout: the agent writes the worktree.

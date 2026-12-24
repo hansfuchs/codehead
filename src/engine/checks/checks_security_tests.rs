@@ -46,7 +46,7 @@ fn gitleaks_report_becomes_markers() {
 fn osv_ids_are_read_after_log_lines() {
     let text = "Scanning dir .\n{\"results\":[{\"packages\":[{\"vulnerabilities\":[{\"id\":\"GHSA-1\"},{\"id\":\"RUSTSEC-2\"}]}]}]}";
 
-    let ids = vulnerability_ids(text);
+    let ids = vulnerability_ids(text).unwrap();
 
     assert_eq!(ids.into_iter().collect::<Vec<_>>(), ["GHSA-1", "RUSTSEC-2"]);
 }
@@ -94,4 +94,39 @@ fn a_linked_or_piped_lockfile_keys_as_empty() {
     let missing = lockfiles_key(&dir, &["package-lock.json".into(), "Cargo.lock".into()]);
 
     assert_eq!(linked, missing);
+}
+
+/// A report cut or never written is no proof of 0 secrets.
+#[test]
+fn an_unreadable_secrets_report_never_passes() {
+    assert_eq!(secrets_run("", 0.1).state, State::Skip);
+    assert_eq!(secrets_run("[{\"File\":", 0.1).state, State::Skip);
+    assert_eq!(secrets_run("[]", 0.1).state, State::Pass);
+}
+
+#[test]
+fn a_failed_osv_scan_never_counts_as_clean() {
+    let clean = "{\"results\":[]}";
+
+    assert!(scanned(Some(0), "", "").unwrap().is_empty());
+    assert!(scanned(Some(0), clean, "").unwrap().is_empty());
+    assert!(scanned(Some(128), "", "").unwrap().is_empty());
+    assert!(scanned(Some(1), clean, "").is_err(), "exit 1 says it found some");
+    assert!(scanned(Some(1), "{\"resu", "").is_err());
+    assert!(scanned(Some(127), "", "0 network").unwrap_err().contains("0 network"));
+    assert!(scanned(None, "", "").is_err(), "killed");
+}
+
+/// git cannot diff: the scan is skipped, never passed on 0 lines.
+#[test]
+fn an_unknown_base_skips_the_secrets_scan() {
+    let dir = crate::infra::fixture::temp_dir("security-base");
+
+    crate::infra::fixture::sh(&dir, "git init -q");
+    let added = added_lines(&dir, "0123456789012345678901234567890123456789");
+
+    assert!(added.is_err());
+    assert_eq!(secrets(&added).state, State::Skip);
+
+    let _ = std::fs::remove_dir_all(dir);
 }

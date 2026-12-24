@@ -181,7 +181,9 @@ impl Host {
 
         if back.tries >= TRIES {
             self.end_resume(agent, "failed");
-            self.kid.failed = Some(format!("{agent} did not come back after its limit"));
+            self.kid
+                .failed
+                .insert(agent.to_string(), format!("{agent} did not come back after its limit"));
             return;
         }
 

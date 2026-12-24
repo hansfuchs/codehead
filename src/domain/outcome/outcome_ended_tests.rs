@@ -36,6 +36,16 @@ fn who_stopped_a_call_is_not_an_exit_code() {
         Ended::Denied("auto mode")
     );
     assert_eq!(by_harness("", false, "No such file"), Ended::Failed);
+
+    // the program's own words
+    assert_eq!(
+        by_harness("cargo test", true, "test net timed out after 30s"),
+        Ended::Code(0)
+    );
+    assert_eq!(
+        by_harness("cargo test", false, "Exit code 1\ntest net timed out after 30s"),
+        Ended::Code(1)
+    );
 }
 
 #[test]

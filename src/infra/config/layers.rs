@@ -207,11 +207,20 @@ pub(crate) fn save_layers(layers: &Layers, file: &File) -> Result<Layers, String
     }
 
     let [local, sh, dev] = split(file);
+    let changed: Vec<_> = [(device, dev), (shared, sh), (&layers.local, local)]
+        .into_iter()
+        .filter(|(layer, new)| layer.file != *new)
+        .collect();
 
-    for (layer, new) in [(&layers.local, local), (shared, sh), (device, dev)] {
-        if layer.file != new {
-            save_file(&layer.path, &layer.text, &new)?;
+    // all or nothing: a key that moves between 2 files must not be in both or in none
+    for (layer, _) in &changed {
+        if read_file(&layer.path)?.0 != layer.text {
+            return Err("config changed outside codehead; reload before save".into());
         }
+    }
+
+    for (layer, new) in changed {
+        save_file(&layer.path, &layer.text, &new)?;
     }
 
     read_layers(&layers.local.path)

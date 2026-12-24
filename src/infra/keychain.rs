@@ -9,6 +9,15 @@ const SECURITY: &str = "/usr/bin/security";
 /// `security`'s exit code for an item that is not there.
 const NOT_FOUND: i32 = 44;
 
+/// `security -i` reads lines of at most this many bytes: the rest would be a command of its own.
+const LINE_MAX: usize = 4095;
+
+/// The most bytes of a secret in 1 item (hex doubles them on the line).
+const PART: usize = 1500;
+
+/// A long secret's item holds this and the number of its parts, in items named `<account>#1` on.
+const PARTS: &str = "codehead-parts:";
+
 /// The creator code of the items `write` adds: an item without it has an older access list.
 const CREATOR: &str = "cdhd";
 
@@ -24,6 +33,21 @@ pub(crate) fn read(service: &str, account: &str) -> Option<String> {
             .ok();
     }
 
+    let head = read_item(service, account)?;
+    let Some(count) = head.strip_prefix(PARTS) else {
+        return Some(head);
+    };
+
+    (1..=count.parse::<usize>().ok()?)
+        .map(|at| read_item(service, &part_name(account, at)))
+        .collect()
+}
+
+fn part_name(account: &str, at: usize) -> String {
+    format!("{account}#{at}")
+}
+
+fn read_item(service: &str, account: &str) -> Option<String> {
     let output = Command::new(SECURITY)
         .args(["find-generic-password", "-s", service, "-a", account, "-g"])
         .stdin(Stdio::null())
@@ -80,6 +104,53 @@ pub(crate) fn write(service: &str, account: &str, secret: &str) -> Result<(), St
             .map_err(|error| format!("keychain {service}/{account}: {error}"));
     }
 
+    let items = items(account, secret);
+
+    // a name or a secret `security` cannot take: known before an old item goes
+    for (name, text) in &items {
+        add_line(service, name, text)?;
+    }
+
+    for (name, text) in &items {
+        write_item(service, name, text)?;
+    }
+
+    remove_parts(service, account, items.len());
+
+    Ok(())
+}
+
+/// The items (account, text) that hold SECRET: 1, or its parts and then the item that counts them.
+fn items(account: &str, secret: &str) -> Vec<(String, String)> {
+    if secret.len() <= PART {
+        return vec![(account.to_string(), secret.to_string())];
+    }
+
+    let mut items = Vec::new();
+    let mut rest = secret;
+
+    while !rest.is_empty() {
+        let (part, after) = rest.split_at(rest.floor_char_boundary(PART));
+
+        items.push((part_name(account, items.len() + 1), part.to_string()));
+        rest = after;
+    }
+
+    items.push((account.to_string(), format!("{PARTS}{}", items.len())));
+
+    items
+}
+
+/// The parts of ACCOUNT's secret from number FIRST on, left by a longer one.
+fn remove_parts(service: &str, account: &str, first: usize) {
+    let mut at = first;
+
+    while remove_item(service, &part_name(account, at)) == Ok(true) {
+        at += 1;
+    }
+}
+
+fn write_item(service: &str, account: &str, secret: &str) -> Result<(), String> {
     let line = add_line(service, account, secret)?;
 
     // `add -U` on an old item asks the owner to confirm the new access list: a fresh item gets it with 0 prompt
@@ -121,6 +192,7 @@ pub(crate) fn delete(service: &str, account: &str) -> Result<(), String> {
     }
 
     if remove_item(service, account)? {
+        remove_parts(service, account, 1);
         return Ok(());
     }
 
@@ -170,9 +242,13 @@ fn add_line(service: &str, account: &str, secret: &str) -> Result<String, String
         hex
     });
 
-    Ok(format!(
-        "add-generic-password -s {service_word} -a {account_word} -c {CREATOR} -T {SECURITY} -X {hex}\n"
-    ))
+    let line =
+        format!("add-generic-password -s {service_word} -a {account_word} -c {CREATOR} -T {SECURITY} -X {hex}\n");
+    if line.len() > LINE_MAX {
+        return Err(format!("keychain {service}/{account}: too long for {SECURITY}"));
+    }
+
+    Ok(line)
 }
 
 #[cfg(test)]

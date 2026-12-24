@@ -218,3 +218,33 @@ fn an_include_below_a_linked_dir_copies_0_files() {
 
     let _ = std::fs::remove_dir_all(repo_dir);
 }
+
+#[test]
+fn a_dir_with_an_unreadable_file_is_not_copied_into_itself() {
+    let repo_dir = repo("nest");
+
+    sh(
+        &repo_dir,
+        "mkdir certs && echo k > certs/a.pem && echo k > certs/b.pem && chmod 000 certs/b.pem && mkdir wt && echo certs > .worktreeinclude",
+    );
+    let _ = copy_includes(&repo_dir, &repo_dir.join("wt"));
+
+    assert!(repo_dir.join("wt/certs/a.pem").is_file());
+    assert!(!repo_dir.join("wt/certs/certs").exists());
+
+    let _ = std::fs::remove_dir_all(repo_dir);
+}
+
+#[test]
+fn an_env_file_in_a_dir_with_an_umlaut_is_included() {
+    let repo_dir = repo("umlaut");
+
+    sh(
+        &repo_dir,
+        "mkdir -p büro && echo x > büro/a.rs && git add büro/a.rs && echo S=1 > büro/.env",
+    );
+
+    assert_eq!(includes(&repo_dir), ["büro/.env"]);
+
+    let _ = std::fs::remove_dir_all(repo_dir);
+}

@@ -146,3 +146,22 @@ fn nested_worktree_of_another_thread_refuses_the_archive() {
     let _ = store::delete(&thread.id);
     let _ = store::delete(&other.id);
 }
+
+/// A delete names what it loses for good; folders a build makes again are 0 risk.
+#[test]
+fn a_delete_names_the_ignored_files_it_loses() {
+    let (base, thread) = thread_on_worktree("risk-delete");
+
+    sh(
+        &base.join("w"),
+        "echo B > .env.local && mkdir -p 'su b' && git init -q 'su b' && git -C 'su b' commit -q --allow-empty -m 1",
+    );
+
+    let lines = delete_risks(&thread.id).unwrap();
+
+    assert!(lines.iter().any(|line| line.contains(".env.local")), "{lines:?}");
+    assert!(lines.iter().any(|line| line.contains("su b")), "{lines:?}");
+    assert_eq!(dir_delete_risks(&base.join("w")).unwrap(), lines);
+
+    let _ = store::delete(&thread.id);
+}

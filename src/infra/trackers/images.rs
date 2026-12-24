@@ -70,12 +70,62 @@ pub(crate) fn download(kind: Kind, repo: &Path, base: &str, urls: &[String], des
 /// URL into FILE: with the token where it goes (`authed`), else (or when that fails) plain.
 fn fetch(kind: Kind, base: &str, url: &str, header: Option<&str>, file: &Path) -> bool {
     if let (Some(authed), Some(header)) = (authed(kind, url, base), header)
-        && super::run::download(&authed, Some(header), file).is_ok()
+        && super::run::download(&authed, Some(header), host_of(&authed), file).is_ok()
     {
         return true;
     }
 
-    super::run::download(url, None, file).is_ok()
+    super::run::download(url, None, host_of(base), file).is_ok()
+}
+
+/// The addresses URL's host has, for curl's `--resolve` (None: 0 pin needed). Anybody can write an issue: Err for
+/// this machine and its local network, which only the tracker's own host OWN may be in.
+pub(super) fn pin(url: &str, own: Option<&str>) -> Result<Option<String>, String> {
+    let host = host_of(url).ok_or("0 host")?;
+    if own == Some(host) {
+        return Ok(None);
+    }
+
+    // curl reads `%31` or a full-width digit in its own way
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.:[]".contains(&byte);
+    if !host.bytes().all(plain) {
+        return Err(format!("{host}: odd host"));
+    }
+
+    let default = if url.starts_with("https://") { 443 } else { 80 };
+    let bare = host.ends_with(']') || !host.contains(':');
+
+    let full = if bare {
+        format!("{host}:{default}")
+    } else {
+        host.to_string()
+    };
+
+    let found: Vec<std::net::SocketAddr> = std::net::ToSocketAddrs::to_socket_addrs(&full)
+        .map_err(|error| format!("{host}: {error}"))?
+        .collect();
+    if found.is_empty() || found.iter().any(crate::infra::sandbox::local_address) {
+        return Err(format!("{host}: a local address"));
+    }
+
+    if host.starts_with('[') {
+        return Ok(None);
+    }
+
+    let addresses: Vec<String> = found
+        .iter()
+        .map(|found| match found.ip() {
+            std::net::IpAddr::V4(ip) => ip.to_string(),
+            std::net::IpAddr::V6(ip) => format!("[{ip}]"),
+        })
+        .collect();
+
+    Ok(Some(format!("{full}:{}", addresses.join(","))))
+}
+
+/// The token for URL goes on to NEXT, where it redirects.
+pub(super) fn keeps_token(url: &str, next: &str) -> bool {
+    next.starts_with("https://") && host_of(url) == host_of(next)
 }
 
 fn header(kind: Kind, repo: &Path, base: &str) -> Option<String> {
@@ -100,17 +150,19 @@ fn gitlab_token(repo: &Path, host: &str) -> Option<String> {
         .find(|token| !token.is_empty())
 }
 
+/// The host of URL as curl reads it: it ends at the path, the query or the fragment. None: a user part, or 0 host.
 fn host_of(url: &str) -> Option<&str> {
-    url.split("//")
-        .nth(1)?
-        .split('/')
+    url.split_once("//")?
+        .1
+        .split(['/', '?', '#', '\\'])
         .next()
-        .filter(|host| !host.is_empty())
+        .filter(|host| !host.is_empty() && !host.contains('@'))
 }
 
 /// The URL that takes the token, None: the token never goes to URL (another host).
 fn authed(kind: Kind, url: &str, base: &str) -> Option<String> {
-    let host = host_of(url).unwrap_or_default();
+    // `http://`: the token would go out in clear text
+    let host = host_of(url).filter(|_| url.starts_with("https://"))?;
 
     let own = match kind {
         Kind::Github => host == "github.com" || host.ends_with(".githubusercontent.com"),

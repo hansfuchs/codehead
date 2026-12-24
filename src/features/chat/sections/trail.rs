@@ -8,7 +8,7 @@ use super::Site;
 use super::body::{Body, place_url};
 use super::edited::short;
 use super::row::{Closed, Verdict, counted, one_line};
-use super::shell::OUTPUT;
+use super::shell::{OUTPUT, trouble};
 use crate::domain::outcome::command::programs;
 use crate::domain::outcome::ended::Ended;
 use crate::domain::outcome::is_scratch;
@@ -45,11 +45,25 @@ fn is_picture(path: &str) -> bool {
     matches!(kind(Path::new(path)), Some(Kind::Image))
 }
 
+/// Why the look CALL failed.
+fn why(call: &Call) -> String {
+    let said = trouble(call.logged());
+    let gone = ["not found", "no such file", "does not exist"];
+
+    if said.is_empty() {
+        "failed".into()
+    } else if gone.iter().any(|words| said.to_lowercase().contains(words)) {
+        "not found".into()
+    } else {
+        said
+    }
+}
+
 /// The steps of CALL, its output on the disk of THREAD.
 fn steps_of(call: &Call, thread: &str) -> Vec<Step> {
     let missing = match call.ended() {
-        Ended::Code(code) if *code > 1 => "not found".to_string(),
-        Ended::Failed => "not found".into(),
+        Ended::Code(code) if *code > 1 => why(call),
+        Ended::Failed => why(call),
         ended => ended.words().filter(|_| !ended.failed()).unwrap_or_default(),
     };
 
@@ -149,7 +163,16 @@ fn hits(call: &Call, thread: &str) -> String {
         .any(|none| call.logged().starts_with(none));
     let count = if empty { 0 } else { call.read(thread).lines };
 
-    counted(count, "hit")
+    counted(count.saturating_sub(usize::from(is_counted(call.logged()))), "hit")
+}
+
+/// OUTPUT starts with the line `Found 12 files`.
+fn is_counted(output: &str) -> bool {
+    let mut words = output.split_whitespace();
+
+    words.next() == Some("Found")
+        && words.next().is_some_and(|count| count.parse::<usize>().is_ok())
+        && words.next().is_some_and(|what| what.starts_with("file"))
 }
 
 /// The lines of a file the agent did not read whole.

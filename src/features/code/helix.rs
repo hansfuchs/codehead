@@ -224,8 +224,10 @@ impl Keyboard {
         let swept = stale
             .iter()
             .filter_map(|stale| stale.since)
-            .flat_map(|since| open.iter().filter(move |name| changed(&self.root.join(name), since)))
-            .map(PathBuf::from)
+            .flat_map(|since| {
+                open.iter()
+                    .flat_map(move |shown| changed_files(&self.root, shown, since))
+            })
             .filter(|name| !is_open(name, &unsaved) && !read.contains(name));
 
         for name in read.iter().cloned().chain(swept) {
@@ -261,6 +263,25 @@ impl Keyboard {
 
         Some(())
     }
+}
+
+/// The files under ROOT that SHOWN, a name off Helix's list, can be and that changed since SINCE.
+fn changed_files(root: &Path, shown: &str, since: SystemTime) -> Vec<PathBuf> {
+    if !shown.contains('…') {
+        let name = PathBuf::from(shown);
+
+        return Vec::from_iter(changed(&root.join(&name), since).then_some(name));
+    }
+
+    // a long name is cut on the screen: every file it can be
+    let args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"];
+
+    crate::infra::git::stdout(root, &args)
+        .unwrap_or_default()
+        .split_terminator('\0')
+        .map(PathBuf::from)
+        .filter(|name| same_file(shown, name) && changed(&root.join(name), since))
+        .collect()
 }
 
 fn changed(file: &Path, since: SystemTime) -> bool {

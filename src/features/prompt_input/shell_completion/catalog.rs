@@ -120,6 +120,11 @@ fn append_fish_entries(
     rows: &mut Vec<(String, String)>,
 ) {
     if shell.fish {
+        if shell.fish_dir != dir {
+            super::forget_fish_rows(shell);
+            shell.fish_dir = dir.to_path_buf();
+        }
+
         if let Some(cached) = shell.fish_rows.get(&ctx.line) {
             rows.clone_from(cached);
         } else {

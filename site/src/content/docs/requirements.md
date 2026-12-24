@@ -89,7 +89,7 @@ A missing tool shows as a `system` notification (`ctrl+n`).
   it. Kimi: rtk writes the project's `AGENTS.md`, so run `rtk init --agent kimi` per project. Install: [rtk-ai/rtk](https://github.com/rtk-ai/rtk).
 - **curl**: side jobs on an OpenAI-compatible server (`api:` settings, see [models](/docs/concepts/models/)).
   Side jobs (classifier, reviewer, commit drafts, `> handoff`, workers) need 0 extra CLI: they
-  run on the 1st installed harness, or on Ollama, LM Studio, vLLM or llama.cpp.
+  run on the lead agent's harness, else the 1st installed one, or on Ollama, LM Studio, vLLM or llama.cpp.
 - **gh**, logged in: pull requests and CI in the changes view (panel `ctrl+.` →
   **ship**); the install script checks each release's build provenance with it too.
 - **glab**, logged in: the GitLab merge requests in the pull request list of the merge tab (the

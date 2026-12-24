@@ -97,14 +97,7 @@ pub(crate) fn ensure_with(id: &str, exe: &Path) -> Result<(), String> {
     let (pid, log) = spawn_host(id, exe)?;
     let start = Instant::now();
 
-    // a remote thread's relay: ssh, a push, the box's host (a provider boots a box first)
-    let moved = super::remote::moved(id);
-
-    let wait = if moved {
-        Duration::from_secs(90)
-    } else {
-        Duration::from_secs(5)
-    };
+    let wait = super::remote::start_max(id).unwrap_or(Duration::from_secs(5));
 
     while start.elapsed() < wait {
         if alive(id) {
@@ -147,7 +140,14 @@ pub(crate) fn start_with(id: &str, exe: &Path) -> Result<(), String> {
 /// The host process of thread ID (detached) and its log file. A remote thread: its relay, the host runs on the box.
 fn spawn_host(id: &str, exe: &Path) -> Result<(u32, std::path::PathBuf), String> {
     super::remote::stamp_tier(id);
-    let role = if super::remote::moved(id) { "relay" } else { "host" };
+
+    let role = if super::remote::moved(id) {
+        "relay"
+    } else {
+        super::auth::keep_box_key(id, None)?;
+        "host"
+    };
+
     let logs = super::logs_dir();
 
     std::fs::create_dir_all(&logs).map_err(|error| error.to_string())?;
@@ -190,7 +190,7 @@ fn send_at(sock: &Path, id: &str, command: &Value, wait: Duration) -> Result<Val
     let mut stream = UnixStream::connect(sock).map_err(|error| format!("host of {id}: {error}"))?;
 
     stream.set_read_timeout(Some(wait)).ok();
-    writeln!(stream, "{}", super::auth::signed(command)).map_err(|error| error.to_string())?;
+    writeln!(stream, "{}", super::auth::signed(id, command)).map_err(|error| error.to_string())?;
     let mut line = String::new();
 
     BufReader::new(&stream)

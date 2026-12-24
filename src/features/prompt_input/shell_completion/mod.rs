@@ -57,7 +57,8 @@ enum Req {
 }
 
 enum Res {
-    Fish(String, Vec<(String, String)>),
+    /// None: fish timed out.
+    Fish(String, PathBuf, Option<Vec<(String, String)>>),
     History(Arc<Vec<String>>),
     Commands(Arc<Vec<String>>),
 }
@@ -80,8 +81,9 @@ pub(crate) struct ShellComp {
     tx: Option<Sender<Req>>,
     res_tx: crate::infra::bus::Tx<Res>,
     rx: Receiver<Res>,
-    /// fish's rows per command line (the last few).
+    /// fish's rows per command line (the last few), for `fish_dir`.
     fish_rows: HashMap<String, Vec<(String, String)>>,
+    fish_dir: PathBuf,
     asked: String,
     pub(crate) catalog: CommandCatalog,
     tasks: Option<(PathBuf, Instant, Vec<Task>)>,
@@ -111,6 +113,7 @@ impl Default for ShellComp {
             res_tx,
             rx,
             fish_rows: HashMap::new(),
+            fish_dir: PathBuf::new(),
             asked: String::new(),
             catalog: crate::features::prompt_input::shell_completion::CommandCatalog {
                 history: None,
@@ -274,6 +277,12 @@ fn stale_shell_comp(shell: &ShellComp, ctx: &Ctx) -> Vec<(String, String)> {
         })
 }
 
+/// fish's rows forgotten: another directory, or a command ran and may have changed what completes.
+fn forget_fish_rows(shell: &mut ShellComp) {
+    shell.fish_rows.clear();
+    shell.asked.clear();
+}
+
 fn open_shell_comp(
     shell: &mut ShellComp,
     input: &TextArea,
@@ -289,7 +298,12 @@ fn open_shell_comp(
             context_of(&text, text.chars().count())
         }
         _ => context(input),
-    }?;
+    };
+
+    let Some(ctx) = ctx else {
+        forget_fish_rows(shell);
+        return None;
+    };
 
     if shell.closed.is_some_and(|at| at != ctx.at) {
         shell.closed = None;

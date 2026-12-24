@@ -1,4 +1,4 @@
-use super::{Frame, IMAGE_REST, ImageKey, Instant, Line, Paragraph, Path, PathBuf, Rect, Span, View, mtime, theme};
+use super::{Frame, IMAGE_REST, ImageKey, Instant, Line, Paragraph, Path, PathBuf, Rect, Span, View, stamp, theme};
 
 impl View {
     /// Draws PATH's image preview, or a line on why there is none yet. False: 0 image preview for PATH.
@@ -86,7 +86,7 @@ fn draw_image_view(view: &mut View, frame: &mut Frame, path: &Path, head: Rect, 
         return false;
     };
 
-    let key: ImageKey = (path.to_path_buf(), mtime(path), body.width, body.height);
+    let key: ImageKey = (path.to_path_buf(), stamp(path), body.width, body.height);
     let shown = view.shown(path);
 
     let line = |info: &str| {

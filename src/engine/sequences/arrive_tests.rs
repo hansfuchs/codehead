@@ -320,3 +320,45 @@ fn stop_past_the_budget_ends_the_run_as_stopped() {
         (true, "stopped")
     );
 }
+
+/// A misspelled fact never holds: the gate asks, the if goes to the owner without an else round.
+#[test]
+fn a_fact_of_a_missing_step_never_holds() {
+    let parsed = |text: &str| {
+        let sequence = parse_sequence("typo", text).unwrap();
+        let nodes = resolve(&sequence, &Library::default());
+
+        (SequenceState::new(&sequence, &Library::default(), 0, 0), nodes)
+    };
+
+    let (mut gate, gate_nodes) = parsed(&SELF_SKIPPING.replace("{ checks = ", "{ chekcs = "));
+    let (mut decider, if_nodes) = parsed(&LOOP.replace("{ review = ", "{ reveiw = "));
+
+    gate.step_done(&gate_nodes, false, false, 1);
+    gate.check_passed(&gate_nodes, 2);
+
+    assert_eq!(gate.arrive(&gate_nodes, 3, &mut Vec::new()), Arrive::Wait(Wait::Gate));
+    assert_eq!(round(&mut decider, &if_nodes, (false, 0)), Arrive::Wait(Wait::Call));
+    assert_eq!(
+        decider.why.as_deref(),
+        Some("review passed?: its `when` names a step that is not there")
+    );
+}
+
+/// The owner moves on from a red check: the if below reads it as held, as after a skip.
+#[test]
+fn an_overridden_check_counts_as_held() {
+    let text = LOOP.replace("{ review = \"pass\" }", "{ checks = \"passed\" }");
+    let sequence = parse_sequence("checked", &text).unwrap();
+    let nodes = resolve(&sequence, &Library::default());
+    let mut state = SequenceState::new(&sequence, &Library::default(), 2, 0);
+
+    state.fails.insert("checks".into(), CHECK_MAX - 1);
+
+    assert_eq!(state.check_failed(&nodes, 1), Err(Wait::CheckMax));
+
+    state.answer(&nodes, "next", 2).unwrap();
+    state.arrive(&nodes, 3, &mut Vec::new());
+
+    assert_eq!(state.node, 4);
+}

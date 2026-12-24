@@ -30,7 +30,11 @@ fn only_an_ended_ship_clears() {
 
     assert!(running(thread));
 
-    end(thread, End::CheckFailed);
+    end(thread, End::CheckFailed("error: x".into()));
+
+    assert_eq!(take_failures(thread).as_deref(), Some("error: x"));
+    assert_eq!(take_failures(thread), None, "once");
+
     clear(thread);
 
     assert!(get(thread).is_none());

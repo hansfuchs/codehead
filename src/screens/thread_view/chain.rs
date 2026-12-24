@@ -42,10 +42,8 @@ impl ChainState {
     pub(super) fn label(&self) -> Option<String> {
         let me = self.members.get(self.at).filter(|_| self.members.len() > 1)?;
         let branch = |member: &Thread| lineage::relation_of(member) == Some(BRANCH);
-        let later = self.members[self.at + 1..]
-            .iter()
-            .filter(|member| !branch(member))
-            .count();
+        let line = |members: &[Thread]| members.iter().filter(|member| !branch(member)).count();
+        let (earlier, later) = (line(&self.members[..self.at]), line(&self.members[self.at + 1..]));
         let branches = self
             .members
             .iter()
@@ -53,8 +51,8 @@ impl ChainState {
             .count();
         let mut parts = Vec::new();
 
-        if self.at > 0 {
-            parts.push(format!("↑ {} earlier", self.at));
+        if earlier > 0 {
+            parts.push(format!("↑ {earlier} earlier"));
         }
 
         if later > 0 {

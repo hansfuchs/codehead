@@ -42,13 +42,24 @@ impl ThreadList {
         let mut rows = base.clone();
 
         if self.has_stats() {
-            let tab = self.stat_tab();
+            let tab = self.shown_tab();
 
             rows.retain(|&i| tab.keeps(Self::section(&self.cards[i])));
             rows.sort_by_key(|&i| Self::section(&self.cards[i]));
         }
 
         super::chains::fold_rows(&self.cards, rows, &base, &self.unfolded)
+    }
+    fn shown_tab(&self) -> super::StatusTab {
+        if self.everywhere() {
+            return super::StatusTab::All;
+        }
+
+        self.stat_tab()
+    }
+    /// The menu's switcher with a typed name: it finds the thread in every repo and status, archived ones too.
+    fn everywhere(&self) -> bool {
+        self.mode == Mode::Switch && !self.filter.text().trim().is_empty()
     }
     pub(crate) fn current(&self) -> Option<&Card> {
         self.visible().get(self.cursor).map(|&i| &self.cards[i])
@@ -116,8 +127,7 @@ fn base_thread_list(state: &ThreadList) -> Vec<usize> {
     let archived = state.view == View::Archived;
     let query = state.filter.text();
 
-    // the menu's switcher: a typed name finds the thread in every repo, archived ones too
-    let everywhere = state.mode == Mode::Switch && !query.trim().is_empty();
+    let everywhere = state.everywhere();
 
     thread_card::filter(&state.cards, &query)
         .into_iter()

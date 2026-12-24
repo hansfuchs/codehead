@@ -10,7 +10,12 @@ impl Merge {
 
         self.assoc_busy = true;
         self.assoc_at = Some(Instant::now());
-        self.spawn(move || Res::Prs(associate(&sources)));
+
+        self.spawn(move || {
+            let (prs, error) = associate(&sources);
+
+            Res::Prs(prs, error)
+        });
     }
 
     /// The message to update the branch of P (behind: a merge; conflicts: a smart resolve).

@@ -61,20 +61,47 @@ pub(super) fn post(url: &str, header: &str, body: &str) -> Result<String, String
     result
 }
 
-/// GET URL into DEST with header HEADER (None: 0 header). Err: the download failed.
-pub(super) fn download(url: &str, header: Option<&str>, dest: &Path) -> Result<(), String> {
+/// Redirects a download follows, at most.
+const REDIRECTS: usize = 5;
+
+/// GET URL into DEST with header HEADER (None: 0 header). Every redirect is checked like URL: 0 local address but
+/// OWN's, 0 token to another host. Err: the download failed.
+pub(super) fn download(url: &str, header: Option<&str>, own: Option<&str>, dest: &Path) -> Result<(), String> {
     if let Some(why) = blocked("curl") {
         return Err(why);
     }
 
+    let mut url = url.to_string();
+    let mut header = header;
+
+    for _ in 0..=REDIRECTS {
+        let next = get(&url, header, super::images::pin(&url, own)?, dest)?;
+        if next.is_empty() {
+            return Ok(());
+        }
+
+        header = header.filter(|_| super::images::keeps_token(&url, &next));
+        url = next;
+    }
+
+    Err("curl: too many redirects".into())
+}
+
+/// 1 GET of URL into DEST: where it redirects (empty: nowhere). PIN: curl's `--resolve`.
+fn get(url: &str, header: Option<&str>, pin: Option<String>, dest: &Path) -> Result<String, String> {
     let file = header.map(header_file).transpose()?;
     let mut command = Command::new("curl");
 
     command
-        .args(["--silent", "--show-error", "--fail", "--location", "--max-time", "60"])
+        .args(["--silent", "--show-error", "--fail", "--globoff", "--max-time", "60"])
+        .args(["--proto", "=http,https", "--write-out", "%{redirect_url}"])
         .args(["--max-filesize", "20000000", "-o"])
         .arg(dest)
         .arg(url);
+
+    if let Some(pin) = pin {
+        command.args(["--resolve", &pin]);
+    }
 
     if let Some(file) = &file {
         command.arg("-H").arg(format!("@{}", file.display()));
@@ -82,7 +109,7 @@ pub(super) fn download(url: &str, header: Option<&str>, dest: &Path) -> Result<(
 
     let result = crate::infra::process::run(command, None, CALL_MAX)
         .map_err(|error| format!("curl: {error}"))
-        .and_then(|finished| finished.text("curl", CALL_MAX).map(|_| ()));
+        .and_then(|finished| finished.text("curl", CALL_MAX));
 
     if let Some(file) = file {
         let _ = std::fs::remove_file(file);

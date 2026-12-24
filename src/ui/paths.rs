@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -203,7 +203,7 @@ impl Paths {
         let entries: Vec<(String, bool)> = if dir == "/" {
             filter(&all, name)
                 .into_iter()
-                .filter(|(name, _)| name.to_lowercase().starts_with(&name.to_lowercase()))
+                .filter(|(entry, _)| entry.to_lowercase().starts_with(&name.to_lowercase()))
                 .collect()
         } else {
             filter(&all, name)
@@ -353,7 +353,9 @@ fn handle_key(paths: &mut Paths, key: KeyEvent, field: &mut TextArea) -> bool {
         return false;
     };
 
-    if !key.modifiers.is_empty() {
+    // a capital letter comes with shift
+    let typed = matches!(key.code, KeyCode::Char(_)) && key.modifiers == KeyModifiers::SHIFT;
+    if !key.modifiers.is_empty() && !typed {
         return false;
     }
 

@@ -84,11 +84,13 @@ fn new_host(thread: &store::Thread, htx: Sender<(String, Out)>) -> Host {
         live: HashMap::new(),
         turn_use: HashMap::new(),
         setup_running: false,
+        checks_running: 0,
         queue: Vec::new(),
         later: Vec::new(),
         subagents: crate::engine::subagents::Tracker::default(),
         sub_scan: Instant::now(),
         held: Vec::new(),
+        carrying: HashMap::new(),
         kid: Kid::default(),
         kids_at: Instant::now(),
         told: HashMap::new(),
@@ -137,7 +139,9 @@ fn restore_host(host: &mut Host, thread: &store::Thread, tx: &Sender<Input>) {
         host.start_pull(thread, tx.clone());
     }
 
+    host.restore_waiting(thread);
     host.kickoff(thread);
+    host.restart_sequence_checks(&thread.agents);
 }
 
 fn receive_inputs(host: &mut Host, rx: &mpsc::Receiver<Input>, tx: &Sender<Input>) {
@@ -158,6 +162,7 @@ fn receive_inputs(host: &mut Host, rx: &mpsc::Receiver<Input>, tx: &Sender<Input
                 host.sequence_check_done(done);
                 host.deliver_later();
             }
+            Ok(Input::Carried(agent)) => host.carried(&agent),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
@@ -234,9 +239,10 @@ fn poll_host(host: &mut Host) -> bool {
     let quiet = !busy
         && !host.subagents.any()
         && !host.setup_running
+        && !host.background_runs()
         && host.asks.is_empty()
         && host.resume.is_empty()
-        && !host.has_kids();
+        && !host.family_waits();
 
     if quiet && newer_build(host) {
         eprintln!(

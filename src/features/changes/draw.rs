@@ -269,7 +269,8 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
     let panel = view.scm.shown;
 
     let (panel_rect, area) = if panel {
-        let panel_width = (area.width / 4).clamp(30, 46);
+        let panel_width = (area.width / 4).clamp(30, 46).min(area.width);
+        let review = (panel_width + 1).min(area.width);
 
         // 0 divider: the panel's solid bg (as the sidebars) ends 1 empty column left of the review
         (
@@ -278,8 +279,8 @@ fn draw_now_view(view: &mut View, frame: &mut Frame, area: Rect) {
                 ..area
             },
             Rect {
-                x: area.x + panel_width + 1,
-                width: area.width - panel_width - 1,
+                x: area.x + review,
+                width: area.width - review,
                 ..area
             },
         )

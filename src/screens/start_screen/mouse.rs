@@ -196,6 +196,8 @@ pub(super) fn mouse_overlays(app: &mut App, event: MouseEvent, at: Position) -> 
         && app.tab == Tab::Sequences
         && app.sub_area.contains(at)
     {
+        app.tabs_focus &= !matches!(event.kind, MouseEventKind::Down(_));
+
         let output = app.sequences_tab.mouse(event);
 
         return {
@@ -209,6 +211,8 @@ pub(super) fn mouse_overlays(app: &mut App, event: MouseEvent, at: Position) -> 
         && app.tab == Tab::Merge
         && app.merge_area.contains(at)
     {
+        app.tabs_focus &= !matches!(event.kind, MouseEventKind::Down(_));
+
         let output = app.merge_tab.mouse(event);
 
         return {

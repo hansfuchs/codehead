@@ -218,19 +218,23 @@ pub(crate) fn parse_opencode(text: &str) -> Vec<Native> {
 
     text.lines()
         .map(|line| {
-            line.trim_start_matches(|character: char| !character.is_alphanumeric())
-                .trim()
+            let row = line.trim_start_matches(|character: char| !character.is_alphanumeric());
+
+            (&line[..line.len() - row.len()], row.trim())
         })
-        .filter(|line| {
+        .filter(|(_, line)| {
             !line.is_empty()
                 && !line.to_lowercase().starts_with("no mcp")
                 && !line.to_lowercase().contains("mcp servers")
         })
-        .filter_map(|line| {
-            let name = line.split_whitespace().next()?.trim_end_matches(':').to_string();
-            let state = state_of(line);
+        .map(|(marks, line)| {
+            let (name, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+            let name = name.trim_end_matches(':').to_string();
 
-            Some(Native {
+            // never the name: `login-docs` is no sign-in
+            let state = state_of(&format!("{marks} {rest}"));
+
+            Native {
                 harness: "opencode".into(),
                 name,
                 source: "config".into(),
@@ -241,7 +245,7 @@ pub(crate) fn parse_opencode(text: &str) -> Vec<Native> {
                     at,
                     ..Default::default()
                 },
-            })
+            }
         })
         .collect()
 }
@@ -322,10 +326,19 @@ pub(crate) fn from_json(name: &str, entry: &Value) -> Server {
         _ => "stdio",
     };
 
-    let headers: std::collections::BTreeMap<String, String> = strs(&entry["headers"])
+    let mut headers: std::collections::BTreeMap<String, String> = strs(&entry["headers"])
         .into_iter()
         .chain(strs(&entry["http_headers"]))
         .collect();
+
+    // codex names env vars in place of values
+    for (header, var) in strs(&entry["env_http_headers"]) {
+        headers.insert(header, format!("${{{var}}}"));
+    }
+
+    if let Some(var) = entry["bearer_token_env_var"].as_str() {
+        headers.insert("Authorization".into(), format!("Bearer ${{{var}}}"));
+    }
 
     Server {
         name: name.to_string(),

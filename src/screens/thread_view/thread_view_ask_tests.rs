@@ -178,7 +178,7 @@ fn a_pending_send_colors_its_mentions() {
 
     view.agents.names = vec![("ada".into(), Color::Rgb(200, 10, 10))];
     view.agents.colors.insert("ada".into(), Color::Rgb(200, 10, 10));
-    view.prompt.pending.push(("@ada go on".into(), Instant::now(), None));
+    view.prompt.pending.push(super::pending::Pending::new("@ada go on"));
     let mut term = Terminal::new(TestBackend::new(60, 20)).unwrap();
 
     term.draw(|frame| view.draw(frame)).unwrap();

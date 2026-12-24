@@ -121,15 +121,11 @@ fn turn_findings(turn: &Turn) -> (Vec<(String, Finding)>, usize) {
         return (Vec::new(), 0);
     }
 
-    let args = [
-        "diff",
-        "-U0",
-        "--no-renames",
-        "--no-ext-diff",
-        "--relative",
-        turn.from,
-        turn.to,
-    ];
+    let mut args = vec!["diff", "-U0", "--no-renames", "--relative"];
+
+    args.extend(crate::infra::git::OWN_DIFF);
+    args.extend([turn.from, turn.to]);
+
     let Ok(diff) = crate::infra::git::run(turn.dir, &args, None, None) else {
         return (Vec::new(), 0);
     };
@@ -240,7 +236,7 @@ fn changed_lines(diff: &str) -> HashMap<String, HashSet<usize>> {
 
     for line in diff.lines() {
         if let Some(name) = line.strip_prefix("+++ ") {
-            path = name.strip_prefix("b/").map(String::from);
+            path = crate::infra::git::header_path(name);
             continue;
         }
 
@@ -275,7 +271,9 @@ fn text_of(dir: &Path, path: &str) -> String {
 fn removed_prose(diff: &str) -> String {
     let lines: Vec<&str> = diff
         .lines()
-        .filter(|line| !line.starts_with("--- a/") && !line.starts_with("--- /dev/null"))
+        .filter(|line| {
+            !line.starts_with("--- a/") && !line.starts_with("--- \"a/") && !line.starts_with("--- /dev/null")
+        })
         .filter_map(|line| line.strip_prefix('-'))
         .map(rules::bare)
         .collect();

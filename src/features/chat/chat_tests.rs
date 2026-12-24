@@ -52,6 +52,20 @@ fn event_of(agent: Option<&str>, kind: Kind) -> Event {
     }
 }
 
+pub(crate) fn turn_end(error: Option<&str>) -> Kind {
+    Kind::TurnEnd {
+        cost: 0.0,
+        input: 0,
+        output: 0,
+        cache_read: 0,
+        cache_write: 0,
+        ctx: 0,
+        window: 0,
+        ms: 1,
+        error: error.map(String::from),
+    }
+}
+
 /// An existing file NAME in a temp dir of test TAG (attachments link only existing files).
 fn attached_file(tag: &str, name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("codehead-attached-{tag}-{}", std::process::id()));

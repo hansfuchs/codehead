@@ -256,8 +256,9 @@ fn append_thread(overview: &mut OverviewRows<'_>, index: usize, thread: &gh::Thr
         append_comment(overview, &panel, position, comment);
     }
 
-    if let Some((Edit::Reply(reply_thread, _), textarea)) = overview.edit
-        && *reply_thread == index
+    if let Some((Edit::Reply(replied), textarea)) = overview.edit
+        && thread.root.kind == gh::Kind::Line
+        && *replied == thread.root.id
     {
         overview.rows.push(Row {
             line: Line::raw(""),
@@ -316,7 +317,9 @@ fn append_comment(overview: &mut OverviewRows<'_>, panel: &Panel, position: usiz
 
     append_comment_head(overview, panel, position, comment, fold);
 
-    if matches!(fold, Some((_, false))) {
+    let editing =
+        matches!(overview.edit, Some((Edit::Change(kind, id), _)) if *kind == comment.kind && *id == comment.id);
+    if matches!(fold, Some((_, false))) && !editing {
         return;
     }
 
@@ -324,8 +327,6 @@ fn append_comment(overview: &mut OverviewRows<'_>, panel: &Panel, position: usiz
         append_place(overview, panel);
         append_hunk(overview, panel);
     }
-
-    let editing = matches!(overview.edit, Some((Edit::Change(edit_thread, edit_position, ..), _)) if *edit_thread == panel.index && *edit_position == position);
 
     if editing {
         append_edit_input(overview);

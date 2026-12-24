@@ -15,6 +15,7 @@ fn tab_with(author: &str) -> ThreadTab {
 
     let mut merge = with(pr());
 
+    merge.thread = true;
     let key = other.pr.clone();
 
     merge.prs.push(key.clone());

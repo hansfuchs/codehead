@@ -242,3 +242,88 @@ fn the_agents_out_of_the_sandbox_round_trip_and_follow_a_rename() {
 
     let _ = delete(&thread.id);
 }
+
+/// A branch starts with 0 sub-threads, waits and marks of its original, and reads the original's long outputs.
+#[test]
+fn a_branch_takes_the_outputs_and_none_of_the_waits() {
+    let mut thread = Thread::new("t", "do it", Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.kids = vec!["kid".into()];
+    thread.resume.insert("ada".into(), 7);
+    thread.waiting = vec![("ada".into(), "later".into())];
+    thread.save().unwrap();
+    std::fs::create_dir_all(outputs::dir(&thread.id)).unwrap();
+    std::fs::write(outputs::dir(&thread.id).join("call1"), "long").unwrap();
+
+    let branch = fork(&thread.id).unwrap();
+
+    assert!(branch.kids.is_empty() && branch.resume.is_empty() && branch.waiting.is_empty());
+    assert_eq!(
+        std::fs::read_to_string(outputs::dir(&branch.id).join("call1")).unwrap(),
+        "long"
+    );
+}
+
+/// A log that cannot be copied leaves 0 half branch in the list.
+#[test]
+fn a_branch_whose_log_fails_is_not_made() {
+    let thread = Thread::new("half branch", "do it", Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.save().unwrap();
+    std::fs::create_dir_all(outputs::dir(&thread.id).join("a-folder")).unwrap();
+
+    assert!(fork(&thread.id).is_err());
+
+    let made = std::fs::read_dir(thread_dir(&thread.id).parent().unwrap())
+        .unwrap()
+        .flatten()
+        .filter_map(|entry| load(entry.file_name().to_str()?))
+        .filter(|record| record.title.contains("half branch"))
+        .count();
+
+    assert_eq!(made, 1);
+}
+
+/// What waits for an agent goes with its new name.
+#[test]
+fn a_rename_moves_the_waits_of_the_agent() {
+    let mut thread = Thread::new("t", "do it", Path::new("/tmp"), vec!["ada".into()]);
+
+    thread.carry.insert("ada".into(), "summary".into());
+    thread.resume.insert("ada".into(), 7);
+    thread.fork = vec!["ada".into()];
+    thread.waiting = vec![("ada".into(), "later".into()), ("bob".into(), "his".into())];
+
+    thread.rename_agent("ada", "eve");
+
+    assert_eq!(thread.carry["eve"], "summary");
+    assert_eq!(thread.resume["eve"], 7);
+    assert_eq!(thread.fork, ["eve"]);
+    assert_eq!(thread.waiting[0].0, "eve");
+    assert_eq!(thread.waiting[1].0, "bob");
+}
+
+/// A cut write (a full disk, a killed host) costs its own event only.
+#[test]
+fn an_event_after_a_cut_line_is_kept() {
+    let thread = Thread::new("cut-line", "", Path::new("/r"), Vec::new());
+    let event = |text: &str| Event::new(None, Kind::Text { text: text.into() });
+
+    thread.save().unwrap();
+    append(&thread.id, &event("first")).unwrap();
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(events_path(&thread.id))
+        .unwrap();
+
+    std::io::Write::write_all(&mut file, b"{\"ts\":1,\"ki").unwrap();
+    append(&thread.id, &event("after")).unwrap();
+
+    let log = std::fs::read_to_string(events_path(&thread.id)).unwrap();
+    let whole = log
+        .lines()
+        .filter(|line| serde_json::from_str::<Event>(line).is_ok())
+        .count();
+
+    assert_eq!((log.lines().count(), whole), (3, 2));
+}

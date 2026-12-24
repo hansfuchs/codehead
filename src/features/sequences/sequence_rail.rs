@@ -371,7 +371,7 @@ fn put_char(
         style
     };
 
-    buf[(*x, y)].set_symbol(&ch.to_string()).set_style(style);
+    buf[(*x, y)].set_symbol(&printable(ch)).set_style(style);
     *x += char_w.max(1);
 
     ControlFlow::Continue(())
@@ -438,9 +438,14 @@ fn draw_arc_label(buf: &mut Buffer, area: Rect, arc: &Arc, ax: u16, arcs_w: u16,
             break;
         }
 
-        buf[(x, y)].set_symbol(&ch.to_string()).set_style(style);
+        buf[(x, y)].set_symbol(&printable(ch)).set_style(style);
         x += ch.width().unwrap_or(1).max(1) as u16;
     }
+}
+
+/// CH as a cell's symbol, a control character blank: a cell goes to the terminal as is, a repo's label with it.
+fn printable(ch: char) -> String {
+    if ch.is_control() { " ".into() } else { ch.to_string() }
 }
 
 fn crossing_symbol(symbol: &str) -> &'static str {

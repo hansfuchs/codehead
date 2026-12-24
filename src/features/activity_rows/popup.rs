@@ -37,3 +37,13 @@ pub(super) fn truncate(text: String, width: usize) -> String {
         text
     }
 }
+
+/// SCROLL so that the lines START to END show in POPUP (borders included), as drawn last.
+pub(super) fn reveal(scroll: &mut usize, popup: Rect, start: usize, end: usize) {
+    let height = usize::from(popup.height.saturating_sub(2));
+    if height == 0 {
+        return;
+    }
+
+    *scroll = (*scroll).max(end.saturating_sub(height)).min(start);
+}

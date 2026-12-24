@@ -6,6 +6,7 @@ fn history_files_parse() {
         fish("- cmd: ls -la\n  when: 1\n- cmd: echo a\\nb\n"),
         vec!["ls -la", "echo a\nb"]
     );
+    assert_eq!(fish("- cmd: printf 'a\\\\nb'\n"), vec!["printf 'a\\nb'"]);
     assert_eq!(
         zsh_lines(": 1700000000:0;git status\nplain\n: 1:0;for x in 1\\\ndo\n"),
         vec!["git status", "plain", "for x in 1\ndo"]

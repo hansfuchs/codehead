@@ -267,7 +267,7 @@ impl App {
             return true;
         }
 
-        if self.sidebar_mouse(event, at, down) {
+        if self.code_form.agents && self.sidebar_mouse(event, at, down) {
             self.compose.field = Field::Agents;
             return true;
         }

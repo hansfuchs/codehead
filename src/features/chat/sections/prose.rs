@@ -56,17 +56,15 @@ pub(super) fn draw(body: &mut Body<'_, '_>, part: usize, file: &FileDiff) -> boo
     true
 }
 
-/// The text of 1 side of FILE: the lines not of kind BUT (the old side: all but the added ones).
+/// The text of 1 side of FILE, 1 blank line between its hunks: the lines not of kind BUT (the old side: all but the added ones).
 fn text_without(file: &FileDiff, but: Kind) -> String {
-    let lines: Vec<&str> = file
-        .hunks
-        .iter()
-        .flat_map(|hunk| &hunk.lines)
-        .filter(|line| line.kind != but)
-        .map(|line| line.text.as_str())
-        .collect();
+    let of_hunk = |hunk: &crate::domain::changes::Hunk| {
+        let lines = hunk.lines.iter().filter(|line| line.kind != but);
 
-    lines.join("\n")
+        lines.map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
+    };
+
+    file.hunks.iter().map(of_hunk).collect::<Vec<_>>().join("\n\n")
 }
 
 /// The paragraphs of TEXT; a code block and a front matter stay whole.
@@ -116,8 +114,11 @@ fn edits(old: &[String], new: &[String]) -> Vec<Edit> {
             });
         }
 
-        if let Some(block) = new.get(next_new).filter(|block| block.starts_with('#')) {
-            under.clone_from(block);
+        // a renamed or new heading is what comes after it too, like a heading both sides have
+        let passed = &new[at_new..new.len().min(next_new + 1)];
+
+        if let Some(heading) = passed.iter().rfind(|block| block.starts_with('#')) {
+            under.clone_from(heading);
         }
 
         (at_old, at_new) = (next_old + 1, next_new + 1);

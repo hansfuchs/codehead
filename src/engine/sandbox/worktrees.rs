@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Linked {
     pub git_dir: PathBuf,
-    pub checkout: PathBuf,
+    /// None: gone (a locked worktree on an absent drive), or a pointer to a dir that is no checkout of this git dir.
+    pub checkout: Option<PathBuf>,
 }
 
 /// What stays read only in a linked worktree's git dir: it names programs, the branch, the git dir or the checkout.
@@ -43,13 +44,30 @@ pub(super) fn linked(common: &Path) -> Vec<Linked> {
         .flatten()
         .filter_map(|entry| {
             let git_dir = entry.path();
-            let pointer = std::fs::read_to_string(git_dir.join("gitdir")).ok()?;
-            let pointer = Path::new(pointer.trim());
-            let checkout = pointer.parent()?.to_path_buf();
+            let pointer = pointer(&git_dir)?;
+            let checkout = checkout_of(&git_dir);
 
-            (!stale(&git_dir, pointer)).then_some(Linked { git_dir, checkout })
+            (!stale(&git_dir, &pointer)).then_some(Linked { git_dir, checkout })
         })
         .collect()
+}
+
+/// The `.git` file the worktree's `GIT_DIR` names (a relative one: from `GIT_DIR`).
+fn pointer(git_dir: &Path) -> Option<PathBuf> {
+    let named = std::fs::read_to_string(git_dir.join("gitdir")).ok()?;
+
+    Some(git_dir.join(named.trim()))
+}
+
+/// The checkout of the worktree's `GIT_DIR`, only when its `.git` file names `GIT_DIR` back.
+///
+/// `worktrees/` is written by agents: a forged `gitdir` could name $HOME or another repo, writable from then on.
+pub(super) fn checkout_of(git_dir: &Path) -> Option<PathBuf> {
+    let checkout = pointer(git_dir)?.parent()?.canonicalize().ok()?;
+    let marker = checkout.join(".git");
+    let file = marker.symlink_metadata().is_ok_and(|meta| meta.is_file());
+
+    (file && super::git::pointed(&marker) == git_dir.canonicalize().ok()).then_some(checkout)
 }
 
 /// `git worktree prune` deletes DIR (POINTER is gone, 0 `locked` file): a guard there would fail the prune.
@@ -81,7 +99,7 @@ pub(super) fn reach(
     own: &[PathBuf],
     checkout_guards: &dyn Fn(&Path) -> Vec<PathBuf>,
 ) -> Reach {
-    let checkouts: Vec<PathBuf> = peers.iter().map(|peer| peer.checkout.clone()).collect();
+    let checkouts: Vec<PathBuf> = peers.iter().filter_map(|peer| peer.checkout.clone()).collect();
     let known: Vec<PathBuf> = checkouts.iter().chain(own).cloned().collect();
     let mut protect: Vec<PathBuf> = peers
         .iter()
@@ -108,10 +126,7 @@ pub(super) fn ready(git_dirs: &[PathBuf], checkouts: &[PathBuf]) -> Vec<Linked> 
 
     super::git::ensure_guarded(&own, &[]);
 
-    for repo in checkouts
-        .iter()
-        .filter_map(|dir| crate::domain::threads::repo_root(dir))
-    {
+    for repo in checkouts.iter().filter_map(|dir| super::git::repo_root(dir)) {
         let _ = std::fs::create_dir_all(crate::domain::threads::worktrees_dir(&repo));
     }
 

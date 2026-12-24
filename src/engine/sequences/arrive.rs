@@ -105,10 +105,11 @@ impl SequenceState {
             return false;
         };
 
-        let held = branch
-            .when
-            .iter()
-            .all(|(j, want)| self.facts.get(&nodes[*j].id) == Some(want));
+        let held = branch.whole
+            && branch
+                .when
+                .iter()
+                .all(|(j, want)| self.facts.get(&nodes[*j].id) == Some(want));
         if !held {
             return false;
         }
@@ -199,6 +200,7 @@ impl SequenceState {
             }
             ("again", None) => Err("this if has 0 else: next".into()),
             ("next", _) => {
+                self.rounds.remove(&node.id);
                 self.leave(nodes, "yes · overridden by the owner", now);
                 Ok(yes(nodes, &branch, now, self))
             }
@@ -232,6 +234,7 @@ impl SequenceState {
             "stop" => {
                 self.leave(nodes, "stopped", now);
                 self.finished = true;
+                self.checking = false;
                 Ok(Moved::Finished)
             }
             other => {
@@ -246,23 +249,14 @@ impl SequenceState {
 fn decide(nodes: &[Resolved], node: &Resolved, now: u64, log: &mut Vec<String>, state: &mut SequenceState) {
     let branch = node.branch.clone().unwrap_or_default();
     let fact = |j: &usize| state.facts.get(&nodes[*j].id).map(String::as_str);
-    let held = branch
-        .when
-        .iter()
-        .all(|(j, want)| fact(j).is_some_and(|got| got == want || got == "skipped"));
-    let skipped: Vec<&str> = branch
-        .when
-        .iter()
-        .filter(|(j, _)| fact(j) == Some("skipped"))
-        .map(|(j, _)| nodes[*j].id.as_str())
-        .collect();
+    let held = branch.whole
+        && branch
+            .when
+            .iter()
+            .all(|(j, want)| fact(j).is_some_and(|got| got == want || got == "skipped"));
 
     if held {
-        let skipped = if skipped.is_empty() {
-            String::new()
-        } else {
-            format!(" · {}: skipped by the owner", skipped.join(", "))
-        };
+        let skipped = skipped_line(nodes, &branch, state);
 
         log.push(format!("◇ {}: yes{skipped}", node.title));
         state.rounds.remove(&node.id);
@@ -276,7 +270,7 @@ fn decide(nodes: &[Resolved], node: &Resolved, now: u64, log: &mut Vec<String>, 
     let facts = facts_line(nodes, &branch, state);
 
     match branch.otherwise {
-        Some((to, max)) if round < max && stalled.is_none() => {
+        Some((to, max)) if branch.whole && round < max && stalled.is_none() => {
             log.push(format!(
                 "◇ {}: else · {facts} · round {}/{max} → {}",
                 node.title,
@@ -290,19 +284,37 @@ fn decide(nodes: &[Resolved], node: &Resolved, now: u64, log: &mut Vec<String>, 
         }
         otherwise => {
             let why = match (stalled, otherwise) {
+                _ if !branch.whole => "its `when` names a step that is not there".into(),
                 (Some(stalled), _) => stalled,
                 (None, Some((_, max))) if round > max => format!("after {round} rounds (max {max})"),
                 (None, Some((_, max))) => format!("after {round}/{max} rounds"),
                 (None, None) => "0 else".into(),
             };
 
-            let why = format!("{}: {facts} · {why}", node.title);
+            let why = if facts.is_empty() {
+                format!("{}: {why}", node.title)
+            } else {
+                format!("{}: {facts} · {why}", node.title)
+            };
 
             log.push(format!("◇ {why} · the owner's call"));
             state.why = Some(why);
             state.hold(Wait::Call, now);
         }
     }
+}
+
+/// The facts of BRANCH that hold only by the owner's skip.
+fn skipped_line(nodes: &[Resolved], branch: &Branch, state: &SequenceState) -> String {
+    let ids = branch.when.iter().map(|(j, _)| nodes[*j].id.as_str());
+    let skipped: Vec<&str> = ids
+        .filter(|id| state.facts.get(*id).is_some_and(|fact| fact == "skipped"))
+        .collect();
+    if skipped.is_empty() {
+        return String::new();
+    }
+
+    format!(" · {}: skipped by the owner", skipped.join(", "))
 }
 
 /// The facts BRANCH reads, as they are: "review fail (2 blocking) · checks passed".

@@ -60,9 +60,11 @@ fn a_pinned_worktree_switches_back_detached_and_rebase_pass_repo_hooks_run() {
     assert!(gitdir.join("pre-commit-ran").exists());
 
     // a relative `core.hooksPath`: the main checkout's hook, never the agent's copy in the worktree
-    assert_eq!(
-        std::fs::read_link(gitdir.join("codehead-hooks/pre-commit")).unwrap(),
-        base.join("r/.hooks/pre-commit")
+    let pinned = std::fs::read_to_string(gitdir.join("codehead-hooks/pre-commit")).unwrap();
+
+    assert!(
+        pinned.contains(&format!("exec '{}'", base.join("r/.hooks/pre-commit").display())),
+        "{pinned}"
     );
 
     pin(&base.join("r"), "other").unwrap();
@@ -102,4 +104,28 @@ fn held_switches_a_sandboxed_worktree_back() {
     let back = held_with(&["switch", "-q", "feat"]);
 
     assert_eq!((detached, back, branch()), (0, 0, "feat".to_string()));
+}
+
+/// `git clone --bare` with worktrees: a pin of 1 leaves the others and the bare repo as they work.
+#[test]
+fn a_pin_in_a_bare_repo_keeps_each_worktree_working() {
+    let base = crate::infra::fixture::temp_dir("branchpin-bare")
+        .canonicalize()
+        .unwrap();
+
+    crate::infra::fixture::sh(
+        &base,
+        "git init -q -b main r && git -C r commit -q --allow-empty -m a && git clone -q --bare r b.git \
+         && git -C b.git worktree add -q -b one ../one && git -C b.git worktree add -q -b two ../two",
+    );
+    pin(&base.join("one"), "one").unwrap();
+
+    let answer = |dir: &str, args: &[&str]| git(&base.join(dir), args).1.trim().to_string();
+
+    for dir in ["one", "two"] {
+        assert_eq!(answer(dir, &["rev-parse", "--is-inside-work-tree"]), "true", "{dir}");
+        assert!(git(&base.join(dir), &["status"]).0, "{dir}");
+    }
+
+    assert_eq!(answer("b.git", &["rev-parse", "--is-bare-repository"]), "true");
 }

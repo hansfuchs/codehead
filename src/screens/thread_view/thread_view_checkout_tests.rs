@@ -112,8 +112,23 @@ fn changes_follow_the_worktree_an_agent_moved_the_work_to_until_the_owner_picks(
 
     assert_eq!(view.panes.changes.dir(), repo.as_path());
 
-    // a thread in its own worktree, an agent edit in the main checkout: the worktree stays
-    let mut thread = store::Thread::new("own worktree", "task", &repo, vec!["ada".into()]);
+    // an earlier checkout comes or goes: the pick is its dir, not its number
+    view.pick_checkout(1);
+    view.checkout_state.checkouts.insert(0, root.clone());
+    view.checkout_state.checkout = 2;
+    view.load_checkouts();
+
+    assert_eq!(view.checkout_state.checkout, 1);
+    assert_eq!(view.panes.changes.dir(), work_tree.as_path());
+
+    assert_own_worktree_stays(&repo, &work_tree);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A thread in its own worktree, an agent edit in the main checkout: the worktree stays.
+fn assert_own_worktree_stays(repo: &Path, work_tree: &Path) {
+    let mut thread = store::Thread::new("own worktree", "task", repo, vec!["ada".into()]);
 
     thread.worktree = Some(work_tree.display().to_string());
     thread.checkouts.push(store::Checkout {
@@ -124,17 +139,11 @@ fn changes_follow_the_worktree_an_agent_moved_the_work_to_until_the_owner_picks(
     std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
     thread.save().unwrap();
     let (tx, _rx) = crate::infra::bus::channel();
-    let mut view = View::new(&thread.id, &work_tree, "own worktree", tx);
+    let mut view = View::new(&thread.id, work_tree, "own worktree", tx);
 
     view.load_checkouts();
 
-    assert_eq!(
-        view.panes.changes.dir(),
-        work_tree.as_path(),
-        "the thread's own worktree"
-    );
-
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(view.panes.changes.dir(), work_tree, "the thread's own worktree");
 }
 
 #[test]
@@ -205,4 +214,59 @@ fn wait_for_screen(view: &mut View, pat: &str) -> String {
     }
 
     panic!("0 {pat}: {}", screen(view).join("\n"));
+}
+
+#[test]
+fn a_typed_commit_message_survives_a_checkout_switch() {
+    let _g = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let root = crate::infra::fixture::temp_dir("checkout-message");
+    let (repo, work_tree) = (root.join("app"), root.join("app-feat"));
+
+    std::fs::create_dir_all(&repo).unwrap();
+    crate::infra::fixture::sh(
+        &repo,
+        "git init -q && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init && git worktree add -q -b feat ../app-feat",
+    );
+
+    let mut thread = store::Thread::new("message", "task", &repo, vec!["ada".into()]);
+
+    thread.checkouts_pruned = true;
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new(&thread.id, &repo, "message", tx);
+
+    view.load_checkouts();
+    view.panes.pane = Pane::Changes;
+    view.panes.changes.focus_panel(true);
+    view.key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
+
+    typed_text(&mut view, "feat: x");
+
+    assert!(view.panes.changes.typing());
+
+    // an agent moves to its worktree while the owner types: the pane stays
+    store::update(&thread.id, |stored| {
+        stored.checkouts.push(store::Checkout {
+            dir: work_tree.display().to_string(),
+            branch: Some("feat".into()),
+        });
+    })
+    .unwrap();
+
+    view.load_checkouts();
+
+    assert_eq!(view.panes.changes.dir(), repo.as_path());
+
+    view.pick_checkout(1);
+
+    assert_eq!(view.panes.changes.dir(), work_tree.as_path());
+
+    view.pick_checkout(0);
+
+    assert!(screen(&mut view).join("\n").contains("feat: x"));
+
+    let _ = std::fs::remove_dir_all(&root);
 }

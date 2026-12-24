@@ -7,6 +7,12 @@ use crate::features::chat::run::Call;
 /// The fact of RUN's running call (as `mostly takes 52s`) and when it turns into `longer than usual, …`.
 pub(super) fn of(site: &Site<'_>, run: &Run) -> Option<(String, u64)> {
     let call = run.calls.iter().find(|call| call.running())?;
+
+    // other tools have 0 command to compare
+    if call.command().is_empty() {
+        return None;
+    }
+
     let elapsed = crate::engine::now_ms().saturating_sub(call.start);
     let (fact, late) = pace(&took_before(site, call), elapsed)?;
 

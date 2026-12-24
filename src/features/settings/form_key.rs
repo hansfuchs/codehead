@@ -101,7 +101,8 @@ impl Form {
 
     /// Enter on the focused row: its input, or its page.
     pub(super) fn activate(&mut self) {
-        if self.specs.is_empty() {
+        // "changed only" with 0 changed settings: no row to open
+        if !self.visible().contains(&self.focus) {
             return;
         }
 
@@ -120,6 +121,7 @@ impl Form {
             // a list: its entries go 1 by 1 (d d on its page), never all with 1 key
             KeyCode::Char('d' | 'D') if self.kind().entries().is_none() && !self.specs.is_empty() => {
                 self.set(self.focus, "");
+                self.focus_input();
             }
             _ => {}
         }

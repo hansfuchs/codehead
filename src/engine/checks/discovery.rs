@@ -220,9 +220,13 @@ fn ci_commands(dir: &Path, found: &mut Vec<Candidate>) {
 
         let source = file.strip_prefix(dir).unwrap_or(&file).display().to_string();
 
-        let commands = text.lines().filter_map(ci_command);
+        let commands = if source == ".gitlab-ci.yml" {
+            gitlab_commands(&text)
+        } else {
+            text.lines().filter_map(ci_command).collect()
+        };
 
-        found.extend(commands.filter_map(|command| {
+        found.extend(commands.into_iter().filter_map(|command| {
             ci_kind(command).map(|kind| Candidate {
                 kind,
                 command: command.to_string(),
@@ -234,14 +238,34 @@ fn ci_commands(dir: &Path, found: &mut Vec<Candidate>) {
 
 fn ci_command(line: &str) -> Option<&str> {
     let line = line.trim_start().trim_start_matches("- ").trim_start();
-    let command = line.strip_prefix("run:").map_or(line, str::trim);
+    let command = line.strip_prefix("run:")?.trim();
 
-    let plain = !command.is_empty()
+    plain(command).then_some(command)
+}
+
+/// The `- cmd` lines under each `script:` of a `.gitlab-ci.yml` TEXT.
+fn gitlab_commands(text: &str) -> Vec<&str> {
+    let mut script = false;
+    let mut commands = Vec::new();
+
+    for line in text.lines().map(str::trim) {
+        if let Some(command) = line.strip_prefix("- ").map(str::trim) {
+            commands.extend((script && plain(command)).then_some(command));
+        } else if !line.is_empty() && !line.starts_with('#') {
+            script = line == "script:";
+        }
+    }
+
+    commands
+}
+
+/// COMMAND runs outside CI as it stands: 0 YAML around it, 0 `${{ … }}`.
+fn plain(command: &str) -> bool {
+    !command.is_empty()
         && !command.starts_with(['|', '>', '$', '#', '"', '\''])
         && !command.contains(": ")
-        && !command.ends_with(':');
-
-    (plain && line.starts_with("run:")).then_some(command)
+        && !command.contains("${{")
+        && !command.ends_with(':')
 }
 
 fn ci_kind(command: &str) -> Option<Kind> {
@@ -251,8 +275,17 @@ fn ci_kind(command: &str) -> Option<Kind> {
 
     CI_WORDS
         .into_iter()
-        .find(|(_, words)| words.iter().any(|word| command.contains(word)))
+        .find(|(_, words)| words.iter().any(|word| has_word(command, word)))
         .map(|(kind, _)| kind)
+}
+
+/// WORD stands in COMMAND on its own: `test` is not in `latest`.
+fn has_word(command: &str, word: &str) -> bool {
+    let inside = |letter: char| letter.is_alphanumeric() || letter == '_';
+
+    command
+        .match_indices(word)
+        .any(|(at, _)| !command[..at].ends_with(inside) && !command[at + word.len()..].starts_with(inside))
 }
 
 fn cargo_defaults(dir: &Path, found: &mut Vec<Candidate>) {

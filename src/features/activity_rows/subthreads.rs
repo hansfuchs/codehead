@@ -59,8 +59,8 @@ pub(crate) struct SubThreads {
     popup: Rect,
     hover: bool,
     reader: SubthreadReads,
-    /// A 1st d: a 2nd d stops the selected sub-thread.
-    armed: bool,
+    /// The sub-thread of a 1st d: a 2nd d on it stops it.
+    armed: Option<String>,
 }
 
 /// The 1st non-empty line of TEXT, cut to MAX chars.
@@ -138,13 +138,14 @@ fn read(main: &str) -> Vec<Kid> {
 
 /// An ask (permission, question) of EVENTS waits for its answer.
 pub(crate) fn asking(events: &[store::Event]) -> bool {
-    let mut open: Vec<&str> = Vec::new();
+    let mut open: Vec<(&Option<String>, &str)> = Vec::new();
 
     for event in events {
         match &event.kind {
-            Kind::Ask { id, .. } => open.push(id),
-            Kind::Answer { id, .. } => open.retain(|open_id| open_id != id),
-            Kind::TurnEnd { .. } => open.clear(),
+            Kind::Ask { id, .. } => open.push((&event.agent, id)),
+            Kind::Answer { id, .. } => open.retain(|(_, open_id)| open_id != id),
+            // an agent that waits for its answer asks on while another one ends its turn
+            Kind::TurnEnd { .. } => open.retain(|(agent, _)| **agent != event.agent),
             _ => {}
         }
     }
@@ -281,6 +282,21 @@ fn tick_sub_threads(subthreads: &mut SubThreads, main: &str) -> bool {
     changed
 }
 
+fn reveal_selected(subthreads: &mut SubThreads) {
+    let mut start = 0;
+
+    for kid in &subthreads.kids {
+        let end = start + 1 + kid.steps.len().max(1);
+
+        if subthreads.selected.as_ref() == Some(&kid.id) {
+            super::popup::reveal(&mut subthreads.scroll, subthreads.popup, start, end);
+            return;
+        }
+
+        start = end + 1;
+    }
+}
+
 fn key_sub_threads(subthreads: &mut SubThreads, key: KeyEvent) -> Option<Act> {
     if !subthreads.open {
         return None;
@@ -290,29 +306,37 @@ fn key_sub_threads(subthreads: &mut SubThreads, key: KeyEvent) -> Option<Act> {
         .current()
         .and_then(|current| subthreads.kids.iter().position(|kid| kid.id == current.id))
         .unwrap_or(0);
-    let armed = std::mem::take(&mut subthreads.armed);
+    let current = subthreads.current().map(|kid| kid.id.clone());
+    let armed = subthreads.armed.take();
 
     match key.code {
+        KeyCode::Esc => subthreads.open = false,
         KeyCode::Up => {
             subthreads.selected = subthreads.kids.get(at.saturating_sub(1)).map(|kid| kid.id.clone());
+            reveal_selected(subthreads);
         }
         KeyCode::Down => {
             subthreads.selected = subthreads
                 .kids
                 .get((at + 1).min(subthreads.kids.len().saturating_sub(1)))
                 .map(|kid| kid.id.clone());
+            reveal_selected(subthreads);
         }
         KeyCode::PageDown => subthreads.scroll += 5,
         KeyCode::PageUp => subthreads.scroll = subthreads.scroll.saturating_sub(5),
         // d d: stop the selected sub-thread
-        KeyCode::Char('d') if key.modifiers.is_empty() && armed => {
-            return Some(subthreads.current().map_or(Act::None, |kid| Act::Stop(kid.id.clone())));
+        KeyCode::Char('d') if key.modifiers.is_empty() && armed.is_some() && armed == current => {
+            return current.map(Act::Stop);
         }
-        KeyCode::Char('d') if key.modifiers.is_empty() => subthreads.armed = true,
+        KeyCode::Char('d') if key.modifiers.is_empty() => subthreads.armed = current,
         KeyCode::Enter => {
             return Some(subthreads.current().map_or(Act::None, |kid| Act::Open(kid.id.clone())));
         }
-        _ => subthreads.open = false,
+        // another key: the box closes, the key goes on (0 swallowed key)
+        _ => {
+            subthreads.open = false;
+            return None;
+        }
     }
 
     Some(Act::None)
@@ -467,7 +491,7 @@ fn render_sub_threads(subthreads: &mut SubThreads, frame: &mut Frame, area: Rect
     let hint = [
         " ↑↓: select · enter: open · d d: stop · esc: close ",
         " d again: stop the sub-thread · another key: no ",
-    ][usize::from(subthreads.armed)];
+    ][usize::from(subthreads.armed.is_some())];
 
     let inner = super::popup::draw_frame(frame, popup_area, " sub-threads ", hint);
     let lines = subthreads.lines(inner.width.max(1) as usize);

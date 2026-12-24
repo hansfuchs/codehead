@@ -49,3 +49,13 @@ fn what_came_from_git_is_not_an_edit() {
 
     assert!(rows[0].starts_with("▸ took  3 commits"), "{rows:?}");
 }
+
+#[test]
+fn a_merge_names_what_it_merged() {
+    let of = |command: &str| super::programs(command).first().and_then(super::source);
+
+    assert_eq!(of("git merge --no-ff feat -m 'Merge it'").as_deref(), Some("feat"));
+    assert_eq!(of("git merge -m 'Merge it' feat").as_deref(), Some("feat"));
+    assert_eq!(of("git -C dir pull"), None);
+    assert_eq!(of("git pull origin main").as_deref(), Some("main"));
+}

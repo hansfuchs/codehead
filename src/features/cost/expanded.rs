@@ -39,7 +39,8 @@ fn thread_lines(snapshot: &Snap, now: u64, width: usize) -> Vec<Line<'static>> {
     );
     let total = format!("${:.2} · {} tok", snapshot.cost, human(input + output));
     let title = crate::ui::thread_card::fit(&snapshot.title, width.saturating_sub(total.chars().count() + 2));
-    let gap = width.saturating_sub(title.chars().count() + total.chars().count());
+    let title_width = unicode_width::UnicodeWidthStr::width(title.as_str());
+    let gap = width.saturating_sub(title_width + total.chars().count());
     let hit = (cache_read * 100).checked_div(input + cache_read).unwrap_or(0);
 
     let per_turn = if turns > 0 {

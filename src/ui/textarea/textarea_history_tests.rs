@@ -121,3 +121,18 @@ fn load_text_is_1_undo_step() {
 
     assert_eq!(input.text(), "draft");
 }
+
+#[test]
+fn typing_over_a_selection_of_all_is_its_own_step() {
+    let mut input = TextArea::new(false, "");
+
+    for character in "hello world".chars() {
+        input.key(KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE));
+    }
+
+    input.select_all();
+    input.key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+    input.key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
+
+    assert_eq!(input.text(), "hello world");
+}

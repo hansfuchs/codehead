@@ -68,7 +68,8 @@ fn paint(target: &mut ratatui::buffer::Cell, cell: &Cell, colors: &Colors) {
         return;
     }
 
-    let mut symbol = String::from(if cell.c == '\0' { ' ' } else { cell.c });
+    // a tab is kept in its 1st cell: sent on, it would move the real cursor
+    let mut symbol = String::from(if cell.c.is_control() { ' ' } else { cell.c });
 
     symbol.extend(cell.zerowidth().unwrap_or_default());
     target.set_symbol(&symbol);

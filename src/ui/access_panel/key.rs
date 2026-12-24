@@ -138,6 +138,15 @@ fn next_template(template: Template, forward: bool) -> Template {
     all[(at + step) % all.len()]
 }
 
+impl Panel {
+    /// TEXT pasted into the open path input.
+    pub(crate) fn paste(&mut self, text: &str) {
+        if let Some(input) = self.adding.as_mut() {
+            input.insert(text);
+        }
+    }
+}
+
 fn adding_key(panel: &mut Panel, key: KeyEvent) -> Pick {
     match key.code {
         KeyCode::Esc => {

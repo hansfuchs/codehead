@@ -201,3 +201,67 @@ fn agent_colors_are_dark_on_a_light_scheme() {
         assert!(red.max(green).max(blue) < 128, "{name}");
     }
 }
+
+fn spec(name: &str, harness: &str) -> Spec {
+    Spec {
+        name: name.into(),
+        harness: harness.into(),
+        color: None,
+        mode: MODES[0].into(),
+        prompt: String::new(),
+        mcp: Vec::new(),
+        space: None,
+    }
+}
+
+/// A file codehead cannot read is the owner's text: 0 agent of its name is written over it.
+#[test]
+fn a_new_agent_never_replaces_a_broken_file() {
+    let file = roster::agents_dir().join("brokenfile.toml");
+
+    std::fs::create_dir_all(roster::agents_dir()).unwrap();
+    std::fs::write(&file, "name = \"brokenfile\nmode").unwrap();
+
+    let refused = create(&spec("brokenfile", "claude")).unwrap_err();
+
+    assert!(refused.contains("cannot read"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "name = \"brokenfile\nmode");
+
+    let _ = std::fs::remove_file(&file);
+}
+
+/// A refused harness leaves the name as it was.
+#[test]
+fn a_refused_edit_renames_nothing() {
+    let agent = roster::Agent {
+        name: "keepname".into(),
+        harness: "claude".into(),
+        ..Default::default()
+    };
+
+    roster::save(&agent).unwrap();
+    let refused = edit(
+        &from_roster(&agent, &HashMap::new(), &[]),
+        &spec("othername", "nosuchharness"),
+    );
+
+    assert!(refused.is_err());
+    assert!(roster::get("keepname").is_some());
+    assert!(roster::get("othername").is_none());
+
+    let _ = std::fs::remove_file(roster::agents_dir().join("keepname.toml"));
+}
+
+/// Claude's settings as a link into dotfiles: the target is written, the link stays.
+#[test]
+fn effort_writes_through_a_link() {
+    let dir = crate::infra::fixture::temp_dir("effort-link");
+    let (target, link) = (dir.join("dotfiles.json"), dir.join("settings.json"));
+
+    std::fs::write(&target, "{}").unwrap();
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    set_effort_in(&link, Some("high")).unwrap();
+
+    assert!(link.symlink_metadata().unwrap().file_type().is_symlink());
+    assert!(std::fs::read_to_string(&target).unwrap().contains("high"));
+}

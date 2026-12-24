@@ -31,8 +31,8 @@ fn config_states_of_the_file_win_and_name_the_phase_before() {
     let states = Config::parse(text).unwrap().states();
 
     assert_eq!(states.name(Phase::Started), "doing");
-    assert_eq!(states.before(Phase::Review), "doing");
-    assert_eq!(states.before(Phase::Done), "review");
+    assert_eq!(states.before(Phase::Review), ["doing"]);
+    assert_eq!(states.before(Phase::Done), ["doing", "review"]);
     assert_eq!(states.name(Phase::Done), "");
 }
 
@@ -179,6 +179,16 @@ fn image_tokens_go_only_to_the_trackers_hosts() {
     assert!(authed(Kind::Linear, "https://uploads.linear.app/a.png", "").is_some());
     assert_eq!(authed(Kind::Github, "https://evil.com/github.com/1.png", ""), None);
     assert_eq!(authed(Kind::Linear, "https://x.io/a.png", ""), None);
+
+    for url in [
+        "https://evil.example?x=.githubusercontent.com",
+        "https://evil.example#.githubusercontent.com",
+        "https://evil.example\\.githubusercontent.com",
+        "https://x.githubusercontent.com:y@evil.example",
+        "http://x.githubusercontent.com/1.png",
+    ] {
+        assert_eq!(authed(Kind::Github, url, ""), None, "{url}");
+    }
 }
 
 #[test]
@@ -211,12 +221,20 @@ fn gitlab_uploads_go_over_the_api_on_the_issues_host_only() {
 
 #[test]
 fn branch_prs_parse_states_of_both_forges() {
-    let github =
-        json!([{"url": "u1", "state": "MERGED"}, {"url": "u2", "state": "OPEN"}, {"url": "u3", "state": "CLOSED"}]);
+    let pr = |url: &str, state: &str, owner: &str, created: &str| json!({"url": url, "state": state, "createdAt": created, "headRepositoryOwner": {"login": owner}});
+    let new = "2026-11-19T19:00:41Z";
+    let github = json!([
+        pr("u1", "MERGED", "Ana", new),
+        pr("u2", "OPEN", "ana", new),
+        pr("u3", "CLOSED", "ana", new),
+        pr("fork", "MERGED", "stranger", new),
+        pr("old", "MERGED", "ana", "2026-11-18T19:00:41Z"),
+    ]);
     let gitlab = json!([{"web_url": "m1", "state": "opened"}, {"web_url": "m2", "state": "merged"}]);
 
-    let from_github = super::branch_prs::parse_github(&github.to_string()).unwrap();
-    let from_gitlab = super::branch_prs::parse_gitlab(&gitlab.to_string()).unwrap();
+    let since = crate::infra::gh::iso("2026-11-19T00:00:00Z");
+    let from_github = super::branch_prs::parse_github(&github.to_string(), &["ana".into()], since).unwrap();
+    let from_gitlab = super::branch_prs::parse_gitlab(&gitlab.to_string(), "").unwrap();
 
     assert_eq!(
         from_github.iter().map(|pr| (pr.merged, pr.open)).collect::<Vec<_>>(),
@@ -239,4 +257,48 @@ fn reference_links_the_pr_per_kind() {
 
     assert_eq!(github.reference(&issue("12", "T")), "Closes #12");
     assert_eq!(linear.reference(&issue("ENG-1", "T")), "Fixes ENG-1");
+}
+
+#[test]
+fn a_merge_request_from_a_strangers_fork_is_not_the_threads() {
+    let mr = |url: &str, source: u64| json!({"web_url": url, "state": "merged", "source_project_id": source, "target_project_id": 1});
+    let all = json!([
+        mr("https://gitlab.com/group/app/-/merge_requests/1", 1),
+        mr("https://gitlab.com/group/app/-/merge_requests/2", 2),
+    ]);
+    let count = |origin: &str| super::branch_prs::parse_gitlab(&all.to_string(), origin).unwrap().len();
+
+    assert_eq!(count("git@gitlab.com:group/app.git"), 1);
+    assert_eq!(count("https://gitlab.com/group/app\n"), 1);
+
+    // the owner's fork is the origin: both are theirs
+    assert_eq!(count("git@gitlab.com:me/app.git"), 2);
+}
+
+#[test]
+fn an_issue_image_never_comes_from_a_local_address() {
+    use super::images::{keeps_token, pin};
+
+    for url in [
+        "http://127.0.0.1:8080/x.png",
+        "http://localhost/x.png",
+        "http://2130706433/x.png",
+        "http://[::1]/x.png",
+        "http://192.168.1.4/x.png",
+        "http://169.254.169.254/latest",
+        "http://me@127.0.0.1/x.png",
+        "http://%3127.0.0.1/x.png",
+    ] {
+        assert!(pin(url, None).is_err(), "{url}");
+    }
+
+    assert_eq!(
+        pin("https://93.184.216.34/x.png", None),
+        Ok(Some("93.184.216.34:443:93.184.216.34".into()))
+    );
+    assert_eq!(pin("http://10.0.0.5:8443/x.png", Some("10.0.0.5:8443")), Ok(None));
+    assert!(pin("http://10.0.0.5:22/x.png", Some("10.0.0.5:8443")).is_err());
+    assert!(keeps_token("https://git.corp/a", "https://git.corp/b"));
+    assert!(!keeps_token("https://git.corp/a", "https://cdn.example/b"));
+    assert!(!keeps_token("https://git.corp/a", "http://git.corp/b"));
 }

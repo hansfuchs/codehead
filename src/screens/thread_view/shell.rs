@@ -1,5 +1,5 @@
 use super::{
-    KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind, Msg, Pane, Path, PathBuf, Position, SHELL_CTX_CHARS,
+    KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind, Msg, Pane, PathBuf, Position, SHELL_CTX_CHARS,
     TextArea, View, busiest_checkout, cd_target, chat, git_push, shell, store, theme, tilde,
 };
 
@@ -66,11 +66,24 @@ impl View {
 
         self.shell_state.shell_running += 1;
         self.toast(format!("! {command}"));
-        let (cwd, tx) = (self.shell_state.shell_cwd.clone(), self.tx.clone());
+        let (id, cwd, tx) = (self.id.clone(), self.shell_state.shell_cwd.clone(), self.tx.clone());
 
         std::thread::spawn(move || {
             let (output, code) = shell(&cwd, &command);
-            let _ = tx.send(Msg::Shell(command, output, code, cwd));
+
+            let event = store::Event::new(
+                None,
+                store::Kind::Shell {
+                    command,
+                    output,
+                    code,
+                    dir: Some(cwd.display().to_string()),
+                },
+            );
+
+            // logged here: the output stays in the thread when the view is gone by now
+            let logged = store::append(&id, &event).map_err(|error| (event, error));
+            let _ = tx.send(Msg::Shell(Box::new(logged)));
         });
     }
 
@@ -230,44 +243,57 @@ impl View {
         true
     }
 
-    /// The shell COMMAND ended: into the thread's log, its output along with the owner's next message.
-    pub(super) fn shell_done(&mut self, command: String, output: String, code: i32, dir: &Path) {
+    /// A shell command ended: its log line comes with the next read. Not LOGGED: shown and sent along all the same.
+    pub(super) fn shell_done(&mut self, logged: Logged) {
         self.shell_state.shell_running = self.shell_state.shell_running.saturating_sub(1);
-        let cut: String = output.chars().take(SHELL_CTX_CHARS).collect();
-        let more = if cut.len() < output.len() { "\n… (cut)" } else { "" };
-
-        self.shell_state.shell_ctx.push(format!(
-            "$ {command}  (exit {code}, in {})\n```\n{}{more}\n```",
-            dir.display(),
-            cut.trim_end()
-        ));
-
-        #[cfg(not(test))]
-        if let Err(error) = store::append(
-            &self.id,
-            &store::Event::new(
-                None,
-                store::Kind::Shell {
-                    command,
-                    output,
-                    code,
-                    dir: Some(dir.display().to_string()),
-                },
-            ),
-        ) {
-            self.toast(format!("shell: {error}"));
-        }
-
-        #[cfg(test)]
-        self.thread.add(chat::Item::Shell {
-            command,
-            output,
-            code,
-            ts: 0,
-            dir: Some(dir.display().to_string()),
-        });
         self.stream.dirty = true;
+
+        let Err((event, error)) = logged else { return };
+
+        self.thread.push(&event);
+        self.shell_state
+            .shell_ctx
+            .extend(self.thread.items.last().and_then(context_of));
+        self.toast(format!("shell: {error}"));
     }
+}
+
+/// The log has the command; else its line and why not.
+pub(super) type Logged = Result<(), (store::Event, String)>;
+
+/// A shell command of the log with its output, for the agents.
+pub(super) fn context_of(item: &chat::Item) -> Option<String> {
+    let chat::Item::Shell {
+        command,
+        output,
+        code,
+        dir,
+        ..
+    } = item
+    else {
+        return None;
+    };
+
+    let cut: String = output.chars().take(SHELL_CTX_CHARS).collect();
+    let more = if cut.len() < output.len() { "\n… (cut)" } else { "" };
+
+    Some(format!(
+        "$ {command}  (exit {code}, in {})\n```\n{}{more}\n```",
+        dir.as_deref().unwrap_or("the checkout"),
+        cut.trim_end()
+    ))
+}
+
+/// The commands the owner ran after their last message: the next one takes them along.
+pub(super) fn since_last_message(items: &[chat::Item]) -> Vec<String> {
+    let last = items
+        .iter()
+        .rposition(|item| matches!(item, chat::Item::Prompt { from, .. } if from == "owner"));
+
+    items[last.map_or(0, |at| at + 1)..]
+        .iter()
+        .filter_map(context_of)
+        .collect()
 }
 
 fn shell_command_of(item: &chat::Item) -> Option<String> {

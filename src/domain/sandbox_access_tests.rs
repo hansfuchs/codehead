@@ -122,3 +122,17 @@ fn a_repo_default_sits_between_the_settings_and_the_thread() {
     assert_eq!(elsewhere.template, Some(Template::Read));
     assert!(repo_default(&repo).is_empty());
 }
+
+#[test]
+fn an_unreadable_defaults_file_is_an_error_a_missing_one_is_empty() {
+    let file = std::env::temp_dir().join(format!("codehead-broken-defaults-{}.json", std::process::id()));
+
+    let missing = repo_defaults(&file);
+
+    std::fs::write(&file, "{ \"/srv/site\": ").unwrap();
+    let broken = repo_defaults(&file);
+    let _ = std::fs::remove_file(&file);
+
+    assert!(missing.is_ok_and(|all| all.is_empty()));
+    assert!(broken.is_err());
+}

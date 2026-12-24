@@ -45,8 +45,8 @@ pub(crate) struct Subagents {
     reader: TranscriptReads,
     /// Box rows of the last draw: (row in the box text, subagent id).
     rows: Vec<(usize, String)>,
-    /// A 1st d: a 2nd d stops the selected subagent.
-    armed: bool,
+    /// The subagent of a 1st d: a 2nd d on it stops it.
+    armed: Option<String>,
 }
 
 /// The running ones of SUBS in box order, as (subagent, depth): by master (first start first), depth first.
@@ -162,6 +162,9 @@ fn select_clicked_subagent(event: MouseEvent, subagents: &mut Subagents) {
 
     if let Some((_, id)) = subagents.rows.iter().rev().find(|(start, _)| *start <= row) {
         subagents.selected = Some(id.clone());
+
+        // the 1st `d` was for the row selected before
+        subagents.armed = None;
     }
 }
 
@@ -241,6 +244,18 @@ fn watch_transcripts(reader: &mut TranscriptReads, subs: &[Sub]) -> TranscriptFi
     }
 }
 
+fn reveal_selected(subagents: &mut Subagents) {
+    let found = subagents
+        .rows
+        .iter()
+        .find(|(_, id)| subagents.selected.as_ref() == Some(id));
+
+    if let Some(&(row, _)) = found {
+        // with the master's heading above it and its activity below
+        super::popup::reveal(&mut subagents.scroll, subagents.popup, row.saturating_sub(1), row + 2);
+    }
+}
+
 fn key_subagents(subagents: &mut Subagents, key: KeyEvent, subs: &[Sub]) -> Option<Act> {
     if !subagents.open {
         return None;
@@ -251,29 +266,28 @@ fn key_subagents(subagents: &mut Subagents, key: KeyEvent, subs: &[Sub]) -> Opti
         .current(&list)
         .and_then(|current| list.iter().position(|(sub, _)| sub.id == current.id))
         .unwrap_or(0);
-    let armed = std::mem::take(&mut subagents.armed);
+    let current = subagents.current(&list).map(|sub| sub.id.clone());
+    let armed = subagents.armed.take();
 
     match key.code {
         KeyCode::Esc => subagents.open = false,
         KeyCode::Up => {
             subagents.selected = list.get(at.saturating_sub(1)).map(|(sub, _)| sub.id.clone());
+            reveal_selected(subagents);
         }
         KeyCode::Down => {
             subagents.selected = list
                 .get((at + 1).min(list.len().saturating_sub(1)))
                 .map(|(sub, _)| sub.id.clone());
+            reveal_selected(subagents);
         }
         KeyCode::PageDown => subagents.scroll += 5,
         KeyCode::PageUp => subagents.scroll = subagents.scroll.saturating_sub(5),
         // d d: stop the selected subagent
-        KeyCode::Char('d') if key.modifiers.is_empty() && armed => {
-            return Some(
-                subagents
-                    .current(&list)
-                    .map_or(Act::None, |sub| Act::Stop(sub.id.clone())),
-            );
+        KeyCode::Char('d') if key.modifiers.is_empty() && armed.is_some() && armed == current => {
+            return current.map(Act::Stop);
         }
-        KeyCode::Char('d') if key.modifiers.is_empty() => subagents.armed = true,
+        KeyCode::Char('d') if key.modifiers.is_empty() => subagents.armed = current,
         // another key: the box closes, the key goes on (0 swallowed key)
         _ => {
             subagents.open = false;
@@ -439,7 +453,7 @@ fn render_subagents(subagents: &mut Subagents, frame: &mut Frame, area: Rect, ti
 
     subagents.popup = popup_area;
 
-    let hint = if subagents.armed {
+    let hint = if subagents.armed.is_some() {
         " d again: stop the subagent · another key: no "
     } else {
         " ↑↓: select · d d: stop · esc: close "

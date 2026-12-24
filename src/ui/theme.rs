@@ -383,7 +383,12 @@ fn dim_cell(buf: &mut Buffer, x: u16, y: u16, palette: &crate::domain::palette::
 
 fn read_palette(tty: &mut std::fs::File, colors: &mut [(u8, u8, u8); 16]) {
     let mut got = Vec::new();
-    let end = std::time::Instant::now() + std::time::Duration::from_millis(200);
+
+    // over SSH the replies need a round trip: late ones would land in the prompt as typed text
+    // shortcut: a link slower than 1.5 s still types them, drop an `alt+]` run in the event loop when one shows up
+    let remote = std::env::var_os("SSH_CONNECTION").is_some();
+    let wait = std::time::Duration::from_millis(if remote { 1_500 } else { 200 });
+    let end = std::time::Instant::now() + wait;
     let fd = tty.as_raw_fd();
 
     // SAFETY: FD is open (TTY lives). Non-blocking: on macOS poll on /dev/tty answers at once, a read would then wait

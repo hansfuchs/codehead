@@ -352,32 +352,10 @@ fn git_config_pairs_follow_the_existing_ones() {
     assert_eq!(git_config_env(&[], 0), []);
 }
 
-/// Seatbelt: the setuid `/bin/ps` by its path starts outside the sandbox; 0 other program does.
+/// `ps -E` outside the sandbox prints the env of each of the owner's processes: 0 program starts outside it.
 #[test]
-fn seatbelt_starts_setuid_tools_outside_the_sandbox() {
-    let profile = seatbelt::profile(&Policy::default());
-
-    assert!(profile.contains("(allow process-exec (with no-sandbox) (literal \"/bin/ps\"))"));
-    assert!(profile.contains("(allow process-exec (with no-sandbox) (literal \"/usr/bin/top\"))"));
-    assert_eq!(profile.matches("no-sandbox").count(), 2);
-}
-
-/// macOS refuses a setuid exec in Seatbelt: `/bin/ps` by its path runs all the same.
-#[test]
-fn seatbelt_runs_system_ps_by_its_path() {
-    if !cfg!(target_os = "macos") || skip_nested("seatbelt ps") {
-        return;
-    }
-
-    let output = Command::new("/usr/bin/sandbox-exec")
-        .arg("-p")
-        .arg(seatbelt::profile(&Policy::default()))
-        .args(["/bin/ps", "-o", "pid=", "-p", "1"])
-        .output()
-        .unwrap();
-
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "1");
+fn seatbelt_starts_nothing_outside_the_sandbox() {
+    assert!(!seatbelt::profile(&Policy::default()).contains("no-sandbox"));
 }
 
 /// An agent that ran `nvim` left an nvim.log in the owner's checkout.

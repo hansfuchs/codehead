@@ -159,3 +159,49 @@ fn a_round_logs_its_start_and_its_end_for_the_chat() {
     assert_eq!(rounds[1].1[0].state, State::Fail);
     assert_eq!(rounds[1].1[0].causes[0].title, "bad");
 }
+
+#[test]
+fn an_edited_command_runs_on_the_base_again() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let dir = repo("edited");
+    let id = format!("turn-test-edited-{}", std::process::id());
+    let commit = crate::infra::git::stdout(&dir, &["rev-parse", "HEAD"]).unwrap();
+    let mut config = Config::default();
+
+    let base = |config: &Config| {
+        base_runs(&id, &dir, commit.trim(), config);
+
+        ledger::load(&id).unwrap().base.unwrap().runs
+    };
+
+    config.set(Kind::Lint, "exit 1");
+
+    assert_eq!(base(&config)[0].exit, Some(1));
+
+    config.set(Kind::Lint, "true");
+
+    assert_eq!(base(&config)[0].state, State::Pass);
+}
+
+#[test]
+fn a_base_run_without_its_tool_is_not_kept() {
+    let _lock = crate::engine::ENV_LOCK.lock();
+    let dir = repo("no-tool");
+    let commit = crate::infra::git::stdout(&dir, &["rev-parse", "HEAD"]).unwrap();
+    let mut config = Config::default();
+
+    config.set(Kind::Lint, "lint");
+
+    let ended = |exit: i32| {
+        let run = Run {
+            exit: Some(exit),
+            ..Run::default()
+        };
+
+        base::runs(&dir, commit.trim(), &config, |_| vec![run.clone()]).runs[0].exit
+    };
+
+    assert_eq!(ended(127), Some(127));
+    assert_eq!(ended(1), Some(1), "ran again");
+    assert_eq!(ended(0), Some(1), "a real result is kept");
+}

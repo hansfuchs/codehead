@@ -173,14 +173,13 @@ impl Wizard {
             tools_state: tools::ToolsState::detect(probe),
         };
 
+        wizard.build_crew();
         wizard.detect();
 
         // a real run skips the harness screen when 1 harness is ready, the tools screen when 0 tools are missing
         if !dry && !wizard.harness_state.installed.is_empty() {
             wizard.screen = wizard.after_harness();
         }
-
-        wizard.build_crew();
 
         wizard
     }
@@ -194,7 +193,13 @@ impl Wizard {
     }
 
     fn detect(&mut self) {
-        self.harness_state.installed = harnesses::installed().iter().map(|harness| harness.name).collect();
+        let installed: Vec<_> = harnesses::installed().iter().map(|harness| harness.name).collect();
+        if installed == self.harness_state.installed {
+            return;
+        }
+
+        self.harness_state.installed = installed;
+        self.build_crew();
     }
 
     /// The screen after the harness screen: the tools, or home when a real run has 0 to install.

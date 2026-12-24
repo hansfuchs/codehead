@@ -169,3 +169,72 @@ fn steps_keep_the_last_texts_and_tools() {
     assert_eq!(kept.len(), STEPS);
     assert_eq!(kept.last().map(String::as_str), Some("ADA: step 5"));
 }
+
+#[test]
+fn an_ask_stays_open_while_another_agent_ends_its_turn() {
+    let event = |agent: &str, kind: Kind| store::Event {
+        ts: 0,
+        agent: Some(agent.into()),
+        kind,
+    };
+
+    let ask = || {
+        event(
+            "ADA",
+            Kind::Ask {
+                id: "q1".into(),
+                tool: "Bash".into(),
+                input: serde_json::Value::Null,
+            },
+        )
+    };
+
+    let end = |agent: &str| {
+        let kind = serde_json::from_value(serde_json::json!({
+            "kind": "turn_end", "cost": 0.0, "input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "ctx": 0,
+            "ctx_max": 0, "ms": 0
+        }))
+        .unwrap();
+
+        event(agent, kind)
+    };
+
+    assert!(asking(&[ask(), end("BOB")]));
+    assert!(!asking(&[ask(), end("ADA")]));
+}
+
+#[test]
+fn keys_of_the_box_stop_the_armed_one_scroll_to_the_selection_and_pass_the_rest_on() {
+    let press = |code: KeyCode| KeyEvent::new(code, KeyModifiers::NONE);
+    let mut subthreads = SubThreads {
+        kids: (0..12).map(|i| kid(&format!("k{i:02}"))).collect(),
+        open: true,
+        ..Default::default()
+    };
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 9)).unwrap();
+
+    subthreads.key(press(KeyCode::Char('d')));
+    subthreads.kids.remove(0);
+
+    assert_eq!(subthreads.key(press(KeyCode::Char('d'))), Some(Act::None));
+    assert_eq!(subthreads.key(press(KeyCode::Char('d'))), Some(Act::Stop("k01".into())));
+
+    term.draw(|frame| subthreads.render(frame, frame.area(), 0)).unwrap();
+
+    for _ in 0..10 {
+        subthreads.key(press(KeyCode::Down));
+    }
+
+    term.draw(|frame| subthreads.render(frame, frame.area(), 0)).unwrap();
+    let screen: String = term
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(ratatui::buffer::Cell::symbol)
+        .collect();
+
+    assert!(screen.contains("› job k11"), "{screen}");
+    assert_eq!(subthreads.key(press(KeyCode::Char('x'))), None);
+    assert!(!subthreads.open);
+}

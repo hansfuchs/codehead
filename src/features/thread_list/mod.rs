@@ -179,7 +179,7 @@ fn repo_name(path: &Path) -> String {
     )
 }
 
-/// Archive / delete wait for a yes. HELD: threads an archive held, with risks; the 2nd yes archives them anyway.
+/// Archive / delete wait for a yes. HELD: threads the job held, with risks; the 2nd yes runs it on them anyway.
 struct Pending {
     act: Act,
     ids: Vec<String>,
@@ -188,19 +188,12 @@ struct Pending {
 
 /// A job's end: its status text, an error, the threads it held (`Pending::held`).
 struct JobEnd {
+    act: Act,
+    /// The thread in view went.
+    home: bool,
     text: String,
     err: bool,
     held: Vec<(String, Vec<String>)>,
-}
-
-impl From<(String, bool)> for JobEnd {
-    fn from((text, err): (String, bool)) -> Self {
-        Self {
-            text,
-            err,
-            held: Vec::new(),
-        }
-    }
 }
 
 /// A job's result shows this long.
@@ -322,7 +315,17 @@ impl ThreadList {
 
     /// A background read on its way, a job, a status that times out: the host draws often.
     pub(crate) fn waiting(&self) -> bool {
-        self.card_reads.loading.is_some() || self.job_state.job.is_some() || self.job_state.status.is_some()
+        self.card_reads.loading.is_some() || !self.job_state.jobs.is_empty() || self.job_state.status.is_some()
+    }
+
+    /// A job runs or its question waits: a list made anew would lose them.
+    pub(crate) fn at_work(&self) -> bool {
+        !self.job_state.jobs.is_empty() || !self.job_state.later.is_empty() || self.job_state.pending.is_some()
+    }
+
+    /// The status of the last job.
+    pub(crate) fn status(&self) -> Option<&str> {
+        self.job_state.status.as_ref().map(|status| status.0.as_str())
     }
 
     /// A job ended since the last call: the host reads its rows again.
@@ -420,7 +423,11 @@ struct JobState {
     /// The actions dropdown: its cursor.
     actions: Option<usize>,
     pending: Option<Pending>,
-    job: Option<Receiver<JobEnd>>,
+    /// Questions of ended jobs: each waits for a draw (`ask_later`).
+    later: Vec<Pending>,
+    jobs: Vec<Receiver<JobEnd>>,
+    /// A job archived or deleted the thread in view (`take_home`).
+    home: bool,
     /// Cards a job acts on (Some: new state, None: gone): they win over every read until the 1st after the job's end.
     moved: HashMap<String, Option<String>>,
     /// A job ended: the next read clears `moved`.

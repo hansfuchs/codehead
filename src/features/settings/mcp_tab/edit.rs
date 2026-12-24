@@ -3,13 +3,8 @@ use super::{
     say, servers,
 };
 
-/// Moves HARNESS's server NAME into codehead's SERVERS, secrets into the keychain; returns (the server, the toast).
-pub(super) fn import(
-    harness: &str,
-    name: &str,
-    (source, target): (&str, &str),
-    servers: Vec<Server>,
-) -> Result<(Server, String), String> {
+/// Moves HARNESS's server NAME into codehead's servers, secrets into the keychain; returns (the server, the toast).
+pub(super) fn import(harness: &str, name: &str, (source, target): (&str, &str)) -> Result<(Server, String), String> {
     let copy = harness == "claude" && (source == "claudeai" || source == "plugin");
 
     let mut server = if copy {
@@ -23,15 +18,12 @@ pub(super) fn import(
         server.name = server.name.chars().map(server_name_character).collect();
     }
 
-    if servers.iter().any(|existing| existing.name == server.name) {
-        return Err(format!("{}: codehead has a server with this name", server.name));
-    }
-
-    secure(&mut server, None)?;
-    let mut all = servers;
-
-    all.push(server.clone());
-    servers::save(&all)?;
+    servers::change(|all| {
+        refuse_taken(&server.name, all)?;
+        secure(&mut server)?;
+        all.push(server.clone());
+        Ok(())
+    })?;
 
     if copy {
         let message = format!(
@@ -73,6 +65,14 @@ pub(super) fn copied(name: &str, target: &str) -> Server {
     }
 }
 
+fn refuse_taken(name: &str, servers: &[Server]) -> Result<(), String> {
+    if servers.iter().any(|existing| existing.name == name) {
+        return Err(format!("{name}: codehead has a server with this name"));
+    }
+
+    Ok(())
+}
+
 fn server_name_character(character: char) -> char {
     if character.is_ascii_alphanumeric() || character == '-' || character == '_' {
         character
@@ -81,27 +81,38 @@ fn server_name_character(character: char) -> char {
     }
 }
 
-/// Saves SERVER of the edit form, secrets in the keychain; a rename's agents follow. (the server, every server).
-pub(super) fn commit_edit(
-    mut server: Server,
-    old: Option<&Server>,
-    old_name: Option<&String>,
-    servers: Vec<Server>,
-) -> Result<(Server, Vec<Server>), String> {
-    secure(&mut server, old)?;
-    let mut all: Vec<Server> = servers
-        .into_iter()
-        .filter(|existing| Some(&existing.name) != old_name)
-        .collect();
+/// Saves SERVER of the edit form in place of OLD, secrets in the keychain; a rename's agents, secrets and sign-in
+/// follow. (the server, every server).
+pub(super) fn commit_edit(mut server: Server, old: Option<&Server>) -> Result<(Server, Vec<Server>), String> {
+    let renamed = old.map(|old| &old.name).filter(|name| **name != server.name);
 
-    all.push(server.clone());
-    all.sort_by(|left, right| left.name.cmp(&right.name));
-    servers::save(&all)?;
+    let all = servers::change(|all| {
+        all.retain(|existing| old.is_none_or(|old| existing.name != old.name));
+        refuse_taken(&server.name, all)?;
 
-    // a rename: the agents follow
-    if let Some(previous_name) = &old_name
-        && **previous_name != server.name
-    {
+        if let Some(name) = renamed {
+            take_over_secrets(&mut server, name)?;
+        }
+
+        secure(&mut server)?;
+        all.push(server.clone());
+        Ok(())
+    })?;
+
+    // only now: a save that failed keeps the secrets of the old entry
+    let now = server.secrets();
+
+    for stale in old.map_or_default(Server::secrets) {
+        if !now.contains(&stale) {
+            servers::forget_secret(&stale);
+        }
+    }
+
+    if let Some(previous_name) = renamed {
+        if server.oauth {
+            crate::engine::mcp_bridge::rename_sign_in(previous_name, &server.name);
+        }
+
         for mut agent in roster::active()
             .into_iter()
             .filter(|agent| agent.mcp.contains(previous_name))
@@ -121,27 +132,25 @@ fn rename_agent_server(server: &Server, agent: &mut roster::Agent, old_name: &St
     }
 }
 
-/// Moves SERVER's plain env / header values into the keychain. Err: 0 keychain, the owner writes `${VAR}` instead.
-pub(super) fn secure(server: &mut Server, old: Option<&Server>) -> Result<(), String> {
-    let name = server.name.clone();
+/// The keychain references of SERVER's OLD name as their plain values: `secure` stores them under its new name.
+fn take_over_secrets(server: &mut Server, old_name: &str) -> Result<(), String> {
+    let account = format!("keychain:{old_name}/");
 
-    let olds: Vec<String> = old.map_or_default(|previous| {
-        previous
-            .env
-            .values()
-            .chain(previous.headers.values())
-            .cloned()
-            .collect()
-    });
+    for value in server.env.values_mut().chain(server.headers.values_mut()) {
+        if value.starts_with(&account) {
+            *value = servers::resolve(value)?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Moves SERVER's plain env / header values into the keychain. Err: 0 keychain, the owner writes `${VAR}` instead.
+pub(super) fn secure(server: &mut Server) -> Result<(), String> {
+    let name = server.name.clone();
 
     for map in [&mut server.env, &mut server.headers] {
         store_secrets(&name, map)?;
-    }
-
-    let now: Vec<&String> = server.env.values().chain(server.headers.values()).collect();
-
-    for stale in olds.iter().filter(|reference| !now.contains(reference)) {
-        servers::forget_secret(stale);
     }
 
     Ok(())
@@ -162,12 +171,6 @@ fn store_secrets(name: &str, map: &mut BTreeMap<String, String>) -> Result<(), S
 
 /// Saves the edit form, then opens the agents picker for a new server. Err: the form stays, the error shows.
 pub(super) fn save_edit(edit_form: Box<EditForm>, mcp_tab: &mut McpTab) -> Option<Modal> {
-    let old = edit_form
-        .old
-        .as_ref()
-        .and_then(|old_name| mcp_tab.servers.iter().find(|server| &server.name == old_name))
-        .cloned();
-
     let server = match self::server(&edit_form) {
         Ok(server) => server,
         Err(why) => {
@@ -181,21 +184,9 @@ pub(super) fn save_edit(edit_form: Box<EditForm>, mcp_tab: &mut McpTab) -> Optio
         return Some(Modal::Edit(edit_form));
     }
 
-    if edit_form.old.as_deref() != Some(server.name.as_str())
-        && mcp_tab.servers.iter().any(|existing| existing.name == server.name)
-    {
-        self::say(
-            format!("{}: codehead has a server with this name", server.name),
-            true,
-            mcp_tab,
-        );
-        return Some(Modal::Edit(edit_form));
-    }
-
     // the keychain can take tens of ms per secret or prompt: off the UI thread (tests: at once)
-    let servers = mcp_tab.servers.clone();
-    let old_name = edit_form.old.clone();
-    let run = move || commit_edit(server, old.as_ref(), old_name.as_ref(), servers);
+    let old = edit_form.old.clone();
+    let run = move || commit_edit(server, old.as_ref());
 
     if cfg!(test) {
         let result = run();
@@ -207,11 +198,10 @@ pub(super) fn save_edit(edit_form: Box<EditForm>, mcp_tab: &mut McpTab) -> Optio
 
     mcp_tab.jobs.busy.push(name.clone());
     self::say(format!("saving {name}…"), false, mcp_tab);
-    mcp_tab.saving = Some(edit_form);
     let sender = mcp_tab.jobs.tx.clone();
 
     std::thread::spawn(move || {
-        let _ = sender.send(Msg::Saved(run()));
+        let _ = sender.send(Msg::Saved(edit_form, run()));
     });
 
     None
@@ -254,7 +244,20 @@ pub(super) fn server(edit_form: &EditForm) -> Result<Server, String> {
         ..Default::default()
     };
 
+    let unchanged = edit_form
+        .old
+        .as_ref()
+        .filter(|old| old.kind == "stdio" && old.target() == target);
+
     if server.kind == "stdio" {
+        // the form shows the words joined: one with a space in it comes back only from the old server
+        if let Some(old) = unchanged {
+            server.command.clone_from(&old.command);
+            server.args.clone_from(&old.args);
+            server.env = map;
+            return Ok(server);
+        }
+
         let mut parts = harnesses::split(&target).into_iter();
 
         server.command = parts.next();

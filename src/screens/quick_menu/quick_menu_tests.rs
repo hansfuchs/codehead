@@ -102,3 +102,24 @@ fn live_quick_items_keep_the_cursor_on_its_command() {
     );
     assert_eq!(menu.key(key_event(KeyCode::Enter)), Action::Command(103));
 }
+
+#[test]
+fn a_key_shows_only_on_the_row_it_runs() {
+    let command = |label: &str, key: &str, id| Item {
+        label: label.into(),
+        key: key.into(),
+        id,
+        section: "this screen",
+    };
+    let mut menu = Menu::new(vec![
+        command("upgrade", "u", 0),
+        command("new agent", "n", 1),
+        command("notifications", "u", 2),
+    ]);
+
+    let keys: Vec<&str> = menu.items.iter().skip(3).map(|item| item.key.as_str()).collect();
+
+    assert_eq!(keys, ["u", "", ""], "`n` is the new thread's, `u` the upgrade's");
+    assert_eq!(menu.key(key_event(KeyCode::Char('u'))), Action::Command(0));
+    assert_eq!(menu.key(key_event(KeyCode::Char('n'))), Action::Home(Home::New));
+}

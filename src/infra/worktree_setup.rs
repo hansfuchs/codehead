@@ -29,9 +29,9 @@ pub(crate) fn includes(repo: &Path) -> Vec<String> {
     }
 
     // `--directory` keeps an ignored dir (node_modules, target) as 1 line: 0 `.env` from inside one
-    let ignored = git(repo, &["ls-files", "-oi", "--exclude-standard", "--directory"]).unwrap_or_default();
+    let ignored = git(repo, &["ls-files", "-oi", "--exclude-standard", "--directory", "-z"]).unwrap_or_default();
     let mut names: Vec<String> = ignored
-        .lines()
+        .split_terminator('\0')
         .filter(|path| path.rsplit('/').next().is_some_and(|name| name.starts_with(".env")))
         .map(str::to_string)
         .collect();
@@ -71,8 +71,14 @@ fn copy_one(repo: &Path, checkout: &Path, path: &str) -> Result<bool, String> {
             .status()
             .is_ok_and(|status| status.success())
     };
+    if ok(&[clone, "-R", "-P"]) {
+        return Ok(true);
+    }
 
-    if ok(&[clone, "-R", "-P"]) || ok(&["-R", "-P"]) {
+    // a dir copied in part: the 2nd copy would go into it
+    let _ = std::fs::remove_dir_all(&dst);
+
+    if ok(&["-R", "-P"]) {
         Ok(true)
     } else {
         Err(format!("cp {path} failed"))

@@ -1,8 +1,7 @@
-use super::{Instant, KeyCode, KeyEvent, KeyModifiers, Op, Outcome, Pos, SAME_PRESS, TextArea, clip, keylog, line_mod};
+use super::{Instant, KeyCode, KeyEvent, KeyModifiers, Op, Outcome, Pos, SAME_PRESS, TextArea, clip, line_mod};
 
 impl TextArea {
     pub(super) fn key_at(&mut self, key: KeyEvent, now: Instant) -> Outcome {
-        keylog(&key, now);
         let space = key.code == KeyCode::Char(' ') && key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
 
         // the 2nd space as a key right after the burst: the 2 spaces are in already

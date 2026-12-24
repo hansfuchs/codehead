@@ -1,4 +1,5 @@
-use super::{Duration, HANDOFF_CHARS, Instant, Msg, Pane, Pasted, Path, View, chat, client, json, store};
+use super::pending::Pending;
+use super::{Duration, Pane, Pasted, Path, TextArea, View, chat, json, store};
 use std::fmt::Write;
 
 impl View {
@@ -35,18 +36,7 @@ impl View {
         text = crate::domain::shortcuts::expand(&text);
 
         text = with_view_context(self, text);
-
-        let files: Vec<String> = self
-            .prompt
-            .attachments
-            .iter()
-            .filter(|(marker, _)| text.contains(marker.as_str()))
-            .map(|(marker, path)| format!("- {marker}: {}", path.display()))
-            .collect();
-
-        if !files.is_empty() {
-            text = format!("{text}\n\n{}\n{}", chat::ATTACHMENTS, files.join("\n"));
-        }
+        text = self.with_attachments(text);
 
         // `>sub task`: a sub-thread does the task, this thread waits
         if let Some(task) = crate::features::activity_rows::subthreads::task_of(&text) {
@@ -67,18 +57,34 @@ impl View {
             .prompt
             .replace
             .take()
-            .filter(|(new, old)| text.contains(&format!("@{new}{}", crate::ui::mention::replaces_note(old))));
+            .filter(|(new, old)| text.contains(&format!("@{new}{}", crate::ui::mention::replaces_note(old))))
+            .filter(|(_, old)| self.agents.members.contains(old));
 
         // the `(replaces @old)` note: for the owner only
         let text = crate::ui::mention::strip_replaces(&text);
 
         if let Some((new, old)) = replacing {
-            // OLD mid-turn: the replace waits for its turn to end (esc interrupts it)
-            submit_replace(self, text, new, old);
+            self.replace_or_queue(new, old, text);
             return;
         }
 
         self.send_prompt(&text);
+    }
+
+    /// TEXT with the paths of the pasted texts and images it names.
+    pub(super) fn with_attachments(&self, text: String) -> String {
+        let files: Vec<String> = self
+            .prompt
+            .attachments
+            .iter()
+            .filter(|(marker, _)| text.contains(marker.as_str()))
+            .map(|(marker, path)| format!("- {marker}: {}", path.display()))
+            .collect();
+        if files.is_empty() {
+            return text;
+        }
+
+        format!("{text}\n\n{}\n{}", chat::ATTACHMENTS, files.join("\n"))
     }
 
     /// An owner message: TEXT to its @names, else to the agents of the owner's last message.
@@ -86,8 +92,12 @@ impl View {
         // @name of any agent: the host routes (and brings a new one in); else the default
         let named = named_prompt_agents(self, text);
 
+        self.send_to(text, named);
+    }
+
+    /// An owner message: TEXT to NAMED (0: the agents of the owner's last message).
+    pub(super) fn send_to(&mut self, text: &str, named: Vec<String>) {
         self.bring_front(&named);
-        self.prompt.pending.push((text.to_string(), Instant::now(), None));
         self.stream.dirty = true;
 
         let to = if named.is_empty() {
@@ -99,17 +109,27 @@ impl View {
         self.hint_cold_cache(&to);
 
         // the owner's shell commands since the last message: to the agents along
-        let context = if self.shell_state.shell_ctx.is_empty() {
+        let commands = std::mem::take(&mut self.shell_state.shell_ctx);
+
+        let context = if commands.is_empty() {
             String::new()
         } else {
             format!(
                 "[codehead: the owner ran these shell commands since the last message]\n\n{}",
-                std::mem::take(&mut self.shell_state.shell_ctx).join("\n\n")
+                commands.join("\n\n")
             )
         };
 
+        let reply_to = self.agents.reply_to.take();
+
+        self.prompt.pending.push(Pending {
+            context: commands,
+            reply_to: reply_to.clone(),
+            ..Pending::new(text)
+        });
+
         // a message while a sequence waits: to that sequence's agent (+ the @named ones)
-        if let Some(agent) = self.agents.reply_to.take() {
+        if let Some(agent) = reply_to {
             let to = super::gate::wait_recipients(named, agent);
 
             self.host(
@@ -122,7 +142,10 @@ impl View {
                 json!({"op": "prompt", "text": text, "to": self.default_to(), "context": context}),
             );
         } else {
-            self.host("send", json!({"op": "prompt", "text": text, "context": context}));
+            self.host(
+                "send",
+                json!({"op": "prompt", "text": text, "to": named, "context": context}),
+            );
         }
     }
 
@@ -251,48 +274,10 @@ impl View {
         }
 
         text.push_str("\nFinish the task yourself, or start a new subagent with this context.");
-        self.prompt.pending.push((text.clone(), Instant::now(), None));
+        self.prompt.pending.push(Pending::new(&text));
         self.stream.dirty = true;
         self.host("send", json!({"op": "prompt", "text": text, "to": [subagent.master]}));
         self.toast(format!("{} picks up “{}”", subagent.master, subagent.description));
-    }
-
-    /// NEW takes over from OLD through a handoff file: OLD leaves, NEW gets TEXT with the file's path.
-    pub(super) fn run_replace(&mut self, new: String, old: String, text: &str) {
-        let convo = self.thread.last_of(&old, HANDOFF_CHARS);
-        let task = store::load(&self.id).map_or_default(|thread| thread.task);
-        let dir = crate::infra::config::home().join(".cache/codehead/handoff");
-        let file = dir.join(format!(
-            "{}-{}-{new}.md",
-            &self.id[..self.id.len().min(12)],
-            crate::engine::now_ms() / 1000
-        ));
-        let body = text.strip_prefix(&format!("@{new}")).map_or(text, str::trim_start);
-        let prompt = format!(
-            "{body}\n\n(You take over this thread from {old}. Read {} first: the task, the recent messages, the changed files.)",
-            file.display()
-        );
-        let (id, tx, cwd) = (self.id.clone(), self.tx.clone(), self.cwd.clone());
-
-        // git status, the handoff file, the host calls: off the UI thread
-        let replacement = Replacement {
-            new,
-            old,
-            convo,
-            task,
-            dir,
-            file,
-            prompt,
-            id,
-            tx,
-            cwd,
-        };
-
-        // NEW joins at the front of the box: in a narrow one, its card replaces OLD's
-        self.bring_front(std::slice::from_ref(&replacement.new));
-        std::thread::spawn(move || replacement.run());
-
-        self.toast("replacing…");
     }
 
     pub(super) fn paste(&mut self, text: &str) {
@@ -302,18 +287,56 @@ impl View {
         }
 
         // 0 editor runs, the prompt is hidden: the text goes nowhere
-        if self.paste_code(text) || self.chat_idle() {
+        if self.paste_input(text) || self.paste_code(text) || self.chat_idle() {
             return;
         }
 
-        match self.prompt.paster.paste(text) {
-            Pasted::Text(pasted) => self.prompt.input.paste(&pasted),
+        let pasted = self.prompt.paster.paste(text);
+
+        self.prompt_paste(pasted);
+    }
+
+    /// TEXT into the input of the search, the shell's dir or a pane, if 1 has the keys. False: none.
+    fn paste_input(&mut self, text: &str) -> bool {
+        if self.find.open && self.find.focus {
+            self.find.input.paste(text);
+            return true;
+        }
+
+        if let Some(input) = self.shell_state.cwd_edit.as_mut() {
+            input.paste(text);
+            return true;
+        }
+
+        if self.panes.prompt_focus {
+            return false;
+        }
+
+        match self.panes.pane {
+            Pane::Changes => self.panes.changes.paste(text),
+            Pane::Files => self.panes.files.paste(text),
+            Pane::Merge => self.merge_state.merge.paste(text),
+            Pane::Code | Pane::Chat => false,
+        }
+    }
+
+    pub(super) fn prompt_paste(&mut self, pasted: Pasted) {
+        match pasted {
+            Pasted::Text(text) => self.prompt_edit().paste(&text),
             Pasted::File { path, marker } => {
-                self.prompt.input.insert(&marker);
+                self.prompt_edit().insert(&marker);
                 self.prompt.attachments.push((marker, path));
             }
             Pasted::Nothing => self.toast("clipboard: 0 image, 0 text"),
         }
+    }
+
+    /// The prompt's text, for a change that comes from no key: a message of the history is the draft from here on.
+    pub(super) fn prompt_edit(&mut self) -> &mut TextArea {
+        self.prompt.hist_at = None;
+        self.shell_state.shell_at = None;
+
+        &mut self.prompt.input
     }
 
     pub(super) fn history_step(&mut self, up: bool) {
@@ -337,68 +360,6 @@ impl View {
         let text = at.map_or_else(|| self.prompt.draft.clone(), |i| self.prompt.history[i].clone());
 
         self.prompt.input.load_text(&text);
-    }
-}
-
-struct Replacement {
-    new: String,
-    old: String,
-    convo: String,
-    task: String,
-    dir: std::path::PathBuf,
-    file: std::path::PathBuf,
-    prompt: String,
-    id: String,
-    tx: crate::infra::bus::Tx<Msg>,
-    cwd: std::path::PathBuf,
-}
-impl Replacement {
-    fn run(self) {
-        let Self {
-            new,
-            old,
-            convo,
-            task,
-            dir,
-            file,
-            prompt,
-            id,
-            tx,
-            cwd,
-        } = self;
-        let changed = crate::domain::threads::git(&cwd, &["status", "--short"]).1;
-        let changed = status_lines(&changed);
-        let doc = format!(
-            "# Handoff: {old} → {new}\n\n{old} worked on this thread before you. It left the thread; you take over.\n\n## Task of the thread\n\n{task}\n\n## Recent messages of {old}\n\n{convo}\n\n## Changed files (git status --short in {})\n\n```\n{}```\n",
-            cwd.display(),
-            if changed.is_empty() {
-                "0 changes\n".to_string()
-            } else {
-                changed
-            }
-        );
-        let _ = std::fs::create_dir_all(&dir);
-
-        if let Err(error) = std::fs::write(&file, doc) {
-            let _ = tx.send(Msg::Done("replace", Err(format!("handoff file: {error}"))));
-
-            return;
-        }
-
-        let replaced = client::call(&id, &json!({"op": "leave", "agent": old, "to": new}))
-            .and_then(|_| client::call(&id, &json!({"op": "prompt", "to": [new], "text": prompt})));
-        let _ = tx.send(Msg::Done("replace", replaced));
-    }
-}
-
-fn submit_replace(view: &mut View, text: String, new: String, old: String) {
-    if view.thread.busy.contains(&old) {
-        view.toast(format!(
-            "{new} replaces {old} after {old}'s turn · esc: interrupt {old}"
-        ));
-        view.prompt.queued = Some((new, old, text));
-    } else {
-        view.run_replace(new, old, &text);
     }
 }
 
@@ -474,13 +435,4 @@ fn quote_lines(text: &str) -> String {
     }
 
     quoted
-}
-fn status_lines(text: &str) -> String {
-    let mut changed = String::new();
-
-    for line in text.lines().take(80) {
-        let _ = writeln!(changed, "{line}");
-    }
-
-    changed
 }

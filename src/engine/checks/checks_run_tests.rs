@@ -27,11 +27,13 @@ fn shell_kills_the_group_after_the_timeout() {
 fn counts_sum_cargo_binaries_and_read_pytest_jest() {
     let cargo = "test result: ok. 400 passed; 0 failed; 1 ignored\ntest result: ok. 12 passed; 0 failed;\n";
     let pytest = "===== 3 failed, 41 passed in 2.10s =====";
-    let jest = "Tests:       1 failed, 9 passed, 10 total";
+    let jest = "Test Suites: 1 failed, 2 passed, 3 total\nTests:       1 failed, 9 passed, 10 total";
+    let vitest = " Test Files  3 passed (3)\n      Tests  20 passed (20)";
 
     assert_eq!(counts(cargo), (Some(412), Some(0)));
     assert_eq!(counts(pytest), (Some(41), Some(3)));
     assert_eq!(counts(jest), (Some(9), Some(1)));
+    assert_eq!(counts(vitest), (Some(20), None));
     assert_eq!(counts("ok  \texample.com/x\t0.1s"), (None, None));
 }
 

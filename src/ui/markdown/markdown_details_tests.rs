@@ -160,3 +160,25 @@ fn a_suggestion_of_a_pr_reads_as_added_lines() {
     assert_eq!(colors(&markdown_folded(md, 60, &[], &[])), [Some(added)]);
     assert_ne!(colors(&markdown(md, 60, &[])), [Some(added)]);
 }
+
+#[test]
+fn a_comment_or_a_tag_over_many_lines_is_no_text() {
+    let page = "<!--\nThanks for the PR\n-->\n\nfixes it\n\n<div\n  class=\"x\">\nin\n</div>\n\nend";
+    let shown = text(&markdown_folded(page, 60, &[], &[])).join("|");
+
+    assert!(
+        !shown.contains("Thanks") && !shown.contains("-->") && !shown.contains("class"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("fixes it") && shown.contains("in") && shown.contains("end"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_suggestion_keeps_its_tabs() {
+    let rows = text(&markdown_folded("```suggestion\n\tgo()\n```", 60, &[], &[]));
+
+    assert!(rows.iter().any(|row| row.contains("    go()")), "{rows:?}");
+}

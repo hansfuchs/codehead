@@ -30,3 +30,14 @@ fn notes_come_back_from_the_time_a_call_started() {
 fn a_missing_file_has_no_notes() {
     assert_eq!(notes_since(Path::new("/nonexistent/ran.jsonl"), 0), []);
 }
+
+#[test]
+fn a_link_in_the_place_of_the_notes_is_not_read() {
+    let dir = crate::infra::fixture::temp_dir("stand-in-link");
+    let path = dir.join("ran.jsonl");
+
+    write_note(&dir.join("other.jsonl"), &note(10, None)).unwrap();
+    std::os::unix::fs::symlink(dir.join("other.jsonl"), &path).unwrap();
+
+    assert_eq!(notes_since(&path, 0), []);
+}

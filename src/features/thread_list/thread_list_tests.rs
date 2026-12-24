@@ -1,14 +1,14 @@
 use super::*;
 
-fn key_event(code: KeyCode) -> KeyEvent {
+pub(super) fn key_event(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }
 
-fn ctrl(letter: char) -> KeyEvent {
+pub(super) fn ctrl(letter: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL)
 }
 
-fn card(id: &str, edit: impl FnOnce(&mut Card)) -> Card {
+pub(super) fn card(id: &str, edit: impl FnOnce(&mut Card)) -> Card {
     let mut card = Card {
         id: id.into(),
         title: id.into(),
@@ -20,7 +20,7 @@ fn card(id: &str, edit: impl FnOnce(&mut Card)) -> Card {
     card
 }
 
-fn screen(list: &mut ThreadList, width: u16, height: u16) -> String {
+pub(super) fn screen(list: &mut ThreadList, width: u16, height: u16) -> String {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
 
     terminal.draw(|frame| list.draw(frame, frame.area(), 0)).unwrap();
@@ -485,6 +485,7 @@ fn archive_of_unmerged_commits_asks_a_2nd_time() {
     list.key(ctrl('.'));
     list.key(key_event(KeyCode::Char('a')));
     list.key(key_event(KeyCode::Enter));
+    screen(&mut list, 160, 30);
     list.key(key_event(KeyCode::Char('y')));
 
     assert_eq!(state(), "archived");

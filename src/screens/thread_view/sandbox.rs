@@ -86,12 +86,13 @@ impl View {
         self.agents.outside = outside(&self.prompt.command.agents);
 
         std::thread::spawn(move || {
-            let toast = match through_host(&id, &names, out) {
-                Ok(()) => done,
-                Err(error) => format!("sandbox: {error}"),
-            };
+            // a remote thread's host has a record of its own: this one is the owner's
+            let moved = through_host(&id, &names, out).and_then(|()| in_record(&id, &names, out));
 
-            let _ = tx.send(Msg::Toast(toast));
+            let _ = tx.send(match moved {
+                Ok(()) => Msg::Toast(done),
+                Err(error) => Msg::SandboxRefused(error),
+            });
         });
     }
 }

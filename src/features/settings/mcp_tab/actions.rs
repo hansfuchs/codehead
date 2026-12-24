@@ -122,13 +122,14 @@ pub(super) fn agents_current(mcp_tab: &mut McpTab) {
         ..
     }) = mcp_tab.current()
     {
-        self::open_agents(&name, mcp_tab);
+        mcp_tab.modal = Some(self::open_agents(&name, mcp_tab));
     } else {
         self::say("g: agents work on a codehead server", true, mcp_tab);
     }
 }
 
-pub(super) fn open_agents(name: &str, mcp_tab: &mut McpTab) {
+/// The picker of the agents that get server NAME.
+pub(super) fn open_agents(name: &str, mcp_tab: &mut McpTab) -> Modal {
     mcp_tab.agents = roster::active();
     let mut rows: Vec<(Agent, bool)> = mcp_tab
         .agents
@@ -140,11 +141,11 @@ pub(super) fn open_agents(name: &str, mcp_tab: &mut McpTab) {
         (harness_order(&left.0.harness), &left.0.name).cmp(&(harness_order(&right.0.harness), &right.0.name))
     });
 
-    mcp_tab.modal = Some(Modal::Agents(Pick {
+    Modal::Agents(Pick {
         name: name.to_string(),
         rows,
         cursor: 0,
-    }));
+    })
 }
 
 pub(super) fn toggle_allow(mcp_tab: &mut McpTab) {
@@ -156,14 +157,21 @@ pub(super) fn toggle_allow(mcp_tab: &mut McpTab) {
         return;
     };
 
-    let mut all = mcp_tab.servers.clone();
+    if let Some(shown) = mcp_tab.servers.iter().find(|server| server.name == name) {
+        let selected = !shown.auto_allow;
 
-    if let Some(server) = all.iter_mut().find(|server| server.name == name) {
-        server.auto_allow = !server.auto_allow;
-        let selected = server.auto_allow;
+        let saved = servers::change(|all| {
+            let server = all
+                .iter_mut()
+                .find(|server| server.name == name)
+                .ok_or_else(|| format!("{name}: another codehead deleted it"))?;
 
-        match servers::save(&all) {
-            Ok(()) => {
+            server.auto_allow = selected;
+            Ok(())
+        });
+
+        match saved {
+            Ok(all) => {
                 mcp_tab.servers = all;
                 self::say(
                     format!(
@@ -197,7 +205,11 @@ pub(super) fn imported(harness: &str, name: &str, result: Result<(Server, String
                 .retain(|native| !(native.harness == harness && native.name == name));
             self::say(message, false, mcp_tab);
             self::probe(mcp_tab);
-            self::open_agents(&server.name, mcp_tab);
+
+            // a form or a question opened meanwhile stays
+            if mcp_tab.modal.is_none() {
+                mcp_tab.modal = Some(self::open_agents(&server.name, mcp_tab));
+            }
         }
         Err(error) => self::say(error, true, mcp_tab),
     }

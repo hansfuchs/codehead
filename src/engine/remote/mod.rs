@@ -146,6 +146,28 @@ pub(crate) fn moved(id: &str) -> bool {
     tier_of(super::store::load(id).as_ref()).moves_host()
 }
 
+/// How long the relay of thread ID may take: ssh, a push, the box's host. None: its host runs here.
+pub(crate) fn start_max(id: &str) -> Option<Duration> {
+    const CONNECT: Duration = Duration::from_secs(90);
+
+    match tier_of(super::store::load(id).as_ref()) {
+        // it boots a box first
+        Tier::Provider(_) => Some(crate::infra::providers::SPAWN_MAX + CONNECT),
+        tier => tier.moves_host().then_some(CONNECT),
+    }
+}
+
+/// Tool NAME's OP on a box: the drafts and the review comments live on the owner's machine, 0 way back there.
+pub(crate) fn refuse_on_box(name: &str, op: &str) -> Result<(), String> {
+    if !matches!(name, "thread_create" | "review") {
+        return Ok(());
+    }
+
+    Err(format!(
+        "{name} {op}: not on a remote thread, the owner would never see it. Say it in your reply"
+    ))
+}
+
 /// The upstream socket of thread ID on this machine (the relay listens).
 pub(crate) fn upstream_socket(id: &str) -> PathBuf {
     super::run_dir().join(format!("{id}.up"))
@@ -236,7 +258,13 @@ pub(crate) fn host_git(work_dir: &Path, request: &serde_json::Value) -> serde_js
         return serde_json::json!({"ok": false, "error": error});
     }
 
-    let mut all = vec!["-c", "core.quotePath=false", "-c", "log.showSignature=false"];
+    let mut all = vec![
+        "--literal-pathspecs",
+        "-c",
+        "core.quotePath=false",
+        "-c",
+        "log.showSignature=false",
+    ];
 
     all.extend(args.iter().map(String::as_str));
 
@@ -304,9 +332,13 @@ pub(crate) fn repo_key(repo: &Path) -> String {
         })
         .collect();
 
+    // a name in another script: 0 letter is left, an image tag never starts with `-`
+    let name = Some(name.trim_matches('-'))
+        .filter(|name| !name.is_empty())
+        .unwrap_or("repo");
+
     format!(
-        "{}-{:08x}",
-        name.trim_matches('-'),
+        "{name}-{:08x}",
         crate::infra::sandbox::container::fnv(repo.as_os_str().as_encoded_bytes()) & 0xffff_ffff
     )
 }

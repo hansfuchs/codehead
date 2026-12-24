@@ -93,8 +93,8 @@ fn readiness_style(ready: Ready) -> (&'static str, Color) {
 fn is_armed(overview: &OverviewRows<'_>, stop: Stop) -> bool {
     overview
         .tab
-        .and_then(|tab| tab.input.armed)
-        .is_some_and(|(armed, at)| armed == stop && at.elapsed() < ARM)
+        .and_then(|tab| tab.input.armed.as_ref())
+        .is_some_and(|(armed, _, at)| *armed == stop && at.elapsed() < ARM)
 }
 
 fn action_buttons(overview: &OverviewRows<'_>, btn: &MergeBtn, busy: Option<&str>) -> Vec<(String, Stop, Style)> {

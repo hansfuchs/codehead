@@ -192,13 +192,16 @@ fn picked(view: &mut View, row: &PRow) -> bool {
 }
 
 fn poll_draft(view: &mut View) {
-    if let Some(rx) = &view.scm.drafting
+    if let Some((asked, rx)) = &view.scm.drafting
         && let Ok(draft) = rx.try_recv()
     {
+        let untouched = view.scm.msg.text() == *asked;
+
         view.scm.drafting = None;
 
         match draft {
-            Ok(message) => view.scm.msg.set_text(&message),
+            Ok(message) if untouched => view.scm.msg.set_text(&message),
+            Ok(_) => view.operation_state.note = Some("draft: your own text stays · ctrl+g: draft again".into()),
             Err(error) => view.operation_state.note = Some(format!("draft: {error}")),
         }
     }

@@ -6,9 +6,6 @@ use std::path::PathBuf;
 
 use super::{Endpoint, Network, Policy, Rule};
 
-/// The setuid tools agents and their tests run, by name or by path: the system binary.
-const SETUID_TOOLS: [&str; 2] = ["/bin/ps", "/usr/bin/top"];
-
 pub(super) fn profile(policy: &Policy) -> String {
     let mut out = String::from(
         "(version 1)\n(allow default)\n(deny file-write*)\n\
@@ -50,11 +47,6 @@ pub(super) fn profile(policy: &Policy) -> String {
 
     // other apps run outside the sandbox: 0 Apple Event (`osascript`), 0 Launch Services open (`open x.command`)
     out.push_str("(deny appleevent-send)\n(deny lsopen)\n");
-
-    // macOS refuses a setuid exec inside Seatbelt: the tool runs outside it, reads the process list, writes nothing
-    for tool in SETUID_TOOLS {
-        let _ = writeln!(out, "(allow process-exec (with no-sandbox) (literal {}))", quote(tool));
-    }
 
     // strict: the proxy's port only (another localhost service would be a way around it)
     if let Network::Proxy(endpoint) = &policy.network {

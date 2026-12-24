@@ -58,6 +58,11 @@ impl<K: Clone + Eq + Hash + Send + 'static, V: Send + 'static> Reads<K, V> {
         });
     }
 
+    /// KEY's read runs.
+    pub(crate) fn reads(&self, key: &K) -> bool {
+        self.pending.contains_key(key)
+    }
+
     /// KEY's last read forgotten: a new request of it runs at once (0 wait of 5 s).
     pub(crate) fn forget(&mut self, key: &K) {
         self.updated.remove(key);

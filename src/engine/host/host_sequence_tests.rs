@@ -64,6 +64,14 @@ pub(crate) fn a_sequence_goes_with_the_task_moves_on_reports_and_waits_at_gates(
     let gate_reply = host.cmd(&json!({"op": "flow_step", "agent": "ada"})).unwrap();
 
     assert_eq!(gate_reply["wait"], "owner");
+
+    // the owner's view still showed the step before: 0 answer and 0 skip for the gate they did not see
+    for op in ["flow_answer", "flow_skip"] {
+        let stale = host.cmd(&json!({"op": op, "agent": "ada", "choice": "approved", "shown": 2}));
+
+        assert_eq!(stale, Err("that step is over: look at the sequence again".into()));
+    }
+
     assert!(
         host.cmd(&json!({"op": "flow_step", "agent": "ada", "pass_gate": true}))
             .is_err(),
@@ -250,6 +258,14 @@ fn verify_each_agent_runs_its_own_sequence(
 
     // bob replaces ada: ada's sequence goes to bob, its step again with bob's 1st message
     host.later.clear();
+
+    // an agent that cannot join: ada and its sequence stay
+    assert!(
+        host.cmd(&json!({"op": "leave", "agent": "ada", "to": "ghost"}))
+            .is_err()
+    );
+    assert!(sequence("ada").is_some());
+
     host.cmd(&json!({"op": "leave", "agent": "ada", "to": "bob"})).unwrap();
 
     assert!(sequence("ada").is_none() && sequence("bob").is_some_and(|state| !state.sent && state.node == 1));

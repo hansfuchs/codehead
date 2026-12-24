@@ -25,6 +25,81 @@ pub(crate) fn skip_submodules<'arg>(args: &[&'arg str]) -> Vec<&'arg str> {
     args
 }
 
+/// Options of every diff codehead parses: the owner's config (colors, prefixes, diff tools) never changes its form.
+pub(crate) const OWN_DIFF: [&str; 5] = [
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+];
+
+/// The path a diff header names (the text after `+++ `, `--- `, `rename to `). None: `/dev/null`.
+pub(crate) fn header_path(text: &str) -> Option<String> {
+    // git ends a name with a space in it with a tab
+    let text = text.strip_suffix('\t').unwrap_or(text);
+    if text == "/dev/null" {
+        return None;
+    }
+
+    let name = match text.strip_prefix('"').and_then(|rest| rest.strip_suffix('"')) {
+        Some(quoted) => unquote(quoted),
+        None => text.to_string(),
+    };
+
+    Some(match name.strip_prefix("a/").or_else(|| name.strip_prefix("b/")) {
+        Some(path) => path.to_string(),
+        None => name,
+    })
+}
+
+/// A name git C-quoted (control characters, `"`, `\`, bytes as octal), without its quotes.
+pub(crate) fn unquote(quoted: &str) -> String {
+    let mut bytes = Vec::new();
+    let mut rest = quoted.as_bytes();
+
+    while let Some((&first, after)) = rest.split_first() {
+        rest = after;
+
+        if first != b'\\' {
+            bytes.push(first);
+            continue;
+        }
+
+        let octal = rest
+            .get(..3)
+            .filter(|digits| digits.iter().all(|digit| (b'0'..b'8').contains(digit)));
+
+        if let Some(digits) = octal {
+            let value = digits
+                .iter()
+                .fold(0u32, |value, digit| value * 8 + u32::from(digit - b'0'));
+
+            bytes.push(value as u8);
+            rest = &rest[3..];
+            continue;
+        }
+
+        let Some((&escaped, after)) = rest.split_first() else {
+            break;
+        };
+
+        bytes.push(match escaped {
+            b'a' => 7,
+            b'b' => 8,
+            b't' => b'\t',
+            b'n' => b'\n',
+            b'v' => 11,
+            b'f' => 12,
+            b'r' => b'\r',
+            other => other,
+        });
+        rest = after;
+    }
+
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
 /// `git -C DIR ARGS`: its stdout. None: it failed or did not start.
 pub(crate) fn stdout(dir: &Path, args: &[&str]) -> Option<String> {
     run(dir, args, None, None).ok()
@@ -74,6 +149,8 @@ pub(crate) fn finished(
     input: Option<&[u8]>,
     wait: std::time::Duration,
 ) -> Result<crate::infra::process::Finished, String> {
+    crate::infra::unguarded::check(dir)?;
+
     let mut command = Command::new(crate::infra::pushlock::git_bin());
 
     command

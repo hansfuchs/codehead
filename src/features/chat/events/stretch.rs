@@ -65,6 +65,13 @@ impl Thread {
     fn new_run(&mut self, agent: &str, class: Class, start: u64) -> usize {
         let at = self.items.len();
 
+        // the edited row takes the place of the agent's `looked` row further up
+        if class.sort == Sort::Edited
+            && let Some(first) = self.open_of(agent).first()
+        {
+            self.touched.set(self.touched.get().min(*first));
+        }
+
         self.runs += 1;
         let mut run = Run::new(agent, self.runs, class, start);
 
@@ -126,7 +133,7 @@ impl Thread {
             let at = run.calls.len();
 
             run.thoughts.extend(before.into_iter().map(|thought| (at, thought)));
-            run.calls.push(call);
+            run.push(call);
             run.end = event.ts;
         }
     }
@@ -249,7 +256,7 @@ impl Thread {
             let at = target.calls.len();
 
             target.thoughts.extend(thoughts.into_iter().map(|text| (at, text)));
-            target.calls.push(call);
+            target.push(call);
         }
     }
 
@@ -258,7 +265,7 @@ impl Thread {
 
         for &i in &holders {
             self.with_call(i, id, |call| call.finish(ok, output, event.ts));
-            self.run_mut(i).into_iter().for_each(|run| run.end = event.ts);
+            self.run_mut(i).into_iter().for_each(|run| run.ended(event.ts));
         }
 
         let Some(&first) = holders.first() else { return };
@@ -377,9 +384,12 @@ impl Thread {
     /// AGENT's turn is over: its calls without a result ended with it, HOW.
     pub(super) fn cut_calls(&mut self, agent: &str, how: &Ended, at: u64) {
         let from = self.items.len().saturating_sub(REACH);
-        let open: Vec<usize> = (from..self.items.len())
-            .filter(|&i| self.run_at(i).is_some_and(|run| run.agent == agent && run.running()))
-            .collect();
+        let mut open: Vec<usize> = self.open_of(agent).to_vec();
+
+        open.extend(from..self.items.len());
+        open.sort_unstable();
+        open.dedup();
+        open.retain(|&i| self.run_at(i).is_some_and(|run| run.agent == agent && run.running()));
 
         self.change_runs(&open, |run| run.cut(how, at));
     }

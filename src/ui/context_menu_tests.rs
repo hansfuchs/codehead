@@ -147,3 +147,34 @@ fn a_right_click_in_the_menu_keeps_it_out_of_it_closes() {
     assert_eq!(inside, Out::None);
     assert_eq!(outside, Out::Close);
 }
+
+fn asking(label: &str, act: i32) -> Item<i32> {
+    Item {
+        asks: true,
+        ..Item::new(label, "", act)
+    }
+}
+
+#[test]
+fn an_armed_row_never_arms_the_next_one() {
+    let wheel = MouseEvent {
+        kind: MouseEventKind::ScrollDown,
+        column: 0,
+        row: 0,
+        modifiers: KeyModifiers::NONE,
+    };
+    let enter = key_event(KeyCode::Enter, KeyModifiers::NONE);
+    let mut menu = Menu::new("pr", vec![asking("merge", 1), asking("close", 2)]).unwrap();
+
+    assert_eq!(menu.key(enter), Out::None);
+
+    menu.mouse(wheel);
+
+    assert_eq!(menu.key(enter), Out::None, "the other row asks first");
+
+    // the armed row goes, another one falls under the cursor
+    menu.set_items(vec![asking("merge", 1)]);
+
+    assert_eq!(menu.key(enter), Out::None);
+    assert_eq!(menu.key(enter), Out::Run(1));
+}

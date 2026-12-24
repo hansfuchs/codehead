@@ -51,3 +51,13 @@ fn over_the_limit_the_oldest_whole_output_goes_first_and_patches_stay() {
 
     assert!(!left("a.txt") && left("b.txt") && left("c.patch"));
 }
+
+#[test]
+fn a_private_key_is_masked_to_its_end() {
+    let key = |body: &str| format!("a\n-----BEGIN RSA PRIVATE KEY-----\n{body}");
+    let whole = key("Proc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nMIIabc+/=\n-----END RSA PRIVATE KEY-----\nb");
+    let cut = key("DEK-Info: AES-128-CBC,00\nMIIabc");
+
+    assert_eq!(mask(&whole), "a\n-----BEGIN RSA PRIVATE KEY-----…\nb");
+    assert_eq!(mask(&cut), "a\n-----BEGIN RSA PRIVATE KEY-----…");
+}

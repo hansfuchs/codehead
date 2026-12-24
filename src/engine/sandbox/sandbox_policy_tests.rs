@@ -27,7 +27,7 @@ struct Fixture {
     other: PathBuf,
 }
 
-fn git(dir: &Path, args: &[&str]) {
+pub(super) fn git(dir: &Path, args: &[&str]) {
     let status = Command::new("git")
         .current_dir(dir)
         .args([
@@ -303,7 +303,7 @@ fn an_agent_with_sandbox_off_spawns_without_it() {
     let _ = std::fs::remove_dir_all(&fixture.base);
 }
 
-fn inputs(template: Template, rules: Vec<crate::domain::sandbox_access::Rule>) -> Inputs {
+pub(super) fn inputs(template: Template, rules: Vec<crate::domain::sandbox_access::Rule>) -> Inputs {
     Inputs {
         home: PathBuf::from("/home/ada"),
         checkouts: vec![PathBuf::from("/home/ada/app")],
@@ -490,7 +490,7 @@ fn the_shared_git_dir_points_at_itself() {
         "a missing packed-refs gets made: else 0 bind"
     );
     assert_eq!(common.map(PathBuf::from), git_dir.canonicalize().ok());
-    assert!(super::is_shared(&git_dir));
+    assert!(crate::engine::sandbox::git::is_shared(&git_dir));
 
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -48,15 +48,22 @@ impl App {
             Out::None | Out::Back => {}
             Out::Toast(text) => self.toast(text, false),
             // 0 thread: the new-thread view, the task written; the owner sends it
-            Out::Compose(task) => {
-                self.compose.prompt.set_text(&task);
-                self.compose.prompt.move_end();
-                self.switch_tab(Tab::New);
-                self.tabs_focus = false;
-                self.compose.field = Field::Prompt;
-                self.toast("the task is written: pick agents, send", false);
-            }
+            Out::Compose(task) => self.compose_task(&task),
         }
+    }
+
+    fn compose_task(&mut self, task: &str) {
+        // a task typed before stays as a draft of its own
+        if !self.draft().is_empty() && !self.new_task() {
+            return;
+        }
+
+        self.compose.prompt.set_text(task);
+        self.compose.prompt.move_end();
+        self.switch_tab(Tab::New);
+        self.tabs_focus = false;
+        self.compose.field = Field::Prompt;
+        self.toast("the task is written: pick agents, send", false);
     }
 
     pub(super) fn menu_action(&mut self, action: crate::screens::quick_menu::Action) {

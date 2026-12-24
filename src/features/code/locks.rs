@@ -32,12 +32,16 @@ pub(super) struct Stale {
     pub file: PathBuf,
     /// `file` is a directory: every open file in it that changed since then.
     pub since: Option<SystemTime>,
+    /// When it changed: a reader that is done with this change is not done with a later one.
+    changed: Instant,
     next: Instant,
 }
 
 #[derive(Debug, Default)]
 pub(super) struct Locks {
     pub turns: Vec<Turn>,
+    /// Running turns with 0 news for `GONE`: not shown, back with their next news.
+    quiet: Vec<Turn>,
     stale: Vec<Stale>,
     /// The thread that times the locks runs.
     pub kept: bool,
@@ -52,6 +56,7 @@ impl Locks {
     pub(super) const fn new() -> Self {
         Self {
             turns: Vec::new(),
+            quiet: Vec::new(),
             stale: Vec::new(),
             kept: false,
             free: None,
@@ -68,6 +73,7 @@ impl Locks {
     /// A new turn of WHO in DIR.
     pub(super) fn started(&mut self, who: Who, dir: &Path, now: Instant) {
         self.turns.retain(|turn| turn.who != who);
+        self.quiet.retain(|turn| turn.who != who);
         self.beside.retain(|other| *other != who);
         self.turns.push(Turn::new(who, dir, now));
     }
@@ -75,6 +81,8 @@ impl Locks {
     /// WHO's running turn; one the window did not see start: new, in DIR.
     pub(super) fn turn(&mut self, who: &Who, dir: &Path, now: Instant) -> &mut Turn {
         let running = |turn: &Turn| turn.who == *who && turn.ended.is_none();
+
+        self.wake(who);
 
         if !self.turns.iter().any(running) {
             self.started(who.clone(), dir, now);
@@ -90,6 +98,8 @@ impl Locks {
 
     /// The running turn of WHO, if the window saw any of it.
     pub(super) fn seen(&mut self, who: &Who, now: Instant) -> Option<&mut Turn> {
+        self.wake(who);
+
         let turn = self
             .turns
             .iter_mut()
@@ -97,6 +107,10 @@ impl Locks {
 
         turn.heard = now;
         Some(turn)
+    }
+
+    fn wake(&mut self, who: &Who) {
+        self.turns.extend(self.quiet.extract_if(.., |turn| turn.who == *who));
     }
 
     /// Every locked file under DIR.
@@ -262,16 +276,23 @@ impl Locks {
         self.stale.push(Stale {
             file: file.to_path_buf(),
             since: None,
+            changed: now,
             next: now,
         });
     }
 
     /// Reads every file under ROOT again that changed since SINCE: a command writes files codehead does not hear of.
     pub(super) fn sweep(&mut self, root: &Path, since: SystemTime, now: Instant) {
+        // a sweep that still waits looks back further
+        let waits = self.stale.iter().find(|stale| stale.file == root);
+        let earliest = waits
+            .and_then(|stale| stale.since)
+            .map_or(since, |earlier| earlier.min(since));
+
         self.reread(root, now);
 
         if let Some(stale) = self.stale.last_mut() {
-            stale.since = Some(since);
+            stale.since = Some(earliest);
         }
     }
 
@@ -286,7 +307,8 @@ impl Locks {
 
     /// STALE is in the editor. A newer edit of the file stays to do.
     pub(super) fn fresh(&mut self, stale: &Stale) {
-        self.stale.retain(|waits| waits != stale);
+        self.stale
+            .retain(|waits| waits.file != stale.file || waits.changed != stale.changed);
     }
 
     /// The files to read again at NOW, of those MINE is true for; each once more after `AGAIN`, until it is `fresh`.
@@ -385,11 +407,10 @@ impl Locks {
             .count()
             > 0;
 
-        self.turns.retain(|turn| {
-            let over = turn.ended.is_some_and(|ended| now - ended >= LINGER);
-
-            !over && now - turn.heard < GONE
-        });
+        self.turns
+            .retain(|turn| turn.ended.is_none_or(|ended| now - ended < LINGER));
+        self.quiet
+            .extend(self.turns.extract_if(.., |turn| now - turn.heard >= GONE));
 
         opened || self.turns.len() != before
     }
@@ -435,8 +456,13 @@ impl Locks {
 
     /// The same once it is time for its box: the owner paused, and did not close it before.
     pub(super) fn question(&self, root: &Path, now: Instant) -> Option<(&Turn, &Held, &Ask)> {
-        self.ask(root)
-            .filter(|(_, held, ask)| self.paused_for(PAUSE, now) && !held.closed && ask.why != Why::Busy)
+        self.answerable(root)
+            .filter(|(_, held, _)| self.paused_for(PAUSE, now) && !held.closed)
+    }
+
+    /// The same if the owner's yes counts: an editor that gave no answer can hold unsaved text.
+    pub(super) fn answerable(&self, root: &Path) -> Option<(&Turn, &Held, &Ask)> {
+        self.ask(root).filter(|(_, _, ask)| ask.why != Why::Busy)
     }
 
     /// The owner's yes: WHO gets FILE at its next try.

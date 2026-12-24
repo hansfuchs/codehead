@@ -220,9 +220,9 @@ fn card_of(rect: Rect) -> Rect {
 
 fn draw_agent_card(app: &App, frame: &mut Frame, rect: Rect, i: usize, cur: bool) {
     let agent = &app.agent_list.agents[i];
-    let order = app.compose.picks.iter().position(|pick| *pick == agent.name);
+    let order = app.start_order(&agent.name);
 
-    // the pick order matters with 2+ picks: the 1st starts the thread, the others join
+    // the card order matters with 2+ picks: the 1st starts the thread, the others join
     let mark = match order {
         Some(index) if app.compose.picks.len() > 1 => Some((index + 1).to_string()),
         _ => None,

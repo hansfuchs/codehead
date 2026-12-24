@@ -187,9 +187,17 @@ pub(crate) fn counts(text: &str) -> (Option<u64>, Option<u64>) {
     let passed = PASSED.get_or_init(|| Regex::new(r"\b(\d+) passed\b").expect("valid regex"));
     let failed = FAILED.get_or_init(|| Regex::new(r"\b(\d+) failed\b").expect("valid regex"));
 
+    // jest and vitest count their files on a line of their own
+    let files = |line: &&str| {
+        ["Test Suites:", "Test Files"]
+            .iter()
+            .any(|start| line.trim_start().starts_with(start))
+    };
+
     let sum = |regex: &Regex| {
-        regex
-            .captures_iter(text)
+        text.lines()
+            .filter(|line| !files(line))
+            .flat_map(|line| regex.captures_iter(line))
             .filter_map(|captures| captures[1].parse::<u64>().ok())
             .reduce(|total, count| total + count)
     };

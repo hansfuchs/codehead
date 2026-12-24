@@ -51,13 +51,27 @@ fn starts(lines: &[&str], syntax: u16, inside: fn(&State) -> bool) -> Vec<bool> 
 
     lines
         .iter()
-        .map(|line| {
+        .enumerate()
+        .map(|(row, line)| {
             let at_start = inside(&state);
 
             scan_line(line, &mut state, syntax);
+
+            // Ruby's `list << item` is no heredoc: a real one has its end word on a later line
+            if let State::Heredoc(word) = &state
+                && !ends_later(word, &lines[row..])
+            {
+                state = State::Code;
+            }
+
             at_start
         })
         .collect()
+}
+
+/// A line after the 1st of LINES is WORD alone.
+fn ends_later(word: &str, lines: &[&str]) -> bool {
+    lines.iter().skip(1).any(|line| line.trim() == word)
 }
 
 fn scan_line(line: &str, state: &mut State, syntax: u16) {

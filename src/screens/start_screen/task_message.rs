@@ -82,6 +82,30 @@ impl App {
         }
     }
 
+    /// The picked agents the thread starts with (the 1st leads), in card order: 0 agent of another space.
+    pub(super) fn starting_agents(&self) -> Vec<String> {
+        let space = self.thread_space();
+
+        self.agent_list
+            .agents
+            .iter()
+            .filter(|agent| self.compose.picks.contains(&agent.name))
+            .filter(|agent| crate::domain::spaces::meet(agent.space.as_deref(), space.as_deref()))
+            .map(|agent| agent.name.clone())
+            .collect()
+    }
+
+    /// Picked agent NAME's place in the start: 0 leads. A pick of another space comes after them.
+    pub(super) fn start_order(&self, name: &str) -> Option<usize> {
+        let picked = self.compose.picks.iter().any(|pick| pick == name);
+
+        picked.then(|| {
+            let agents = self.starting_agents();
+
+            agents.iter().position(|agent| agent == name).unwrap_or(agents.len())
+        })
+    }
+
     /// The task has all it needs; else its field with the keys and a toast.
     fn start_ready(&mut self) -> bool {
         // the title: optional (the prompt's 1st line); a prompt or a title: required
@@ -98,13 +122,14 @@ impl App {
         }
 
         match self.target() {
-            Ok(_) if self.compose.picks.is_empty() => {
+            Ok(_) if self.starting_agents().is_empty() => {
                 self.compose.field = Field::Agents;
                 self.toast("pick an agent (space)", true);
                 false
             }
             Ok(_) => true,
             Err(error) => {
+                self.read_where();
                 let form = self.form_shown();
 
                 self.compose.field = [Field::Title, Field::Prompt][usize::from(form)];
@@ -117,7 +142,9 @@ impl App {
     pub(super) fn start_now(&mut self) {
         let Ok(target) = self.target() else { return };
 
-        match self.space_adopt() {
+        let adopted = if self.cfg.dry { Ok(()) } else { self.space_adopt() };
+
+        match adopted {
             Ok(()) => start_agents(self, target),
             Err(error) => {
                 self.compose.field = Field::Space;
@@ -128,14 +155,7 @@ impl App {
 }
 
 fn start_agents(app: &mut App, target: super::Target) {
-    let agents: Vec<String> = app
-        .agent_list
-        .agents
-        .iter()
-        .filter(|agent| app.compose.picks.contains(&agent.name))
-        .filter(|agent| crate::domain::spaces::meet(agent.space.as_deref(), app.thread_space().as_deref()))
-        .map(|agent| agent.name.clone())
-        .collect();
+    let agents = app.starting_agents();
 
     // each agent's sequence (its start step); the lead's: the repo's next default
     let sequences: Vec<(String, String, usize)> = agents
@@ -145,7 +165,8 @@ fn start_agents(app: &mut App, target: super::Target) {
         .map(|(agent, (slug, step))| (agent, slug, step))
         .collect();
 
-    if let Some(lead) = agents.first()
+    if !app.cfg.dry
+        && let Some(lead) = agents.first()
         && let Some((_, slug, _)) = sequences.iter().find(|(agent, _, _)| agent == lead)
     {
         sequence_default_set(&app.sequence_key(), slug);
@@ -161,7 +182,8 @@ fn start_agents(app: &mut App, target: super::Target) {
         sequences,
         title_set,
         access: Box::new(app.task_access.own.clone()),
-        issue: app.issues.pick.take().map(Box::new),
+        // a start that fails keeps the form, its issue too: `clear_task` drops it
+        issue: app.issues.pick.clone().map(Box::new),
         device: app.start_device().map(Box::new),
         space: app.thread_space(),
     });

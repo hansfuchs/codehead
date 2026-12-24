@@ -9,17 +9,31 @@ id_file="$state/${THREAD_ID}"
 case "$OP" in
   spawn)
     sandbox="$(cat "$id_file" 2>/dev/null || true)"
+    if [ -n "$sandbox" ] && ! error="$(vercel sandbox exec "$sandbox" -- true 2>&1)"; then
+      case "$error" in
+        *"not found"*|*404*|*410*) sandbox="" ;;  # the box is gone: a new one
+        *) echo "$error" >&2; exit 1 ;;
+      esac
+    fi
     if [ -z "$sandbox" ]; then
-      sandbox="$(vercel sandbox create --port 8022 --timeout 5h --json | jq -r .id)"
-      echo "$sandbox" > "$id_file"
       # the box needs sshd, websocat, git, codehead, your public key: your own install line
-      vercel sandbox exec "$sandbox" -- sh -c "${CODEHEAD_VERCEL_INIT:?set CODEHEAD_VERCEL_INIT: the install line of the box}"
+      init="${CODEHEAD_VERCEL_INIT:?set CODEHEAD_VERCEL_INIT: the install line of the box}"
+      sandbox="$(vercel sandbox create --port 8022 --timeout 5h --json | jq -r .id)"
+      if ! vercel sandbox exec "$sandbox" -- sh -c "$init" >&2; then
+        vercel sandbox remove "$sandbox" >&2 || true
+        echo "the install line failed (CODEHEAD_VERCEL_INIT)" >&2
+        exit 1
+      fi
+      echo "$sandbox" > "$id_file"
     fi
     vercel sandbox exec "$sandbox" -- sh -c 'sudo /usr/sbin/sshd; nohup websocat --binary ws-l:0.0.0.0:8022 tcp:127.0.0.1:22 >/dev/null 2>&1 &'
     host="$(vercel sandbox url "$sandbox" --port 8022 | sed 's#https://##')"
     printf '{"target": "vercel-sandbox@%s", "options": ["ProxyCommand=websocat --binary wss://%s"]}\n' "$THREAD_ID" "$host"
     ;;
-  pause|delete) vercel sandbox stop "$(cat "$id_file")"; rm -f "$id_file" ;;
-  snapshot) vercel sandbox snapshot "$(cat "$id_file")" --name "codehead-$SNAPSHOT" ;;
+  pause) vercel sandbox stop "$(cat "$id_file")" ;;  # a persistent sandbox (the default) keeps its disk, exec wakes it
+  delete)
+    [ ! -f "$id_file" ] || vercel sandbox remove "$(cat "$id_file")"
+    rm -f "$id_file" ;;
+  snapshot) exit 0 ;;  # a snapshot stops the box while the agent works: the init line runs again instead
   *) echo "unknown OP $OP" >&2; exit 2 ;;
 esac

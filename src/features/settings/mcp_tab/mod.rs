@@ -47,14 +47,14 @@ enum Msg {
         name: String,
         result: Result<(Server, String), String>,
     },
-    /// The edit form's save ended: (the server, every server).
-    Saved(Result<(Server, Vec<Server>), String>),
+    /// The save of this edit form ended: (the server, every server).
+    Saved(Box<EditForm>, Result<(Server, Vec<Server>), String>),
 }
 
 /// The add / edit form of a codehead server.
 struct EditForm {
-    /// The server's name before the edit (None: a new server).
-    old: Option<String>,
+    /// The server before the edit (None: a new server).
+    old: Option<Server>,
     kind: usize,
     name: TextArea,
     target: TextArea,
@@ -81,6 +81,8 @@ enum Modal {
         title: String,
         lines: Vec<String>,
         login: Option<(String, String)>,
+        /// codehead's server `e` opens in the edit form.
+        edit: Option<String>,
     },
     Edit(Box<EditForm>),
     Agents(Pick),
@@ -131,8 +133,8 @@ pub(crate) struct McpTab {
     modal_hits: Vec<(Rect, usize)>,
     /// The last esc in the edit form: a 2nd within 2 s drops its edits.
     esc_at: Option<std::time::Instant>,
-    /// The edit form whose save (keychain, file) runs off the UI thread: back on an error.
-    saving: Option<Box<EditForm>>,
+    /// The edit form whose save failed while another modal was open: back when that one closes.
+    failed: Option<Box<EditForm>>,
     /// A sign-in the screen runs in the plain terminal (its CLI needs one).
     login: Option<Login>,
     /// The server signed in to last. True: a refresh from before the sign-in still runs, its result is old.
@@ -168,7 +170,7 @@ impl McpTab {
             hits: Vec::new(),
             modal_hits: Vec::new(),
             esc_at: None,
-            saving: None,
+            failed: None,
             login: None,
             checking: None,
         };
@@ -194,6 +196,11 @@ impl McpTab {
         start_refresh(self);
 
         self::probe(self);
+    }
+
+    /// An esc closes a form, a menu or the filter here.
+    pub(crate) fn holds_esc(&self) -> bool {
+        self.modal.is_some() || self.filtering
     }
 
     /// Jobs still running: the draw shows "updating".
@@ -236,10 +243,25 @@ impl McpTab {
     }
 }
 
-fn forget_secrets(refs: Vec<String>) {
-    if !refs.is_empty() {
-        std::thread::spawn(move || refs.iter().for_each(|reference| servers::forget_secret(reference)));
+/// The keychain entries of the deleted SERVER gone, off the UI thread (tens of ms each).
+fn forget_keys(server: Server) {
+    let mut refs = server.secrets();
+
+    refs.retain(|value| value.starts_with("keychain:"));
+
+    if refs.is_empty() && !server.oauth {
+        return;
     }
+
+    std::thread::spawn(move || {
+        for reference in &refs {
+            servers::forget_secret(reference);
+        }
+
+        if server.oauth {
+            crate::engine::mcp_bridge::sign_out(&server.name);
+        }
+    });
 }
 
 impl Default for McpTab {
@@ -265,6 +287,16 @@ impl EditForm {
         self.target.placeholder = Self::target_hint(kind).into();
     }
 
+    fn edited(&self) -> bool {
+        let kind = self.old.as_ref().map_or(0, kind_index);
+        let auto_allow = self.old.as_ref().is_none_or(|server| server.auto_allow);
+
+        self.name.edited()
+            || self.target.edited()
+            || self.secrets.edited()
+            || (self.kind, self.auto_allow) != (kind, auto_allow)
+    }
+
     fn of(server: Option<&Server>) -> EditForm {
         let input = |text: &str, hint: &str, single: bool| {
             let mut textarea = TextArea::new(single, hint);
@@ -287,7 +319,7 @@ impl EditForm {
         });
 
         EditForm {
-            old: server.map(|server| server.name.clone()),
+            old: server.cloned(),
             kind,
             name: input(server.map_or("", |server| server.name.as_str()), "linear", true),
             target: input(&target, Self::target_hint(kind), true),
@@ -459,28 +491,21 @@ fn items_mcp_tab(mcp_tab: &McpTab) -> (Vec<Item>, usize) {
 fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {
     match then {
         Then::Delete(name) => {
-            let mut all = mcp_tab.servers.clone();
+            let mut deleted = None;
 
-            // its keychain entries go off the UI thread (tens of ms each)
-            let refs: Vec<String> = all
-                .iter()
-                .filter(|server| server.name == name)
-                .flat_map(|server| server.env.values().chain(server.headers.values()).cloned())
-                .filter(|value| value.starts_with("keychain:"))
-                .collect();
+            let saved = servers::change(|all| {
+                deleted = all.iter().find(|server| server.name == name).cloned();
+                all.retain(|server| server.name != name);
+                Ok(())
+            });
 
-            forget_secrets(refs);
+            let all = match saved {
+                Ok(all) => all,
+                Err(error) => return self::say(error, true, mcp_tab),
+            };
 
-            if all.iter().any(|server| server.name == name && server.oauth) {
-                let signed = name.clone();
-
-                std::thread::spawn(move || crate::engine::mcp_bridge::sign_out(&signed));
-            }
-
-            all.retain(|server| server.name != name);
-
-            if let Err(error) = servers::save(&all) {
-                return self::say(error, true, mcp_tab);
+            if let Some(server) = deleted {
+                forget_keys(server);
             }
 
             for mut agent in roster::active().into_iter().filter(|agent| agent.mcp.contains(&name)) {
@@ -499,9 +524,8 @@ fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {
             source,
             target,
         } => {
-            let servers = mcp_tab.servers.clone();
             let (job_harness, job_name) = (harness.clone(), name.clone());
-            let run = move || import(&job_harness, &job_name, (&source, &target), servers);
+            let run = move || import(&job_harness, &job_name, (&source, &target));
 
             if cfg!(test) {
                 let result = run();
@@ -541,7 +565,7 @@ fn help_mcp_tab(mcp_tab: &McpTab) -> &'static [(&'static str, &'static str)] {
             ("esc", "cancel"),
         ],
         Some(Modal::Confirm { .. }) => &[("y enter", "yes"), ("n esc", "no")],
-        Some(Modal::Info { .. }) => &[("l", "sign in"), ("enter esc", "close")],
+        Some(Modal::Info { .. }) => &[("l", "sign in"), ("e", "edit"), ("enter esc", "close")],
         None if mcp_tab.filtering => &[("type", "search"), ("enter ↓", "list"), ("esc", "clear")],
         None => &[
             ("ctrl+f", "search"),

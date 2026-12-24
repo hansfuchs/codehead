@@ -13,12 +13,18 @@ pub(super) enum Route {
     Exec,
     /// A volume: its body checked first (`create::volume`).
     Volume,
+    /// New limits of a container: its body checked first (`create::update`).
+    Update,
+    /// A start of this container: its bind sources checked again (`Guard::unmoved`), 0 body.
+    Start(String),
+    /// Its query checked first (`create::build`).
+    Build,
     Refuse(String),
 }
 
 /// The actions on 1 container (`containers/{id}/ACTION`) a sandbox runs.
-const CONTAINER_ACTIONS: [&str; 11] = [
-    "start", "stop", "restart", "kill", "wait", "resize", "pause", "unpause", "rename", "update", "archive",
+const CONTAINER_ACTIONS: [&str; 8] = [
+    "stop", "kill", "wait", "resize", "pause", "unpause", "rename", "archive",
 ];
 
 /// The route of METHOD on PATH (0 API version, 0 query).
@@ -63,10 +69,13 @@ fn post(parts: &[&str]) -> Route {
         | ["networks", "prune" | "create"]
         | ["networks", _, "connect" | "disconnect"]
         | ["exec", _, "resize"]
-        | ["build" | "commit" | "auth"]
+        | ["commit" | "auth"]
         | ["build", "prune" | "cancel"] => Route::Pass,
         ["containers", _, "attach"] | ["exec", _, "start"] | ["session" | "grpc"] => Route::Hijack,
+        ["build"] => Route::Build,
         ["containers", _, "exec"] => Route::Exec,
+        ["containers", _, "update"] => Route::Update,
+        ["containers", id, "start" | "restart"] => Route::Start((*id).to_string()),
         ["containers", _, action] if CONTAINER_ACTIONS.contains(action) => Route::Pass,
         ["volumes", "create"] => Route::Volume,
         ["images", .., "tag" | "push"] if parts.len() >= 3 => Route::Pass,

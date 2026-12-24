@@ -1,4 +1,48 @@
-use super::{Changes, Op, Path, commits, file_diff, files_label, git, git_in, hunk_patch, patch, stash_items};
+use std::sync::{Condvar, Mutex, PoisonError};
+
+use super::commit_hooks::{Hook, step};
+use super::{
+    Changes, Op, Path, commits, file_diff, files_label, git, git_in, hooks_off, hunk_patch, merging, patch,
+    stash_items, whole_text,
+};
+
+/// The git steps that run now, and their ends.
+static RUNNING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
+
+/// A git step runs as long as this lives.
+pub(crate) struct Running;
+
+pub(crate) fn running_step() -> Running {
+    *RUNNING.0.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+    Running
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        *RUNNING.0.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        RUNNING.1.notify_all();
+    }
+}
+
+/// Before the process ends: a git step cut in its middle leaves a half rebase, or lines in neither tree nor stash.
+pub(crate) fn finish_steps(wait: impl FnOnce()) {
+    let mut count = RUNNING.0.lock().unwrap_or_else(PoisonError::into_inner);
+
+    if *count > 0 {
+        wait();
+    }
+
+    while *count > 0 {
+        count = RUNNING.1.wait(count).unwrap_or_else(PoisonError::into_inner);
+    }
+}
+
+impl Changes {
+    /// What `stopped` stopped: git's own word for it.
+    pub(crate) fn stopped_step(&self) -> &'static str {
+        if self.merging { "merge" } else { "rebase" }
+    }
+}
 
 impl Op {
     /// The step pushes commits.
@@ -12,8 +56,8 @@ impl Op {
             Op::Commit(_) => "committed".into(),
             Op::Push => "pushed".into(),
             Op::Update(base) => format!("rebased on {base}"),
-            Op::Continue => "rebase continued".into(),
-            Op::Abort => "rebase aborted".into(),
+            Op::Continue => "continued".into(),
+            Op::Abort => "aborted".into(),
             Op::StageHunk(path, line) => format!("staged the hunk at {path}:{line}"),
             Op::UnstageHunk(path, line) => format!("unstaged the hunk at {path}:{line}"),
             Op::OpenPr(_) => "pull request opened".into(),
@@ -76,24 +120,8 @@ pub(crate) fn run_op(dir: &Path, op: &Op) -> Result<String, String> {
     };
 
     match op {
-        Op::StageFiles(paths) => {
-            let mut args = vec!["add", "-A", "--"];
-
-            args.extend(paths.iter().map(String::as_str));
-            git(dir, &args)
-        }
-        Op::UnstageFiles(paths) => {
-            let mut args = vec!["restore", "--staged", "--"];
-
-            args.extend(paths.iter().map(String::as_str));
-
-            git(dir, &args).or_else(|_| {
-                let mut args = vec!["rm", "--cached", "-q", "--"];
-
-                args.extend(paths.iter().map(String::as_str));
-                git(dir, &args)
-            })
-        }
+        Op::StageFiles(paths) => stage(dir, paths),
+        Op::UnstageFiles(paths) => unstage(dir, paths),
         Op::StageLines(items) => stage_selected_lines(dir, items)?,
         Op::Stash { thread, rev, items } => stash_items(dir, thread, rev, items).map(|_| String::new()),
         // the note says more than the label (cascaded files, dropped commits)
@@ -101,17 +129,15 @@ pub(crate) fn run_op(dir: &Path, op: &Op) -> Result<String, String> {
             return commits::uncommit(dir, picks, head, thread).map(|done| done.note());
         }
         Op::PushTo(oid) => commits::push_to(dir, oid),
-        Op::Stage(path) => git(dir, &["add", "-A", "--", path]),
-        Op::Unstage(path) => {
-            git(dir, &["restore", "--staged", "--", path]).or_else(|_| git(dir, &["rm", "--cached", "-q", "--", path]))
-        }
+        Op::Stage(path) => stage(dir, std::slice::from_ref(path)),
+        Op::Unstage(path) => unstage(dir, std::slice::from_ref(path)),
         // its note (hooks changed the index) says more than the label
         Op::Commit(msg) => {
             let note = super::commit_hooks::commit(dir, msg)?;
 
             return Ok(if note.is_empty() { op.label() } else { note });
         }
-        Op::Push => git(dir, &["push", "-u", "origin", "HEAD"]),
+        Op::Push => commits::push_head(dir),
         Op::Update(base) => {
             // `origin/main`: fetch origin first; a local branch: 0 fetch
             let remote = base.split_once('/').map_or_default(|(remote, _)| remote);
@@ -124,20 +150,104 @@ pub(crate) fn run_op(dir: &Path, op: &Op) -> Result<String, String> {
                 git(dir, &["fetch", "-q", remote])?;
             }
 
-            git(dir, &["-c", "core.editor=true", "rebase", base])
+            step(
+                dir,
+                Some(&Hook::new("pre-rebase", &[base])),
+                &["-c", "core.editor=true", "rebase", base],
+            )
         }
-        Op::Continue => git(dir, &["-c", "core.editor=true", "rebase", "--continue"]),
-        Op::Abort => git(dir, &["rebase", "--abort"]),
+        Op::Continue | Op::Abort => finish_stopped(dir, op),
         Op::StageHunk(path, line) | Op::UnstageHunk(path, line) => apply_hunk(dir, op, path, *line)?,
         Op::OpenPr(_) | Op::Merge => run_pull_request(dir, op)?,
     }
     .map(|_| op.label())
 }
 
+fn with_paths(dir: &Path, command: &[&str], paths: &[String]) -> Result<String, String> {
+    let mut args = command.to_vec();
+
+    args.push("--");
+    args.extend(paths.iter().map(String::as_str));
+    git(dir, &args)
+}
+
+fn stage(dir: &Path, paths: &[String]) -> Result<String, String> {
+    with_paths(dir, &["add", "-A"], &with_rename_sources(dir, paths, false))
+}
+
+fn unstage(dir: &Path, paths: &[String]) -> Result<String, String> {
+    // 0 commit yet: 0 HEAD to restore from. With one, `rm --cached` would stage a delete.
+    if git(dir, &["rev-parse", "--verify", "-q", "HEAD"]).is_err() {
+        return with_paths(dir, &["rm", "--cached", "-q"], paths);
+    }
+
+    with_paths(dir, &["restore", "--staged"], &with_rename_sources(dir, paths, true))
+}
+
+/// PATHS and the old path of each renamed one: the view shows 1 file, git has 2 changes. STAGED: renames in the index.
+fn with_rename_sources(dir: &Path, paths: &[String], staged: bool) -> Vec<String> {
+    let mut args = vec!["diff-index", "-M", "--diff-filter=R", "--name-status", "-z"];
+
+    if staged {
+        args.push("--cached");
+    }
+
+    args.push("HEAD");
+
+    let renames = git(dir, &args).unwrap_or_default();
+    let mut fields = renames.split('\0');
+    let mut all = paths.to_vec();
+
+    while let (Some(_), Some(old), Some(new)) = (fields.next(), fields.next(), fields.next()) {
+        let taken = paths.iter().any(|path| path == new) && !paths.iter().any(|path| path == old);
+
+        // staged already (`git mv`): the old path is out of the index, `add` knows it no more
+        if taken && (staged || git(dir, &["ls-files", "--error-unmatch", "--", old]).is_ok()) {
+            all.push(old.to_string());
+        }
+    }
+
+    all
+}
+
+/// OP (continue, abort) on what stopped in DIR: a merge or a rebase.
+fn finish_stopped(dir: &Path, op: &Op) -> Result<String, String> {
+    let what = if merging(dir) { "merge" } else { "rebase" };
+
+    if *op == Op::Abort {
+        return step(dir, None, &[what, "--abort"]);
+    }
+
+    // the agent can write the rest of the rebase, an `exec` line in it is a program
+    if what == "rebase" && !hooks_off().is_empty() && todo_runs_programs(dir) {
+        return Err("the rest of this rebase runs commands (exec): continue it in a terminal".into());
+    }
+
+    let hook = (what == "merge").then(|| Hook::new("pre-commit", &[]));
+
+    step(dir, hook.as_ref(), &["-c", "core.editor=true", what, "--continue"])
+}
+
+fn todo_runs_programs(dir: &Path) -> bool {
+    const TODO_MAX: u64 = 1024 * 1024;
+
+    let state = git(
+        dir,
+        &["rev-parse", "--path-format=absolute", "--git-path", "rebase-merge"],
+    )
+    .unwrap_or_default();
+
+    crate::infra::agent_files::read_capped(Path::new(state.trim()), "git-rebase-todo", TODO_MAX).is_some_and(|todo| {
+        String::from_utf8_lossy(&todo)
+            .lines()
+            .any(|line| matches!(line.split_whitespace().next(), Some("exec" | "x")))
+    })
+}
+
 fn run_pull_request(dir: &Path, op: &Op) -> Result<Result<String, String>, String> {
     let evidence = match op {
         Op::OpenPr(evidence) => {
-            git(dir, &["push", "-u", "origin", "HEAD"])?;
+            commits::push_head(dir)?;
             Some(evidence.as_str())
         }
         _ => None,
@@ -154,13 +264,15 @@ fn run_pull_request(dir: &Path, op: &Op) -> Result<Result<String, String>, Strin
 
     // the ledger and the ship gate's overrides go below the body `--fill` wrote
     if let (Ok(_), Some(evidence)) = (&created, evidence.filter(|evidence| !evidence.is_empty())) {
-        let body = gh(&["pr", "view", "--json", "body", "-q", ".body"], None).unwrap_or_default();
-
-        gh(
-            &["pr", "edit", "--body-file", "-"],
-            Some(&format!("{}\n\n{evidence}", body.trim_end())),
-        )
-        .map_err(|error| format!("PR opened, evidence not added: {error}"))?;
+        // 0 body read: 0 edit, it would replace the text `--fill` wrote
+        gh(&["pr", "view", "--json", "body", "-q", ".body"], None)
+            .and_then(|body| {
+                gh(
+                    &["pr", "edit", "--body-file", "-"],
+                    Some(&format!("{}\n\n{evidence}", body.trim_end())),
+                )
+            })
+            .map_err(|error| format!("PR opened, evidence not added: {error}"))?;
     }
 
     Ok(created)
@@ -186,6 +298,8 @@ fn stage_selected_lines(dir: &Path, items: &Vec<(String, patch::Pick)>) -> Resul
         let diff = file_diff(dir, None, path)?;
 
         if let Some(forward_patch) = patch::pick(&diff, pick, patch::Dir::Forward) {
+            let forward_patch = whole_text(path, forward_patch)?;
+
             git_in(dir, &["apply", "--cached", "-"], &forward_patch).map_err(|error| format!("{path}: {error}"))?;
             count += 1;
         }

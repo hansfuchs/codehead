@@ -9,8 +9,10 @@ pub(super) struct OperationState {
     pub(super) note: Option<String>,
     /// The commit message box gets this after the git step on its way ends well.
     pub(super) prefill: Option<String>,
-    /// A commit is the git step on its way.
-    pub(super) committing: bool,
+    /// The git step on its way pushes: PUSHING is its own.
+    pub(super) pushes: bool,
+    /// The git step on its way is a commit: its message, back in the box when it fails.
+    pub(super) message: Option<String>,
     pub(super) committed: bool,
 }
 
@@ -22,7 +24,8 @@ impl OperationState {
             op: None,
             note: None,
             prefill: None,
-            committing: false,
+            pushes: false,
+            message: None,
             committed: false,
         }
     }

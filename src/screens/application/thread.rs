@@ -17,10 +17,15 @@ pub(super) fn view_log(message: &str) {
     }
 }
 
+/// Waits for the git steps that still run, once the terminal is the shell's again.
+pub(super) fn finish_steps() {
+    crate::domain::changes::finish_steps(|| println!("codehead: a git step still runs, codehead ends after it…"));
+}
+
 /// Thread ID before its view: a done thread opens again. Its host starts with the next message.
 pub(super) fn wake(id: &str) {
     if engine::store::load(id).is_some_and(|thread| thread.state != "open") {
-        let _ = engine::store::update(id, |thread| thread.state = "open".into());
+        let _ = crate::domain::threads::reopen(id);
     }
 }
 
@@ -51,6 +56,7 @@ pub(super) fn open_view(
             Ok(crate::screens::thread_view::Exit::Quit) => {
                 crate::domain::terminals::forget_output();
                 session.tty.leave(&mut session.out);
+                finish_steps();
                 std::process::exit(0)
             }
             Ok(crate::screens::thread_view::Exit::Open {

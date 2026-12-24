@@ -153,15 +153,8 @@ impl Host {
             return Ok(thread);
         }
 
-        let profile = roster::get(agent)
-            .filter(|profile| !profile.archived)
-            .ok_or_else(|| format!("no agent {agent}"))?;
-
         // join, ⇄ replace, a sequence step, `send`: each comes here before its 1st turn
-        if thread.space.is_some() {
-            crate::engine::accounts::reach(&profile, thread.space.as_deref(), &crate::domain::spaces::all())?;
-        }
-
+        may_join(agent, &thread)?;
         let thread = store::update(&self.id, |stored| stored.agents.push(agent.to_string()))?;
 
         self.log(Some(agent), Kind::Join);
@@ -172,6 +165,11 @@ impl Host {
     /// AGENT on the thread (joins it first), with a running session.
     pub(crate) fn ensure(&mut self, agent: &str) -> Result<(), String> {
         let mut thread = self.join(agent)?;
+
+        if self.carrying.contains_key(agent) {
+            return Ok(());
+        }
+
         let (profile, space) = profile_in_space(agent, &thread)?;
         let mcp = crate::engine::servers::stamp(&profile);
         let access = access_stamp(&thread);
@@ -244,6 +242,7 @@ impl Host {
 
             // its session boots meanwhile (a harness takes seconds): only the message waits
             self.boot_queued();
+            self.save_waiting();
             return Ok(());
         }
 
@@ -253,6 +252,14 @@ impl Host {
         }
 
         self.ensure(agent)?;
+
+        // the summary of its last session is on its way: the message goes with it
+        if let Some(texts) = self.carrying.get_mut(agent) {
+            texts.push(text.to_string());
+            self.save_waiting();
+            return Ok(());
+        }
+
         self.compact_if_cold(agent);
         let mut text = self.take_carry(agent, text);
 
@@ -278,7 +285,11 @@ impl Host {
 
     /// The waiting messages go out, each with NOTE on top.
     pub(crate) fn release_queue(&mut self, note: Option<&str>) {
-        for (agent, text) in std::mem::take(&mut self.queue) {
+        let queue = std::mem::take(&mut self.queue);
+
+        self.save_waiting();
+
+        for (agent, text) in queue {
             let text = match note {
                 Some(note) => format!("{note}\n\n{text}"),
                 None => text,
@@ -313,7 +324,7 @@ pub(super) fn access_stamp(thread: &store::Thread) -> String {
 
 /// The error goes in the log; a sub-thread fails with it, as 0 turn ever will end.
 fn undelivered(agent: &str, error: String, host: &mut Host) {
-    host.kid.failed = Some(error.clone());
+    host.kid.failed.insert(agent.to_string(), error.clone());
     host.kid.turns += 1;
     host.log(Some(agent), Kind::Error { message: error });
 }
@@ -440,6 +451,7 @@ fn hold_for_sub_thread(agent: &str, text: &str, host: &mut Host) -> Option<Resul
         }
 
         host.held.push((agent.to_string(), text.to_string()));
+        host.save_waiting();
         return Some(Ok(()));
     }
 
@@ -511,4 +523,17 @@ fn profile_in_space(
     }
 
     Ok((profile, space))
+}
+
+/// AGENT exists and THREAD's space lets it in.
+pub(super) fn may_join(agent: &str, thread: &store::Thread) -> Result<(), String> {
+    let profile = roster::get(agent)
+        .filter(|profile| !profile.archived)
+        .ok_or_else(|| format!("no agent {agent}"))?;
+
+    if thread.space.is_some() {
+        crate::engine::accounts::reach(&profile, thread.space.as_deref(), &crate::domain::spaces::all())?;
+    }
+
+    Ok(())
 }

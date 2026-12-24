@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::json;
 
-fn monitor(id: &str) -> Value {
+pub(super) fn monitor(id: &str) -> Value {
     json!({"session":"session","agent":"amon","harness":"claude","at":1000,"content":{
         "title":"Monitor","raw_input":{"command":"tail -f smoke.log | grep result","description":"smoke job progress","timeout_ms":30000},
         "raw_output":format!("Monitor started (task {id}, expires in 30m)")}})
@@ -262,111 +262,6 @@ fn monitor_bar_click_opens_details_and_escape_closes_without_navigation() {
     assert_eq!(panel.rows(100, 20), 1);
 }
 
-#[test]
-fn d_ends_the_selected_watch_and_its_process() {
-    use ratatui::crossterm::event::KeyModifiers;
-
-    if crate::infra::sandbox::skip_nested("the process list") {
-        return;
-    }
-
-    // a real process whose command line holds the watch command
-    let tag = format!(
-        "codehead-monitor-end-{}-{}",
-        std::process::id(),
-        (crate::engine::now_ms() / 1000)
-    );
-
-    // a stand-in host runs the watch's shell; `; echo` keeps sh running, as it would exec the last command
-    let fake = std::env::temp_dir().join(&tag);
-
-    std::fs::create_dir_all(&fake).unwrap();
-    let _ = std::fs::remove_file(fake.join("codehead"));
-
-    std::os::unix::fs::symlink("/bin/sh", fake.join("codehead")).unwrap();
-    std::fs::write(fake.join("host"), format!("sh -c 'sleep 30; echo {tag}'\n")).unwrap();
-    let mut child = Command::new(fake.join("codehead"))
-        .arg("host")
-        .current_dir(&fake)
-        .spawn()
-        .unwrap();
-    let mut watch = monitor("watch1");
-
-    watch["content"]["raw_input"]["command"] = json!(format!("sleep 30; echo {tag}"));
-    let mut panel = Monitors {
-        watches: parse(&[watch], 2000),
-        open: true,
-        ..Default::default()
-    };
-
-    std::thread::sleep(std::time::Duration::from_millis(100));
-
-    // d: asks (the watch stays); d again: ends it
-    assert!(panel.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE)));
-    assert!(panel.armed && panel.watches.len() == 1);
-
-    assert!(panel.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE)));
-    assert!(panel.watches.is_empty() && !panel.open);
-    assert!(panel.take_note().unwrap().starts_with("monitor ended"));
-
-    let status = child.wait().unwrap();
-
-    assert!(!status.success(), "SIGTERM ended it");
-
-    // a later read: still hidden
-    panel.watches = parse(&[monitor("watch1")], 2000);
-    panel.watches.retain(|watch| !panel.ended.contains(&watch.key()));
-
-    assert!(panel.watches.is_empty());
-
-    let _ = std::fs::remove_dir_all(&fake);
-}
-
-/// Only a process below a codehead host ends. The owner's own process with the same command line stays.
-#[test]
-fn a_watch_ends_only_processes_below_a_host() {
-    let table = processes(
-        "1 0 1 /sbin/init\n\
-         10 1 10 /home/u/.local/bin/codehead host abc\n\
-         11 10 11 bwrap --ro-bind / / -- claude\n\
-         12 11 11 sh -c cargo watch -x test\n\
-         20 1 20 zsh\n\
-         21 20 21 sh -c cargo watch -x test\n",
-    );
-
-    let pids = agent_processes(&table, "cargo watch -x test", 99);
-
-    assert_eq!(pids, [12]);
-}
-
-/// A shell that leads its own group: the group ends, grandchildren too. Else: the shell, then its children.
-#[test]
-fn a_shell_that_leads_its_group_ends_with_its_group() {
-    let table = processes(
-        "10 1 10 /bin/codehead host abc\n\
-         11 10 11 claude -p\n\
-         12 11 12 /bin/zsh -c eval 'bun run ci:local > \"$L\" 2>&1'\n\
-         13 12 12 bun run ci:local\n\
-         14 13 12 turbo run test\n\
-         20 11 11 sh -c make all\n\
-         21 20 11 make all\n",
-    );
-
-    assert_eq!(targets(&table, &[12]), [Target::Group(12)]);
-    assert_eq!(targets(&table, &[20]), [Target::Process(20), Target::Process(21)]);
-}
-
-/// The shell's `eval '…'` holds a `'` of the command as `'\''`: the watch still finds it.
-#[test]
-fn a_command_with_quotes_matches_its_eval_line() {
-    let table = processes(
-        "10 1 10 /bin/codehead host abc\n\
-         12 10 12 /bin/zsh -c eval 'grep -r '\\''a b'\\'' src' < /dev/null\n",
-    );
-
-    assert_eq!(agent_processes(&table, "grep -r 'a b' src", 99), [12]);
-}
-
 /// A background command's `timeout` ends its watch; a Monitor's `timeout_ms` as text counts.
 #[test]
 fn timeouts_count_as_numbers_or_text() {
@@ -586,4 +481,61 @@ fn a_watch_with_empty_output_shows_its_target_until_tab() {
     assert!(!text.contains("test:unit:1"), "{text}");
 
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A `persistent` Monitor has 0 end in time: it stays until it stops.
+#[test]
+fn a_persistent_monitor_never_expires() {
+    let mut row = monitor("m1");
+
+    row["content"]["raw_input"]["persistent"] = json!(true);
+
+    let watches = parse(&[row], 1_000_000_000);
+
+    assert_eq!(watches.len(), 1);
+    assert_eq!(watches[0].expires, None);
+}
+
+/// The 1st `d` was for the row above: a click on another row asks again.
+#[test]
+fn a_click_on_another_watch_disarms_d() {
+    let mut panel = Monitors {
+        watches: parse(&[monitor("watch1"), monitor("watch2")], 2000),
+        open: true,
+        armed: true,
+        popup: Rect::new(0, 0, 40, 10),
+        ..Default::default()
+    };
+    let click = MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 2,
+        row: 2,
+        modifiers: ratatui::crossterm::event::KeyModifiers::NONE,
+    };
+
+    select_clicked_monitor(click, &mut panel);
+
+    assert_eq!((panel.selected, panel.armed), (1, false));
+}
+
+/// A closed box shows 0 watch that ended while it was open.
+#[test]
+fn a_tick_with_the_box_closed_drops_the_ended_watch() {
+    let mut watches = parse(&[monitor("watch1"), monitor("watch2")], 2000);
+
+    for watch in &mut watches {
+        watch.expires = None;
+    }
+
+    let mut panel = Monitors {
+        finished: HashSet::from([watches[1].key()]),
+        watches,
+        ..Default::default()
+    };
+
+    panel.reader.read_once = true;
+
+    assert!(tick_monitors(&mut panel, "no-thread", &[]));
+    assert_eq!(panel.watches.len(), 1);
+    assert_eq!(panel.watches[0].id, "watch1");
 }

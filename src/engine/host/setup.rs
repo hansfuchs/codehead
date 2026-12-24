@@ -82,8 +82,12 @@ impl Host {
         self.setup_running = true;
         self.log(Some("setup"), Kind::Tool { id: "worktree".into(), name: "Bash".into(), input: json!({"command": format!("git worktree add {branch}"), "description": "the thread's worktree: the 1st turn waits for it"}) });
         let repo = PathBuf::from(&thread.dir);
+        let thread = thread.clone();
 
         std::thread::spawn(move || {
+            // an archived thread opened again: its branch on its tip, else git makes it from the default branch
+            crate::domain::threads::restore_branch(&thread);
+
             let result = prepare_worktree(&repo, &branch);
 
             let _ = tx.send(Input::Worktree(result));

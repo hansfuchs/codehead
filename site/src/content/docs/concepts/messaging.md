@@ -17,6 +17,7 @@ tools: a changed tool list would re-write the harness's prompt cache.
 | `sequence` (alias `flow`) | `op` `step`, `suggest` | the agent's [sequence](/docs/dx/sequences/) |
 | `stash` | `op` `name`, `restored`; `id` | entries of your stash |
 | `workers` | `briefs` (1 to 6) | read-only research on a cheap model, each answer with its quote |
+| `file_done` | `file` | the agent is done with a file it edited: its lock in the [code tab](/docs/dx/code-tab/) opens |
 | `repo_map` | `budget?` | 1 line per tracked file with its top-level symbols |
 
 The system prompt holds only what stays fixed for a session. The thread's title and its agents

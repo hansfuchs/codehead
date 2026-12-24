@@ -36,6 +36,11 @@ fn mouse_view(view: &mut View, event: MouseEvent) -> Act {
         return view.modal_mouse(event);
     }
 
+    // the shown commit's modal covers the panel too
+    if let Some(peek) = view.peek.as_mut().filter(|peek| peek.modal_state.modal.is_some()) {
+        return peek.mouse(event);
+    }
+
     let at = ratatui::layout::Position {
         x: event.column,
         y: event.row,

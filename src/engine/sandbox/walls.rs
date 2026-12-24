@@ -87,7 +87,7 @@ pub(crate) fn of_thread(thread: Option<&Thread>, template: Template) -> Walls {
         return Walls::default();
     };
 
-    let spaces = crate::domain::spaces::load(&crate::domain::spaces::dir()).unwrap_or_default();
+    let spaces = known_spaces(crate::domain::spaces::load(&crate::domain::spaces::dir()), thread);
     let threads = crate::engine::store::records();
     let ground = Ground {
         spaces: &spaces,
@@ -98,6 +98,22 @@ pub(crate) fn of_thread(thread: Option<&Thread>, template: Template) -> Walls {
     };
 
     of(thread, template, &ground)
+}
+
+/// The spaces READ from the files. Err: nobody knows which folders are another space's, so all of $HOME is.
+fn known_spaces(read: Result<Vec<Space>, String>, thread: &Thread) -> Vec<Space> {
+    read.unwrap_or_else(|_| {
+        let own = Space {
+            id: thread.space.clone().unwrap_or_default(),
+            ..Space::default()
+        };
+        let rest = Space {
+            roots: vec!["~".to_string()],
+            ..Space::default()
+        };
+
+        vec![own, rest]
+    })
 }
 
 /// The walls of THREAD on POLICY, and its space's git identity (0 token, 0 key path).
@@ -140,23 +156,41 @@ pub(super) fn of_job(dir: &Path, thread: Option<&Thread>) -> Walls {
 pub(crate) fn job_thread(dir: &Path) -> Option<Thread> {
     let dir = real(dir);
     let records = crate::engine::store::records();
-    let record = records
-        .into_iter()
-        .find(|thread| checkout_dirs(thread).iter().any(|checkout| dir.starts_with(checkout)));
+    let record = deepest(records, &dir);
     if record.is_some() {
         return record;
     }
 
-    let spaces = crate::domain::spaces::load(&crate::domain::spaces::dir()).unwrap_or_default();
-    let space = crate::domain::spaces::of_dir(&spaces, &dir)?;
+    // a broken file: a space nobody has, so the walls close (`known_spaces`)
+    let space = match crate::domain::spaces::load(&crate::domain::spaces::dir()) {
+        Ok(spaces) => crate::domain::spaces::of_dir(&spaces, &dir)?.id.clone(),
+        Err(_) => "unknown".to_string(),
+    };
 
     // an id of its own: an empty one would name the whole threads dir as its record dir
     Some(Thread {
         id: "job".to_string(),
         dir: dir.display().to_string(),
-        space: Some(space.id.clone()),
+        space: Some(space),
         ..Thread::default()
     })
+}
+
+/// The thread of RECORDS whose checkout holds DIR most closely: a thread in $HOME holds every repo below it too.
+fn deepest(records: Vec<Thread>, dir: &Path) -> Option<Thread> {
+    let depth = |thread: &Thread| {
+        checkout_dirs(thread)
+            .iter()
+            .filter(|checkout| dir.starts_with(checkout))
+            .map(|checkout| checkout.components().count())
+            .max()
+    };
+
+    records
+        .into_iter()
+        .filter_map(|thread| Some((depth(&thread)?, thread)))
+        .max_by_key(|(depth, _)| *depth)
+        .map(|(_, thread)| thread)
 }
 
 /// What INPUTS' thread writes as its own, inside a wall too.

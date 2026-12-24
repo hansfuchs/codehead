@@ -124,3 +124,62 @@ fn interrupted_turns_are_no_errors() {
 
     assert!(matches!(thread.items.last(), Some(Item::Note(note)) if note.level == Level::Turn));
 }
+
+/// Notes go out of the middle: a run in progress, opened and fresh rows stay the same items.
+#[test]
+fn removed_items_shift_every_index_after_them() {
+    let mut thread = Thread::default();
+
+    for head in ["keep", "gone", "gone", "run"] {
+        thread.items.push(Item::Note(Note::line("ada", head)));
+    }
+
+    thread.open_run.insert("ada".into(), vec![1, 3]);
+    thread.fresh = vec![0, 2, 3];
+    thread.opened = vec![3];
+    thread.logged = 4;
+    thread.touched.set(4);
+    thread.remove_items(|item| matches!(item, Item::Note(note) if note.head == "gone"));
+
+    assert_eq!(thread.items.len(), 2);
+    assert_eq!(thread.open_run["ada"], [1]);
+    assert_eq!((thread.fresh, thread.opened, thread.logged), (vec![0, 1], vec![1], 2));
+    assert_eq!(thread.touched.get(), 1, "rows from the 1st gap draw again");
+}
+
+/// The owner removes an agent that waits and works: 0 ask, 0 running call, 0 animation stays.
+#[test]
+fn a_removed_agent_has_nothing_open() {
+    let mut thread = Thread::default();
+    let tool = |id: &str, command: &str| Kind::Tool {
+        id: id.into(),
+        name: "Bash".into(),
+        input: serde_json::json!({"command": command}),
+    };
+
+    thread.push(&event_of(Some("ada"), Kind::TurnStart));
+    thread.push(&event_of(Some("ada"), tool("long", "sleep 900")));
+
+    // others fill the chat: the call is further up than the last 64 items
+    for i in 0..80 {
+        thread.push(&event_of(
+            Some("bob"),
+            Kind::Text {
+                text: format!("line {i}"),
+            },
+        ));
+        thread.push(&event_of(Some("bob"), turn_end(Some("x"))));
+    }
+
+    thread.note_memory("ada".into(), "started", (0, 0), "");
+    thread.push(&event_of(Some("ada"), Kind::Leave));
+
+    let runs = thread
+        .items
+        .iter()
+        .filter(|item| matches!(item, Item::Run(run) if run.running()))
+        .count();
+
+    assert_eq!(runs, 0);
+    assert!(!thread.summarizing("ada"));
+}

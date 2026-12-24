@@ -74,6 +74,8 @@ enum Edit {
 
 struct Editor {
     what: Edit,
+    /// The node as it was when the editor opened: a file read again can move it.
+    node: sequences::Node,
     /// (label, input, shared: an edit reaches every sequence of the step).
     fields: Vec<(&'static str, TextArea, bool)>,
     field: usize,
@@ -202,6 +204,11 @@ impl SequencesTab {
         if self.sub == Sub::Sequences {
             reload_keep(self);
         }
+
+        // a file that does not parse is in no list: its error is the only sign of it
+        if let Some((path, error)) = self.lib.errors.first() {
+            self.error = Some(format!("{path}: {error}"));
+        }
     }
 
     /// Indexes of the list rows (sequences or steps), the filter applied.
@@ -300,6 +307,9 @@ mod builder_tests;
 #[path = "sequences_frames_tests.rs"]
 mod frames_tests;
 #[cfg(test)]
+#[path = "sequences_stale_tests.rs"]
+mod stale_tests;
+#[cfg(test)]
 #[path = "sequences_tests.rs"]
 mod tests;
 
@@ -336,8 +346,8 @@ struct HitRegionsState {
 fn reload_keep(tab: &mut SequencesTab) {
     let keep = tab.sequence.as_ref().map(|sequence| sequence.slug.clone());
 
-    match keep.and_then(|slug| tab.lib.sequences.iter().find(|sequence| sequence.slug == slug).cloned()) {
-        Some(sequence) if tab.focus != Focus::List => tab.sequence = Some(sequence),
+    match keep.filter(|slug| tab.lib.sequences.iter().any(|sequence| sequence.slug == *slug)) {
+        Some(slug) if tab.focus != Focus::List => tab.show_saved(&slug),
         _ => tab.load_sequence(),
     }
 }

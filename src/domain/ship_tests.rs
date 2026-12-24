@@ -168,3 +168,19 @@ fn the_check_runs_once_per_tree() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// More warnings than fit: the result at the end stays.
+#[test]
+fn a_long_digest_keeps_its_1st_failure_and_its_tail() {
+    let warnings = (0..400).fold(String::from("error: the 1st\n"), |mut text, i| {
+        let _ = writeln!(text, "warning: unused variable {i}");
+
+        text
+    });
+
+    let digest = digest(&format!("{warnings}test result: FAILED. 1 failed\n"));
+
+    assert!(digest.starts_with("error: the 1st"));
+    assert!(digest.ends_with("test result: FAILED. 1 failed"), "{digest}");
+    assert!(digest.chars().count() <= DIGEST_MAX);
+}

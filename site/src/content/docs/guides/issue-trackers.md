@@ -48,7 +48,7 @@ thread. Type to filter.
 - GitHub: the thread's branch shows under the issue's **Development** links. When GitHub refuses
   the link (base commit not pushed, branch name taken), the chat and the notifications show a
   `tracker` error; the thread goes on, the PR's `Closes #12` still links it
-- `x` on the issue row drops the pick
+- `backspace` on the issue row drops the pick
 
 A handoff keeps the issue: it attaches to the thread chain, not to 1 thread.
 

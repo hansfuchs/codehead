@@ -250,3 +250,12 @@ fn in_space_keeps_the_servers_a_thread_of_its_space_reaches() {
     assert_eq!(personal, ["notion", "files"]);
     assert_eq!(unspaced, listed, "a thread of 0 space keeps every server");
 }
+
+#[test]
+fn a_bearer_reference_resolves_inside_its_header() {
+    // SAFETY: tests of this module set only this var.
+    unsafe { std::env::set_var("CODEHEAD_TEST_SECRET_9", "s3") };
+
+    assert!(is_ref("Bearer ${CODEHEAD_TEST_SECRET_9}") && !is_ref("Bearer abc"));
+    assert_eq!(resolve("Bearer ${CODEHEAD_TEST_SECRET_9}").unwrap(), "Bearer s3");
+}

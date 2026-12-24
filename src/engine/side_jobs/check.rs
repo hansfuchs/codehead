@@ -31,6 +31,8 @@ pub(crate) fn run(args: &[String]) -> ! {
         println!("{:<9}{line}", job.key());
     }
 
+    println!("a job with 0 setting: in a thread it runs on the lead agent's harness and account");
+
     std::process::exit(i32::from(failed > 0))
 }
 

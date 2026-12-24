@@ -146,9 +146,12 @@ impl<A: Clone> Menu<A> {
 
         let label = self.items.get(self.cur).map(|i| (i.section.clone(), i.label.clone()));
 
-        self.cur = label
-            .and_then(|(section, label)| items.iter().position(|i| i.section == section && i.label == label))
-            .unwrap_or(self.cur.min(items.len() - 1));
+        let kept =
+            label.and_then(|(section, label)| items.iter().position(|i| i.section == section && i.label == label));
+
+        // another row under the cursor asks first
+        self.armed &= kept.is_some();
+        self.cur = kept.unwrap_or(self.cur.min(items.len() - 1));
         self.items = items;
     }
 
@@ -248,10 +251,12 @@ impl<A: Clone> Menu<A> {
             MouseEventKind::Down(MouseButton::Right) if self.area.contains(at) => Out::None,
             MouseEventKind::Down(MouseButton::Right) => Out::Close,
             MouseEventKind::ScrollUp => {
+                self.armed = false;
                 self.cur = self.cur.saturating_sub(1);
                 Out::None
             }
             MouseEventKind::ScrollDown => {
+                self.armed = false;
                 self.cur = (self.cur + 1).min(self.items.len() - 1);
                 Out::None
             }

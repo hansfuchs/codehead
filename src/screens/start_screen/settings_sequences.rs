@@ -46,9 +46,13 @@ impl App {
     }
 
     /// The sign-in of `take_mcp_login` ended: the mcp sub-tab shows it, refreshes.
-    pub(crate) fn mcp_login_ended(&mut self, name: &str, result: Result<bool, String>) {
+    pub(crate) fn mcp_login_ended(
+        &mut self,
+        login: &crate::features::settings::mcp_tab::Login,
+        result: Result<bool, String>,
+    ) {
         if let Some(settings) = self.settings.as_mut() {
-            settings.mcp.login_ended(name, result);
+            settings.mcp.login_ended(login, result);
         }
     }
 
@@ -63,10 +67,11 @@ impl App {
             && !self.tabs_focus
             && self.compose.screen == super::Screen::Pick
             && matches!(self.tab, Tab::Settings | Tab::Sequences | Tab::Agents)
-            && self
-                .settings
-                .as_ref()
-                .is_some_and(crate::features::settings::Settings::holds_esc)
+            && (self.tab == Tab::Sequences && self.sequences_tab.typing()
+                || self
+                    .settings
+                    .as_ref()
+                    .is_some_and(crate::features::settings::Settings::holds_esc))
     }
 
     /// The settings have the keys of every section: their rail, their search.

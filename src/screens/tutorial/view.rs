@@ -355,6 +355,7 @@ pub(crate) fn run(args: &[String]) -> ! {
             } else {
                 // after the env moved to the sandbox: it watches the threads dir of there
                 crate::infra::watch::start();
+                crate::infra::terminal::catch_signals();
                 show(&world.main, &world.seeded, &world.repo, &spec, &world.root)
             };
 

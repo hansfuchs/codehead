@@ -1,4 +1,4 @@
-use super::{Instant, Mention, Paster, Path, PathBuf, TextArea, theme};
+use super::{Mention, Paster, Path, PathBuf, TextArea, theme};
 
 pub(super) struct PromptState {
     pub(super) input: TextArea,
@@ -24,8 +24,10 @@ pub(super) struct PromptState {
     pub(super) replace: Option<(String, String)>,
     /// A replace waiting for OLD's turn to end: (new, old, message).
     pub(super) queued: Option<(String, String, String)>,
-    /// Sent messages the log does not show yet: text, sent at, error.
-    pub(super) pending: Vec<(String, Instant, Option<String>)>,
+    /// The note that went with the last answer to a sequence: back in the prompt when the host refuses it.
+    pub(super) gate_note: Option<String>,
+    /// Sent messages the log does not show yet.
+    pub(super) pending: Vec<super::pending::Pending>,
 }
 
 /// The prompt's placeholder.
@@ -53,6 +55,7 @@ impl PromptState {
             attachments: Vec::new(),
             history: Vec::new(),
             hist_at: None,
+            gate_note: None,
             draft: String::new(),
             prompt_saved: String::new(),
             prompt_saved_at: None,

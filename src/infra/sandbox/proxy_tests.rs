@@ -237,3 +237,44 @@ fn names_host(patterns: &[String], host: &str) -> bool {
         host.ends_with(name.trim_start_matches("*.").trim_start_matches('.'))
     })
 }
+
+/// A client that keeps its proxy connection for a 2nd host: the 1st host's server never gets that request.
+#[test]
+fn a_plain_connection_carries_1_request() {
+    if crate::infra::sandbox::skip_nested("loopback sockets") {
+        return;
+    }
+
+    let upstream = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = upstream.local_addr().unwrap().port();
+    let proxy = serve_tcp(Allowlist::new(["127.0.0.1".to_string()])).unwrap();
+    let mut client = TcpStream::connect(("127.0.0.1", proxy)).unwrap();
+
+    write!(
+        client,
+        "POST http://127.0.0.1:{port}/a HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\nhiGET http://b.test/ HTTP/1.1\r\n\r\n"
+    )
+    .unwrap();
+    let (mut server, _) = upstream.accept().unwrap();
+    let mut seen = Vec::new();
+
+    server
+        .set_read_timeout(Some(std::time::Duration::from_millis(300)))
+        .unwrap();
+    let _ = server.read_to_end(&mut seen);
+
+    server
+        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+        .unwrap();
+    drop(server);
+    let mut answer = String::new();
+
+    client.read_to_string(&mut answer).unwrap();
+    let seen = String::from_utf8_lossy(&seen);
+
+    assert!(
+        seen.contains("Connection: close") && seen.ends_with("\r\n\r\nhi"),
+        "{seen}"
+    );
+    assert!(answer.ends_with("ok"), "{answer}");
+}

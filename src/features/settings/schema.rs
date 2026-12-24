@@ -12,7 +12,7 @@ const fn job(key: &'static str, label: &'static str, help: &'static str, env: &'
     spec(key, label, help)
         .env(env)
         .kind(kinds::RUNNER)
-        .unset("the 1st installed harness, its cheapest model")
+        .unset("the lead agent's harness, else the 1st installed one, its cheapest model")
 }
 
 const fn color(key: &'static str, label: &'static str, help: &'static str) -> Spec {
@@ -177,7 +177,7 @@ pub(super) const SPECS: [Spec; 57] = [
     spec(
         "network_allow",
         "allowed hosts",
-        "The hosts of network: allow. *.npmjs.org: every subdomain. localhost:4000: that port only. Claude Code's shell commands reach the listed hosts only.",
+        "The hosts of network: allow. *.npmjs.org: every subdomain. localhost:4000: that port only. localhost alone: your whole network, LAN too. Claude Code's shell commands reach the listed hosts only.",
     )
     .kind(kinds::list("host", "hosts", "the harnesses' own APIs")),
     spec(

@@ -47,6 +47,11 @@ fn privileges_beyond_the_sandbox_are_refused() {
         json!({ "Runtime": "nvidia" }),
         json!({ "MaskedPaths": [] }),
         json!({ "VolumesFrom": ["owner-db"] }),
+        json!({ "privileged": true }),
+        json!({ "binds": ["/:/host"] }),
+        json!({ "Bind\u{17f}": ["/:/host"] }),
+        json!({ "CapAdd": "ALL" }),
+        json!({ "Mounts": [{ "type": "bind", "Type": "volume", "source": "/", "Target": "/h" }] }),
     ] {
         assert!(container(&mut host(&config), &guard).is_err(), "{config}");
     }
@@ -140,4 +145,60 @@ fn execs_and_volumes_stay_unprivileged() {
     );
     assert!(volume(&json!({ "Name": "x", "DriverOpts": { "type": "none", "o": "bind", "device": "/" } })).is_err());
     assert!(volume(&json!({ "Name": "x", "Driver": "sshfs" })).is_err());
+}
+
+/// The daemon matches keys in any case: another spelling of a checked key is refused, free-form keys pass.
+#[test]
+fn other_spellings_of_checked_keys_are_refused() {
+    let (_, guard) = guard("docker-spelling");
+
+    let lower = json!({ "Image": "x", "hostconfig": { "Privileged": true } });
+    let labels =
+        json!({ "Image": "x", "Labels": { "binds": "ü" }, "HostConfig": { "Sysctls": { "a.privileged": "1" } } });
+
+    assert!(container(&mut lower.clone(), &guard).is_err());
+    assert_eq!(container(&mut labels.clone(), &guard), Ok(()));
+    assert!(exec(&json!({ "privileged": true })).is_err());
+    assert!(volume(&json!({ "driveropts": { "o": "bind" } })).is_err());
+}
+
+/// The daemon restarts a container by itself, its bind sources unchecked: only one without a bind may.
+#[test]
+fn a_container_with_a_bind_never_restarts_by_itself() {
+    let (home, guard) = guard("docker-restart");
+    let always = json!({ "Name": "always" });
+    let mut bound = host(&json!({ "RestartPolicy": always, "Binds": [format!("{}/repo:/app", home.display())] }));
+    let mut named = host(&json!({ "RestartPolicy": always, "Binds": ["data:/d"] }));
+
+    let checked = (container(&mut bound, &guard), container(&mut named, &guard));
+
+    assert_eq!(checked, (Ok(()), Ok(())));
+    assert_eq!(bound["HostConfig"]["RestartPolicy"]["Name"], json!("no"));
+    assert_eq!(named["HostConfig"]["RestartPolicy"]["Name"], json!("always"));
+    assert!(update(&json!({ "RestartPolicy": always })).is_err());
+    assert!(update(&json!({ "RestartPolicy": { "name": "always" } })).is_err());
+    assert_eq!(
+        update(&json!({ "Memory": 1024, "RestartPolicy": { "Name": "no" } })),
+        Ok(())
+    );
+}
+
+#[test]
+fn builds_stay_off_the_hosts_network() {
+    let head = |request: &str| Head::parse(format!("{request}\r\n\r\n").as_bytes()).expect("head");
+
+    for refused in [
+        "POST /build?t=x&networkmode=host HTTP/1.1",
+        "POST /build?network%6Dode=h%6Fst HTTP/1.1",
+        "POST /build?networkmode=bridge&networkmode=host HTTP/1.1",
+        "POST /build?cgroupparent=/x HTTP/1.1",
+        "POST /build HTTP/1.1\r\nContent-Type: application/x-www-form-urlencoded",
+    ] {
+        assert!(build(&head(refused)).is_err(), "{refused}");
+    }
+
+    assert_eq!(
+        build(&head("POST /build?t=x&networkmode=default&cgroupparent= HTTP/1.1")),
+        Ok(())
+    );
 }

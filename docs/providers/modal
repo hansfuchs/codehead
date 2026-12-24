@@ -5,18 +5,28 @@ set -euo pipefail
 state="${XDG_STATE_HOME:-$HOME/.local/state}/codehead/modal"
 mkdir -p "$state"
 id_file="$state/${THREAD_ID}"
+disk_file="$state/disk-${THREAD_ID}"  # the image of the paused box
+
+save_disk() { SANDBOX="$(cat "$id_file")" python3 -c 'import os, modal; print(modal.Sandbox.from_id(os.environ["SANDBOX"]).snapshot_filesystem().object_id)'; }
+end_box() { SANDBOX="$(cat "$id_file")" python3 -c 'import os, modal; modal.Sandbox.from_id(os.environ["SANDBOX"]).terminate()'; }
 
 case "$OP" in
   spawn)
-    out="$(SANDBOX="$(cat "$id_file" 2>/dev/null || true)" python3 - <<'PY'
+    saved="$(cat "$disk_file" 2>/dev/null || cat "$state/snap-$SNAPSHOT" 2>/dev/null || true)"
+    out="$(SAVED="$saved" SANDBOX="$(cat "$id_file" 2>/dev/null || true)" python3 - <<'PY'
 import os, modal
 app = modal.App.lookup("codehead", create_if_missing=True)
 sid = os.environ.get("SANDBOX")
-snap = os.environ.get("SNAPSHOT")
+saved = os.environ.get("SAVED")
+box = None
 if sid:
-    box = modal.Sandbox.from_id(sid)
-else:
-    image = modal.Image.from_id(snap) if snap else modal.Image.from_registry(os.environ["IMAGE"])
+    try:
+        box = modal.Sandbox.from_id(sid)
+        box = box if box.poll() is None else None
+    except modal.exception.NotFoundError:
+        pass  # the box is gone: a new one
+if box is None:
+    image = modal.Image.from_id(saved) if saved else modal.Image.from_registry(os.environ["IMAGE"])
     box = modal.Sandbox.create("/usr/sbin/sshd", "-D", app=app, image=image, unencrypted_ports=[22], timeout=86400)
 host, port = box.tunnels()[22].tcp_socket
 print(box.object_id, f"{host}:{port}")
@@ -25,8 +35,16 @@ PY
     echo "${out%% *}" > "$id_file"
     echo "${CODEHEAD_MODAL_USER:-root}@${out#* }"
     ;;
-  pause|delete) SANDBOX="$(cat "$id_file")" python3 -c 'import os, modal; modal.Sandbox.from_id(os.environ["SANDBOX"]).terminate()'
-    rm -f "$id_file" ;;  # Modal sandboxes do not pause: the snapshot keeps the setup
-  snapshot) SANDBOX="$(cat "$id_file")" python3 -c 'import os, modal; print(modal.Sandbox.from_id(os.environ["SANDBOX"]).snapshot_filesystem().object_id)' ;;
+  pause)  # Modal sandboxes do not pause: the disk becomes an image, the next spawn boots it
+    image="$(save_disk)"
+    echo "$image" > "$disk_file"
+    end_box
+    rm -f "$id_file" ;;
+  delete)
+    [ ! -f "$id_file" ] || end_box
+    rm -f "$id_file" "$disk_file" ;;
+  snapshot)
+    image="$(save_disk)"
+    echo "$image" > "$state/snap-$SNAPSHOT" ;;
   *) echo "unknown OP $OP" >&2; exit 2 ;;
 esac

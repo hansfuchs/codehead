@@ -588,7 +588,7 @@ fn l_in_the_mcp_tab_suspends_codehead_for_the_sign_in() {
 
     assert_eq!(login.argv.join(" "), "claude mcp login plugin:general:linear");
 
-    app.mcp_login_ended(&login.name, Ok(true));
+    app.mcp_login_ended(&login, Ok(true));
     let screen = dump(&mut app, 140, 30);
 
     assert!(screen.contains("plugin:general:linear: signed in"), "{screen}");

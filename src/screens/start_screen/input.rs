@@ -429,8 +429,10 @@ fn key_global_overlays(app: &mut App, key: KeyEvent) -> Option<()> {
         };
     }
 
-    // the edit form of a thread keeps the keys
-    if crate::infra::config::is_quick_key(&key) && !app.thread_list.tlist.editing() {
+    // the edit forms of a thread and of an agent keep the keys
+    let form = app.thread_list.tlist.editing() || matches!(app.overlays.modal, Some(super::Modal::Agent(_)));
+
+    if crate::infra::config::is_quick_key(&key) && !form {
         app.close_threads_popup();
         app.overlays.last_esc = None;
         return {

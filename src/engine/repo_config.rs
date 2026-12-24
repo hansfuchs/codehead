@@ -14,7 +14,7 @@ const SAFE_KEYS: [&str; 9] = [
 ];
 
 /// KEY (lower case) is one of `SAFE_KEYS`.
-pub(super) fn safe_key(key: &str) -> bool {
+pub(crate) fn safe_key(key: &str) -> bool {
     SAFE_KEYS.iter().any(|safe| match safe.split_once(".*.") {
         Some((section, name)) => key
             .strip_prefix(&format!("{section}."))

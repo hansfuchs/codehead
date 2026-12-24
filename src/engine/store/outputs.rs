@@ -24,7 +24,8 @@ static SECRETS: LazyLock<Option<Regex>> = LazyLock::new(|| {
         | \b(gh[pousr]_|[sr]k_live_|npm_|hf_|vcp_)[A-Za-z0-9]{20,}
         | \b(AKIA|ASIA|AIza)[A-Za-z0-9_\-]{16,}
         | \b(eyJ[A-Za-z0-9_\-]{6})[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]+
-        | (-----BEGIN\ [A-Z\ ]*PRIVATE\ KEY-----)[^-]+",
+        | (-----BEGIN\ [A-Z\ ]*PRIVATE\ KEY-----)
+          (?:(?s:.*?)-----END\ [A-Z\ ]*PRIVATE\ KEY-----|[A-Za-z0-9+/=:,\s\\\-]+)",
     )
     .ok()
 });
@@ -37,7 +38,7 @@ pub(crate) fn mask(text: &str) -> String {
     )
 }
 
-fn dir(thread: &str) -> PathBuf {
+pub(super) fn dir(thread: &str) -> PathBuf {
     thread_dir(thread).join("outputs")
 }
 

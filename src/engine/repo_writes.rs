@@ -58,7 +58,8 @@ fn plain_gate(sub: &str, args: &[String]) -> Result<Gate, String> {
     let flag = |names: &[&str]| args.iter().any(|word| names.contains(&word.as_str()));
 
     let why = match sub {
-        "tag" if !flag(&["-d", "--delete"]) => "only -d through the host",
+        // only in this form: anywhere else `-d` may be another option's value (`--format -d`)
+        "tag" if !tag_delete(args) => "only `tag -d NAME...` through the host",
         "maintenance" if action(args) != Some("run") => "only `run` (a schedule runs outside the sandbox)",
         "sparse-checkout" if flag(&["--stdin"]) => "0 stdin through the host, name the dirs",
         "tag" | "gc" | "pack-refs" | "maintenance" | "sparse-checkout" => return Ok(Gate::Run),
@@ -68,9 +69,22 @@ fn plain_gate(sub: &str, args: &[String]) -> Result<Gate, String> {
     Err(format!("git {sub}: {why}"))
 }
 
+/// ARGS are `-d NAME...`.
+fn tag_delete(args: &[String]) -> bool {
+    args.split_first().is_some_and(|(flag, names)| {
+        matches!(flag.as_str(), "-d" | "--delete")
+            && !names.is_empty()
+            && names.iter().all(|name| !name.starts_with('-'))
+    })
+}
+
 /// `git branch` ARGS at ROOT: 0 remote-tracking ref, 0 rename of a checked-out branch.
 fn branch_gate(args: &[String], root: &Path) -> Result<Gate, String> {
-    let has = |long: &str, letters: &[char]| args.iter().any(|word| word == long || short(word, letters));
+    // git takes a long option's start too: `--remo`
+    let has = |long: &str, letters: &[char]| {
+        args.iter()
+            .any(|word| word.len() > 2 && long.starts_with(word.as_str()) || short(word, letters))
+    };
     if has("--remotes", &['r']) || has("--all", &['a']) {
         return Err("git branch -r: remote-tracking refs stay read only (the review base)".into());
     }
@@ -117,19 +131,22 @@ fn checked_out(root: &Path, branch: &str) -> Option<String> {
 
 /// `git update-ref` ARGS: only `-d` of a ref under `refs/`, outside `refs/remotes/`.
 fn ref_gate(args: &[String]) -> Result<Gate, String> {
-    if !args.iter().any(|word| word == "-d") {
-        return Err("git update-ref: only -d through the host".into());
-    }
-
     let mut words = args.iter();
     let mut names = Vec::new();
+    let mut deletes = false;
 
     while let Some(word) = words.next() {
         if word == "-m" {
             words.next();
+        } else if word == "-d" {
+            deletes = true;
         } else if !word.starts_with('-') {
             names.push(word.as_str());
         }
+    }
+
+    if !deletes {
+        return Err("git update-ref: only -d through the host".into());
     }
 
     match names.first() {
@@ -163,7 +180,8 @@ fn worktree_gate(args: &[String], here: &Path, live: &dyn Fn() -> Vec<PathBuf>) 
         paths.push(path);
     }
 
-    let force = args.iter().any(|word| word == "--force" || word == "-f");
+    // `-ff`, `--forc`: git takes them all
+    let force = args[at..].iter().any(|word| word.starts_with('-'));
 
     let gate = match (action, paths.as_slice()) {
         ("prune" | "repair", []) => Gate::Run,
@@ -174,14 +192,11 @@ fn worktree_gate(args: &[String], here: &Path, live: &dyn Fn() -> Vec<PathBuf>) 
         ("remove", [path]) => {
             live_guard(path, live)?;
 
-            if force {
-                Gate::Ask(format!(
-                    "git worktree remove --force: deletes {} with its changes",
-                    shown(&paths)
-                ))
-            } else {
-                Gate::Run
-            }
+            Gate::Ask(format!(
+                "git worktree remove: deletes {} with its {}",
+                shown(&paths),
+                if force { "changes" } else { "ignored files" }
+            ))
         }
         ("move", [path, to]) => {
             live_guard(path, live)?;

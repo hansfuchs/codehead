@@ -238,7 +238,8 @@ pub(crate) fn dir_of(layer: Layer, kind: &str, repo: Option<&Path>) -> Option<Pa
     }
 }
 
-fn files(dir: &Path, ext: &str) -> Vec<(String, String)> {
+/// The files of DIR with EXT: (name, text). ROOT: the repo around DIR, where an agent may have planted a link or a FIFO.
+fn files(root: Option<&Path>, dir: &Path, ext: &str) -> Vec<(String, String)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -251,10 +252,12 @@ fn files(dir: &Path, ext: &str) -> Vec<(String, String)> {
                 return None;
             }
 
-            Some((
-                path.file_stem()?.to_str()?.to_string(),
-                std::fs::read_to_string(&path).ok()?,
-            ))
+            let text = match root {
+                Some(root) => crate::infra::agent_files::read_text(root, path.strip_prefix(root).ok()?.to_str()?)?,
+                None => std::fs::read_to_string(&path).ok()?,
+            };
+
+            Some((path.file_stem()?.to_str()?.to_string(), text))
         })
         .collect();
 
@@ -356,7 +359,9 @@ fn load_layers(lib: &mut Library, layers: Vec<(Layer, PathBuf, PathBuf, PathBuf)
 }
 
 fn load_sequences(lib: &mut Library, layer: Layer, sequences_dir: &Path) {
-    for (slug, text) in files(sequences_dir, "toml") {
+    let root = lib.repo.as_deref().filter(|_| layer == Layer::Repo);
+
+    for (slug, text) in files(root, sequences_dir, "toml") {
         match parse_sequence(&slug, &text) {
             Ok(sequence) => {
                 replace_sequence(lib, layer, &slug, sequence);
@@ -381,7 +386,9 @@ fn replace_sequence(lib: &mut Library, layer: Layer, slug: &String, mut sequence
 }
 
 fn load_steps(lib: &mut Library, layer: Layer, steps_dir: &Path) {
-    for (name, text) in files(steps_dir, "md") {
+    let root = lib.repo.as_deref().filter(|_| layer == Layer::Repo);
+
+    for (name, text) in files(root, steps_dir, "md") {
         let mut step = parse_step(&name, &text);
 
         step.layer = layer;

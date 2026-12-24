@@ -4,24 +4,31 @@ use std::path::{Path, PathBuf};
 
 /// The first file changed in checkout DIR since BASE, at its first changed line. None: 0 change, or 0 git.
 pub(super) fn first_change(dir: &Path, base: &str) -> Option<(PathBuf, u32)> {
-    let diff = crate::infra::git::stdout(dir, &["diff", "--unified=0", "--no-color", "--no-ext-diff", base, "--"]);
+    let mut args = vec!["diff", "--unified=0"];
+
+    args.extend(crate::infra::git::OWN_DIFF);
+    args.extend([base, "--"]);
+
+    let diff = crate::infra::git::stdout(dir, &args);
     if let Some(at) = diff.as_deref().and_then(first_hunk) {
         return Some(at);
     }
 
-    let untracked = crate::infra::git::stdout(dir, &["ls-files", "--others", "--exclude-standard"])?;
+    let untracked = crate::infra::git::stdout(dir, &["ls-files", "--others", "--exclude-standard", "-z"])?;
 
-    untracked.lines().next().map(|file| (PathBuf::from(file), 1))
+    untracked
+        .split('\0')
+        .find(|file| !file.is_empty())
+        .map(|file| (PathBuf::from(file), 1))
 }
 
 /// The file and new-side line of DIFF's first hunk (`git diff --unified=0`); deleted files skipped.
-// shortcut: paths git quotes (spaces, non-ASCII) are skipped; unquote them once such a repo shows up.
 fn first_hunk(diff: &str) -> Option<(PathBuf, u32)> {
     let mut file = None;
 
     for line in diff.lines() {
-        if line.starts_with("+++ ") {
-            file = line.strip_prefix("+++ b/").map(PathBuf::from);
+        if let Some(name) = line.strip_prefix("+++ ") {
+            file = crate::infra::git::header_path(name).map(PathBuf::from);
             continue;
         }
 

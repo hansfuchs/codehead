@@ -54,6 +54,36 @@ impl View {
             || (self.scm.focus && self.scm.msg_focus)
     }
 
+    /// TEXT pasted into the input that has the keys. False: none has.
+    pub(crate) fn paste(&mut self, text: &str) -> bool {
+        if let Some(peek) = self.peek.as_mut().filter(|_| !self.scm.focus) {
+            return peek.paste(text);
+        }
+
+        if let Some(Modal::Comment { text: input, .. }) = self.modal_state.modal.as_mut() {
+            input.paste(text);
+            return true;
+        }
+
+        if self.modal_state.modal.is_some() {
+            return true;
+        }
+
+        if self.filter_state.filtering {
+            self.filter_state.filter_ta.paste(text);
+            filter_typed(self);
+
+            return true;
+        }
+
+        if self.scm.focus && self.scm.msg_focus {
+            self.scm.msg.paste(text);
+            return true;
+        }
+
+        false
+    }
+
     /// Esc is the view's while it has something to close, leave or clear.
     pub(crate) fn takes_esc(&self) -> bool {
         let picks = (self.scm.focus && (!self.scm.picked.is_empty() || !self.scm.commit_picks.is_empty()))
@@ -247,17 +277,26 @@ fn filter_key_view(view: &mut View, key: KeyEvent) -> Act {
                 return Act::None;
             }
 
-            let filter = view.filter_state.filter_ta.text();
-            if filter == view.filter_state.filter {
-                return Act::None;
-            }
-
-            view.filter_state.filter = filter;
+            filter_typed(view);
+            return Act::None;
         }
     }
 
+    filter_changed(view);
+    Act::None
+}
+
+fn filter_typed(view: &mut View) {
+    let filter = view.filter_state.filter_ta.text();
+
+    if filter != view.filter_state.filter {
+        view.filter_state.filter = filter;
+        filter_changed(view);
+    }
+}
+
+fn filter_changed(view: &mut View) {
     view.layout.built = None;
     view.at = 0;
     view.top = 0;
-    Act::None
 }

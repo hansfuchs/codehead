@@ -41,6 +41,11 @@ impl Runs {
         }
     }
 
+    /// A run of ID is under way.
+    pub(crate) fn busy(&self, id: &str) -> bool {
+        self.lock().contains_key(id)
+    }
+
     /// True: ID was free, its run starts. False: 1 runs; NAMES join its next round.
     fn claim(&self, id: &str, names: Vec<String>) -> bool {
         let mut running = self.lock();

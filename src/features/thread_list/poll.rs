@@ -1,4 +1,4 @@
-use super::{Act, JobEnd, Pending, STATUS_FOR, ThreadList};
+use super::{JobEnd, Pending, STATUS_FOR, ThreadList};
 
 /// The shortest time between 2 reads of the cards on bus topics.
 const READ_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
@@ -9,7 +9,42 @@ impl ThreadList {
         poll_thread_list(self, shown);
     }
 
-    /// A job ended. Threads it held (work at risk): the 2nd question, its yes archives them anyway.
+    /// The ends of the jobs. True: one ended.
+    pub(crate) fn poll_jobs(&mut self) -> bool {
+        let mut ends = Vec::new();
+
+        self.job_state.jobs.retain(|rx| match rx.try_recv() {
+            Ok(end) => {
+                ends.push(end);
+                false
+            }
+            Err(error) => error == std::sync::mpsc::TryRecvError::Empty,
+        });
+
+        let any = !ends.is_empty();
+
+        for end in ends {
+            self.finish(end);
+        }
+
+        any
+    }
+
+    /// A job archived or deleted the thread in view since the last call.
+    pub(crate) fn take_home(&mut self) -> bool {
+        std::mem::take(&mut self.job_state.home)
+    }
+
+    /// The next question of `later`, at a draw: only a question on the screen takes a yes.
+    pub(super) fn ask_later(&mut self) {
+        let state = &mut self.job_state;
+
+        if state.pending.is_none() && state.actions.is_none() && self.form.is_none() && !state.later.is_empty() {
+            state.pending = Some(state.later.remove(0));
+        }
+    }
+
+    /// A job ended. Threads it held (work at risk): the 2nd question, its yes runs the job on them anyway.
     pub(super) fn finish(&mut self, end: JobEnd) {
         if !end.held.is_empty() {
             // the held cards back where they were (`show_at_once` moved them)
@@ -21,13 +56,14 @@ impl ThreadList {
             self.job_state.moved.extend(back);
 
             self.set_cards(self.cards.clone());
-            self.job_state.pending = Some(Pending {
-                act: Act::Archive,
+            self.job_state.later.push(Pending {
+                act: end.act,
                 ids: end.held.iter().map(|(id, _)| id.clone()).collect(),
                 held: end.held,
             });
         }
 
+        self.job_state.home |= end.home;
         self.done(end.text, end.err);
     }
 }
@@ -35,8 +71,9 @@ impl ThreadList {
 fn take_read(cards: Vec<crate::ui::thread_card::Card>, thread_list: &mut ThreadList) {
     thread_list.card_reads.loading = None;
 
-    // the 1st read after the job's end: the store holds what the job did
-    if std::mem::take(&mut thread_list.job_state.settle) {
+    // the 1st read after the last job's end: the store holds what the jobs did
+    if thread_list.job_state.settle && thread_list.job_state.jobs.is_empty() {
+        thread_list.job_state.settle = false;
         thread_list.job_state.moved.clear();
     }
 
@@ -91,12 +128,7 @@ fn poll_thread_list(thread_list: &mut ThreadList, shown: bool) {
         crate::domain::landed::visible();
     }
 
-    if let Some(rx) = &thread_list.job_state.job
-        && let Ok(end) = rx.try_recv()
-    {
-        thread_list.job_state.job = None;
-        thread_list.finish(end);
-    }
+    thread_list.poll_jobs();
 
     if thread_list
         .job_state
@@ -107,3 +139,7 @@ fn poll_thread_list(thread_list: &mut ThreadList, shown: bool) {
         thread_list.job_state.status = None;
     }
 }
+
+#[cfg(test)]
+#[path = "thread_list_jobs_tests.rs"]
+mod tests;

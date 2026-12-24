@@ -6,7 +6,7 @@ impl View {
         let filter = crate::ui::textarea::is_filter_key(&key);
 
         if filter && (!self.side_view() || (self.layout.wide_split && self.panes.prompt_focus)) {
-            open_chat_search(self);
+            self.open_chat_search();
             return Some(false);
         }
 
@@ -35,6 +35,24 @@ impl View {
         self.find_act(&act)
     }
 
+    /// The chat on the screen with the keys: the prompt beside a wide view, else the chat tab.
+    pub(super) fn show_chat(&mut self) {
+        if self.side_view() && self.layout.wide_split {
+            self.panes.prompt_focus = true;
+        } else if self.side_view() {
+            self.set_pane(super::Pane::Chat);
+        }
+    }
+
+    pub(super) fn open_chat_search(&mut self) {
+        self.sequence_bars
+            .iter_mut()
+            .for_each(crate::features::sequences::sequence_bar::SequenceBar::close);
+        self.find.open();
+        self.find_to = self.find.current();
+        self.stream.dirty = true;
+    }
+
     /// What the search bar asks for. False: nothing, the event is the view's.
     fn find_act(&mut self, act: &Act) -> bool {
         match act {
@@ -45,13 +63,4 @@ impl View {
 
         true
     }
-}
-
-fn open_chat_search(view: &mut View) {
-    view.sequence_bars
-        .iter_mut()
-        .for_each(crate::features::sequences::sequence_bar::SequenceBar::close);
-    view.find.open();
-    view.find_to = view.find.current();
-    view.stream.dirty = true;
 }

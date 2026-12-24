@@ -189,7 +189,10 @@ fn menu_command(view: &mut View, id: usize) -> bool {
         7 => return view.key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
         12 => view.interrupt(),
         14 => view.panes.yazi = Some(view.cwd.clone()),
-        16 => return view.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL)),
+        16 => {
+            view.show_chat();
+            view.open_chat_search();
+        }
         17 => view.focus_agents(None),
         19 => view.open_access(),
         23 => view.open_code(),
@@ -201,11 +204,6 @@ fn menu_command(view: &mut View, id: usize) -> bool {
             if let Some((old, new)) = view.limit_offer.take() {
                 view.replace_agent(new, old);
             }
-        }
-        id if (super::issue::RESUME_OFF..AGENT_ITEMS).contains(&id) => {
-            let agent = view.agents.members.get(id - super::issue::RESUME_OFF);
-
-            view.host("resume_off", super::json!({"op": "resume_off", "agent": agent}));
         }
         id if id >= AGENT_ITEMS => return menu_agent_row(view, id),
         _ => {}
@@ -234,13 +232,14 @@ fn menu_insert(view: &mut View, id: usize) {
         crate::infra::config::command_key().to_string()
     };
 
-    view.prompt.input.insert(&format!("{gap}{prefix}"));
+    view.prompt_edit().insert(&format!("{gap}{prefix}"));
 }
 
 fn menu_jump(view: &mut View, thread: crate::ui::thread_card::Card, time: u64) -> bool {
     view.menu = None;
 
     if thread.id == view.id {
+        view.show_chat();
         view.stream.jump = Some(time);
         view.stream.dirty = true;
         return false;

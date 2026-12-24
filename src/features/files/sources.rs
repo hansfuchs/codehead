@@ -143,6 +143,20 @@ pub(super) fn mtime(path: &Path) -> u64 {
         .and_then(|modified| modified.duration_since(SystemTime::UNIX_EPOCH).ok())
         .map_or(0, |elapsed| elapsed.as_secs())
 }
+
+/// The content PATH has now, for a cache: 2 writes in the same second have the same `mtime`.
+pub(super) fn stamp(path: &Path) -> u64 {
+    use std::hash::{Hash, Hasher};
+
+    let mut hasher = std::hash::DefaultHasher::new();
+
+    std::fs::metadata(path)
+        .ok()
+        .map(|metadata| (metadata.modified().ok(), metadata.len()))
+        .hash(&mut hasher);
+    hasher.finish()
+}
+
 /// The files (existing ones) and web pages of thread ID (DIR: its work dir), newest first.
 pub(crate) fn load(id: &str, dir: &Path) -> Vec<Entry> {
     let LogFiles { wrote, attached, pages } = log_files(id, dir);
@@ -190,10 +204,12 @@ fn add_tree(dir: &Path, entries: &mut Vec<Entry>) {
         return;
     };
 
+    let gone = crate::infra::git::stdout(dir, &["ls-files", "--deleted", "-z"]).unwrap_or_default();
+    let gone: std::collections::HashSet<&str> = gone.split('\0').collect();
     let known: std::collections::HashSet<PathBuf> = entries.iter().map(|entry| entry.path.clone()).collect();
     let mut paths: Vec<PathBuf> = out
         .split('\0')
-        .filter(|name| !name.is_empty())
+        .filter(|name| !name.is_empty() && !gone.contains(name))
         .map(|name| dir.join(name))
         .filter(|path| !known.contains(path))
         .collect();

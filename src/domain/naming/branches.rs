@@ -112,7 +112,7 @@ pub(crate) fn check_branch(branch: &str) -> Result<(), String> {
 pub(crate) fn protected(branch: &str, default: Option<&str>) -> bool {
     matches!(branch, "main" | "master" | "develop" | "trunk") || Some(branch) == default
 }
-/// Renames branch OLD to NEW: local, the worktree's pin, and the remote if OLD has an upstream. Ok: what changed.
+/// Renames branch OLD to NEW: local, the worktree's pin, and the remote if OLD tracks a branch of its name. Ok: what changed.
 pub(crate) fn rename_branch(dir: &Path, old: &str, new: &str) -> Result<String, String> {
     if old == new {
         return Ok("branch unchanged".into());
@@ -131,16 +131,8 @@ pub(crate) fn rename_branch(dir: &Path, old: &str, new: &str) -> Result<String, 
         return Err(format!("branch {new}: exists"));
     }
 
-    let up = git(
-        dir,
-        &[
-            "rev-parse",
-            "--abbrev-ref",
-            "--symbolic-full-name",
-            &format!("{old}@{{upstream}}"),
-        ],
-    );
-    let upstream = up.0.then(|| up.1.trim().to_string()).filter(|name| !name.is_empty());
+    // only a remote branch of the same name: a branch off `origin/main` tracks `main`
+    let remote = crate::domain::changes::commits::tracked_remote(dir, old);
 
     let (ok, _, stderr) = git_unhooked(dir, &["branch", "-m", old, new]);
     if !ok {
@@ -158,23 +150,16 @@ pub(crate) fn rename_branch(dir: &Path, old: &str, new: &str) -> Result<String, 
         done.push(format!("pin: {stderr}"));
     }
 
-    let Some(upstream) = upstream else {
-        return Ok(done.join(" · "));
-    };
+    if let Some(remote) = remote {
+        done.push(rename_remote_branch(dir, old, new, &remote));
+    }
 
-    let (remote, remote_old) = upstream.split_once('/').unwrap_or(("origin", old));
-
-    rename_remote_branch(dir, new, done, remote, remote_old)
+    Ok(done.join(" · "))
 }
 
-fn rename_remote_branch(
-    dir: &Path,
-    new: &str,
-    mut done: Vec<String>,
-    remote: &str,
-    remote_old: &str,
-) -> Result<String, String> {
-    let rename = format!("repos/{{owner}}/{{repo}}/branches/{remote_old}/rename");
+/// Renames OLD on REMOTE. A failure is a note: the local rename stands, so the thread's record must follow it.
+fn rename_remote_branch(dir: &Path, old: &str, new: &str, remote: &str) -> String {
+    let rename = format!("repos/{{owner}}/{{repo}}/branches/{old}/rename");
     let name = format!("new_name={new}");
     let gh = crate::infra::gh::in_dir(Some(dir), &["api", "-X", "POST", &rename, "-f", &name], None).is_ok();
 
@@ -182,27 +167,20 @@ fn rename_remote_branch(
         let _ = git_unhooked(dir, &["fetch", "--quiet", "--prune", remote]);
         let (ok, _, stderr) = git(dir, &["branch", "--set-upstream-to", &format!("{remote}/{new}"), new]);
 
-        done.push(if ok {
+        return if ok {
             format!("{remote}: renamed (GitHub), PRs follow")
         } else {
             format!("{remote}: renamed (GitHub); upstream: {}", stderr.trim())
-        });
-    } else {
-        let (ok, _, stderr) = git_unhooked(dir, &["push", "--quiet", "-u", remote, new]);
-        if !ok {
-            return Err(format!(
-                "{} · git push -u {remote} {new}: {}",
-                done.join(" · "),
-                stderr.trim()
-            ));
-        }
-
-        done.push(format!(
-            "{remote}: {new} pushed, {remote_old} kept there (a PR on it: still open)"
-        ));
+        };
     }
 
-    Ok(done.join(" · "))
+    let (ok, _, stderr) = git_unhooked(dir, &["push", "--quiet", "-u", remote, new]);
+
+    if ok {
+        format!("{remote}: {new} pushed, {old} kept there (a PR on it: still open)")
+    } else {
+        format!("git push -u {remote} {new}: {}", stderr.trim())
+    }
 }
 /// Sets thread ID's title and its worktree's own branch. An owner-written title stays. Ok: what changed.
 pub(crate) fn set_title(id: &str, title: &str, branch: Option<&str>) -> Result<String, String> {

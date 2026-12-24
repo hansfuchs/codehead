@@ -7,6 +7,7 @@ use ratatui::style::Modifier;
 use ratatui::text::Line;
 
 use crate::domain::search::{self, Msg};
+use crate::features::chat::note_words::names_in;
 use crate::features::chat::{self, Item};
 use crate::ui::tab_group::TabGroup;
 use crate::ui::textarea::{Outcome, TextArea};
@@ -293,13 +294,19 @@ fn known_agents(msgs: &[Msg]) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
 
     for message in msgs {
-        // `setup`: the worktree's setup script, 0 agent to filter by
-        if !message.from.is_empty() && message.from != "setup" && !names.contains(&message.from) {
-            names.push(message.from.clone());
+        for name in names_in(&message.from) {
+            add_agent(&mut names, name);
         }
     }
 
     names
+}
+
+fn add_agent(names: &mut Vec<String>, name: &str) {
+    // `setup`: the worktree's setup script, 0 agent to filter by
+    if !name.is_empty() && name != "setup" && names.iter().all(|known| known != name) {
+        names.push(name.to_string());
+    }
 }
 
 /// MESSAGE (of ITEM) matches the agent AGENT (None: any) and the words WORDS.
@@ -308,7 +315,7 @@ fn matches(message: &Msg, item: &Item, agent: Option<&str>, words: &[String]) ->
         return search::hit(message, words);
     };
 
-    message.from == agent
+    names_in(&message.from).any(|name| name == agent)
         && if words.is_empty() {
             is_message(item)
         } else {
@@ -376,6 +383,15 @@ fn refresh_chat_search(bar: &mut ChatSearch, thread: &chat::Thread) -> Option<us
     let count = thread.items.len();
     let mut grown = false;
     let mut grow: Vec<usize> = (count.saturating_sub(TAIL)..count).chain(thread.open_runs()).collect();
+
+    // a check round ends in its own item, however far up that is
+    let rounds = thread
+        .items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| matches!(item, Item::House(_)));
+
+    grow.extend(rounds.map(|(i, _)| i));
 
     grow.sort_unstable();
     grow.dedup();

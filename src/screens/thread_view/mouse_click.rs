@@ -1,3 +1,5 @@
+use unicode_width::UnicodeWidthStr;
+
 use super::{Duration, HashSet, Hit, Instant, Pane, Position, View, chat, drawn_cols, open_url, word_at};
 impl View {
     pub(super) fn mouse_row(&mut self, at: Position) {
@@ -144,7 +146,7 @@ fn mouse_select(view: &mut View, row: usize, col: u16) {
 
             Some(((row, start), (row, end)))
         }
-        3 => Some(((row, 0), (row, text.chars().count().saturating_sub(1) as u16))),
+        3 => Some(((row, 0), (row, text.width().saturating_sub(1) as u16))),
         _ => None,
     };
 

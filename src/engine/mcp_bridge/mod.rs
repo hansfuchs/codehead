@@ -25,15 +25,29 @@ pub(crate) fn sign_out(name: &str) {
     oauth::forget(name);
 }
 
-/// Host op `mcp`: posts MESSAGE to the server. Reply: the server's messages and its session id.
-pub(crate) fn forward(request: &Value) -> Value {
-    match call(request) {
+/// The sign-in of server OLD goes on under its new name.
+pub(crate) fn rename_sign_in(old: &str, new: &str) {
+    oauth::rename(old, new);
+}
+
+/// A server that only other spaces list is out of reach: the thread's sessions leave it out too.
+fn in_space(name: &str, spaces: &[crate::domain::spaces::Space], space: Option<&str>) -> Result<(), String> {
+    if crate::domain::spaces::tool_reaches(spaces, name, space) {
+        Ok(())
+    } else {
+        Err(format!("{name}: a server of another space"))
+    }
+}
+
+/// Host op `mcp` of THREAD: posts MESSAGE to the server. Reply: the server's messages and its session id.
+pub(crate) fn forward(thread: &str, request: &Value) -> Value {
+    match call(thread, request) {
         Ok((messages, session)) => json!({"ok": true, "messages": messages, "session": session}),
         Err(error) => json!({"ok": false, "error": error}),
     }
 }
 
-fn call(request: &Value) -> Result<(Vec<Value>, String), String> {
+fn call(thread: &str, request: &Value) -> Result<(Vec<Value>, String), String> {
     let name = request["server"].as_str().unwrap_or_default();
     let server = servers::all()
         .into_iter()
@@ -49,6 +63,10 @@ fn call(request: &Value) -> Result<(Vec<Value>, String), String> {
                 "{name}: not a server of agent {agent} (settings › mcp servers › g)"
             ));
         }
+
+        let thread = crate::engine::store::load(thread).ok_or("the thread is gone")?;
+
+        in_space(name, &crate::domain::spaces::all(), thread.space.as_deref())?;
     }
 
     let session = request["session"].as_str().filter(|session| !session.is_empty());

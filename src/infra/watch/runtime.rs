@@ -119,6 +119,7 @@ fn handle_events(first: Msg, mut paths: Vec<PathBuf>, settings: WatchEvents<'_>)
         settle,
     } = settings;
     let mut came = Vec::new();
+    let mut lost = false;
 
     for message in std::iter::once(first).chain(std::iter::from_fn(|| rx.try_recv().ok())) {
         match message {
@@ -130,6 +131,7 @@ fn handle_events(first: Msg, mut paths: Vec<PathBuf>, settings: WatchEvents<'_>)
                     .map(|thread| (thread.id.clone(), thread))
                     .collect();
                 *roots_due = true;
+                lost = true;
 
                 publish_rescans(&*roots_watched);
             }
@@ -163,7 +165,13 @@ fn handle_events(first: Msg, mut paths: Vec<PathBuf>, settings: WatchEvents<'_>)
         bus::publish(&(topic));
     }
 
+    came.extend(tree::freed(&paths));
+
     let mut ops = tree::retree_ops(watch, &paths, &mut check_ignore);
+
+    if lost {
+        ops.extend(tree::rescan_ops(watch, &mut check_ignore));
+    }
 
     ops.extend(tree::watch_came(watch, &came, &mut check_ignore));
 

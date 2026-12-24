@@ -1,4 +1,4 @@
-//! Markdown preview: glow output rendered off the UI thread, cached per (file, width, mtime).
+//! Markdown preview: glow output rendered off the UI thread, cached per (file, width, mtime, theme).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -10,7 +10,8 @@ use ratatui::text::Line;
 
 use crate::ui::ansi;
 
-type Key = (PathBuf, u16, SystemTime);
+/// The file, the width, its time, on a light background.
+type Key = (PathBuf, u16, SystemTime, bool);
 
 pub(crate) struct Previews {
     cache: HashMap<Key, Vec<Line<'static>>>,
@@ -55,7 +56,7 @@ pub(crate) fn read_shown(path: &std::path::Path) -> Result<String, String> {
     Ok(text)
 }
 
-fn render(path: &std::path::Path, width: u16) -> String {
+fn render(path: &std::path::Path, width: u16, light: bool) -> String {
     let text = match read_shown(path) {
         Ok(text) => text,
         Err(why) => return why,
@@ -63,7 +64,9 @@ fn render(path: &std::path::Path, width: u16) -> String {
 
     let mut glow = Command::new("glow");
 
-    glow.args(["-s", "dark", "-w", &width.to_string(), "-"])
+    let style = if light { "light" } else { "dark" };
+
+    glow.args(["-s", style, "-w", &width.to_string(), "-"])
         .env("CLICOLOR_FORCE", "1");
 
     // the text on stdin (the size cap holds); a hung glow ends after 10 s
@@ -85,7 +88,7 @@ impl Previews {
         let mtime = std::fs::metadata(&path)
             .and_then(|meta| meta.modified())
             .unwrap_or(SystemTime::UNIX_EPOCH);
-        let key = (path, width, mtime);
+        let key = (path, width, mtime, crate::ui::theme::pal().light());
 
         if !self.cache.contains_key(&key) && self.pending.as_ref() != Some(&key) {
             self.pending = Some(key.clone());
@@ -96,8 +99,8 @@ impl Previews {
         self.cache.get(&key).or_else(|| {
             self.cache
                 .iter()
-                .filter(|((cached_path, _, _), _)| *cached_path == key.0)
-                .max_by_key(|((_, cached_width, cached_mtime), _)| (*cached_width == width, *cached_mtime))
+                .filter(|((cached_path, ..), _)| *cached_path == key.0)
+                .max_by_key(|((_, cached_width, cached_mtime, _), _)| (*cached_width == width, *cached_mtime))
                 .map(|(_, lines)| lines)
         })
     }
@@ -124,17 +127,14 @@ fn initialize_previews() -> Previews {
     }
 }
 
-fn read_previews(
-    job_rx: &Receiver<(PathBuf, u16, SystemTime)>,
-    done_tx: &crate::infra::bus::Tx<((PathBuf, u16, SystemTime), String)>,
-) {
+fn read_previews(job_rx: &Receiver<Key>, done_tx: &crate::infra::bus::Tx<(Key, String)>) {
     while let Ok(mut key) = job_rx.recv() {
         // only the newest request matters (fast scrolling)
         while let Ok(newer) = job_rx.try_recv() {
             key = newer;
         }
 
-        let out = render(&key.0, key.1);
+        let out = render(&key.0, key.1, key.3);
         if done_tx.send((key, out)).is_err() {
             break;
         }

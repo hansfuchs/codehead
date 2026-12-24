@@ -18,8 +18,8 @@ pub(super) struct IssueState {
     /// Ids of the listed issues whose chain has a thread.
     pub(super) with_thread: Vec<String>,
     pub(super) list_reads: Reads<PathBuf, IssueRead>,
-    /// Issue fetches (text, comments, images): by issue id.
-    pub(super) fetch_reads: Reads<String, Result<Pick, String>>,
+    /// Issue fetches (text, comments, images): by repo and issue id.
+    pub(super) fetch_reads: Reads<(PathBuf, String), Result<Pick, String>>,
     /// The issue the task comes from: the thread start attaches it.
     pub(super) pick: Option<Pick>,
 }
@@ -79,7 +79,7 @@ impl App {
             .filter_map(|(i, issue)| fuzzy(&needle, &format!("{} {}", issue.id, issue.title)).map(|score| (score, i)))
             .collect();
 
-        scored.sort_unstable();
+        scored.sort_unstable_by_key(|&(score, i)| (std::cmp::Reverse(score), i));
 
         scored.into_iter().map(|(_, i)| i).collect()
     }
@@ -153,9 +153,12 @@ impl App {
         let id = issue.id.clone();
 
         self.toast(format!("reading issue {id}…"), false);
+        let key = (repo, id);
+
+        self.issues.fetch_reads.forget(&key);
         self.issues
             .fetch_reads
-            .request(id.clone(), move || crate::domain::issues::fetch(&repo, &id));
+            .request(key.clone(), move || crate::domain::issues::fetch(&key.0, &key.1));
     }
 
     /// The newest thread card of the chain issue ID of REPO attaches to.
@@ -174,14 +177,17 @@ impl App {
     /// The reads of the issue row in. True: a redraw is due.
     pub(super) fn poll_issues(&mut self) -> bool {
         let mut dirty = false;
+        let current = self.cfg.repo.clone();
+        let lists = self.issues.list_reads.poll().into_iter();
+        let fetches = self.issues.fetch_reads.poll().into_iter();
 
-        for (repo, (list, with_thread)) in self.issues.list_reads.poll() {
+        for (repo, (list, with_thread)) in lists.filter(|(repo, _)| current.as_ref() == Some(repo)) {
             self.issues.list = Some((repo, list));
             self.issues.with_thread = with_thread;
             dirty = true;
         }
 
-        for (_, fetched) in self.issues.fetch_reads.poll() {
+        for (_, fetched) in fetches.filter(|((repo, _), _)| current.as_ref() == Some(repo)) {
             match fetched {
                 Ok(pick) => self.apply_issue(pick),
                 Err(error) => self.toast(format!("issue: {error}"), true),
@@ -193,8 +199,15 @@ impl App {
         dirty
     }
 
-    /// PICK fills the task: title, text (the prompt), the branch of the tracker.
+    /// PICK fills the task: title, text (the prompt), the branch of the tracker. A task typed before stays as a draft.
     pub(super) fn apply_issue(&mut self, pick: Pick) {
+        let from_issue = self.issues.pick.as_ref().is_some_and(|old| {
+            self.compose.title.text() == old.issue.title.trim() && self.compose.prompt.text() == old.task
+        });
+        if !from_issue && !self.keep_draft() {
+            return;
+        }
+
         self.compose.title.set_text(pick.issue.title.trim());
         self.compose.prompt.set_text(&pick.task);
         self.toast(format!("issue {}: task filled", pick.issue.id), false);

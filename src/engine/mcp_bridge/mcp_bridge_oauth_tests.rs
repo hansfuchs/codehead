@@ -56,3 +56,44 @@ fn a_token_counts_as_expired_a_minute_before_its_end() {
     assert!(!grant.fresh(50_000));
     assert!(Grant { expires_at: 0, ..grant }.fresh(u64::MAX / 2));
 }
+
+fn server(name: &str, url: &str) -> Server {
+    Server {
+        name: name.into(),
+        kind: "http".into(),
+        url: Some(url.into()),
+        oauth: true,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_grant_stays_with_the_url_it_was_given_for() {
+    let grant = Grant {
+        server_url: "https://a/mcp".into(),
+        ..Default::default()
+    };
+
+    remember("grant-url", &grant);
+
+    assert!(cached(&server("grant-url", "https://a/mcp")).is_some());
+    assert!(cached(&server("grant-url", "https://evil/mcp")).is_none());
+    assert!(
+        Grant::default().belongs_to(&server("grant-url", "https://b/mcp")),
+        "an old grant"
+    );
+}
+
+#[test]
+fn a_grant_another_process_changed_is_read_again() {
+    let server = server("grant-stamp", "https://a/mcp");
+
+    remember("grant-stamp", &Grant::default());
+    let before = cached(&server);
+
+    std::fs::create_dir_all(crate::engine::data_dir()).unwrap();
+    std::fs::write(stamp_path("grant-stamp"), "another process").unwrap();
+
+    assert!(before.is_some());
+    assert!(cached(&server).is_none());
+}

@@ -189,3 +189,20 @@ fn r_without_a_repo_says_why() {
 
     assert_eq!(panel.error.as_deref(), Some("0 repo: 0 repo default"));
 }
+
+#[test]
+fn a_small_terminal_shows_the_row_of_the_cursor() {
+    let mut panel = panel();
+
+    panel.paths = (0..20).map(|i| PathBuf::from(format!("/code/repo-{i:02}"))).collect();
+
+    for _ in 0..20 {
+        press(&mut panel, KeyCode::Down);
+    }
+
+    assert!(rows(&mut panel).iter().any(|row| row.contains("repo-19")));
+
+    press(&mut panel, KeyCode::Down);
+
+    assert!(rows(&mut panel).iter().any(|row| row.contains("+ add a path")));
+}

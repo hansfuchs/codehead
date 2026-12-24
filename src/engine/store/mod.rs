@@ -89,6 +89,9 @@ pub(crate) struct Thread {
     /// Agents stopped on a usage limit: the time (unix ms) the host resumes each.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub resume: BTreeMap<String, u64>,
+    /// Messages (agent, text) the host holds for later: its next start sends them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<(String, String)>,
     /// More checkouts the thread works in, added by the agents' edits there. The 1st: DIR / WORKTREE / BRANCH.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checkouts: Vec<Checkout>,
@@ -207,6 +210,20 @@ impl Thread {
 
         if let Some(session) = self.sessions.remove(old) {
             self.sessions.insert(new.to_string(), session);
+        }
+
+        if let Some(carry) = self.carry.remove(old) {
+            self.carry.insert(new.to_string(), carry);
+        }
+
+        if let Some(at) = self.resume.remove(old) {
+            self.resume.insert(new.to_string(), at);
+        }
+
+        let waiting = self.waiting.iter_mut().map(|(agent, _)| agent);
+
+        for name in self.fork.iter_mut().chain(waiting).filter(|agent| *agent == old) {
+            *name = new.to_string();
         }
 
         if self.outside_sandbox(old) {
@@ -436,17 +453,49 @@ pub(crate) fn fork(id: &str) -> Result<Thread, String> {
         chain: Some(crate::domain::lineage::chain_of(&old)),
         // the owner let agents out for that thread only: a copy starts in the sandbox again
         unsandboxed: Vec::new(),
+        owner_choices: OwnerChoices {
+            mark: None,
+            ..old.owner_choices.clone()
+        },
+        // what runs and waits is the original's: 1 of them does the work
+        kids: Vec::new(),
+        resume: BTreeMap::default(),
+        waiting: Vec::new(),
+        kickoff: false,
         ..old.clone()
     };
 
-    thread.save()?;
-    let from = events_path(&old.id);
+    // the record goes last: a copy that failed is 0 thread
+    if let Err(error) = copy_log(&old.id, &thread.id).and_then(|()| thread.save()) {
+        let _ = std::fs::remove_dir_all(thread_dir(&thread.id));
 
-    if from.is_file() {
-        std::fs::copy(&from, events_path(&thread.id)).map_err(|error| format!("{}: {error}", from.display()))?;
+        return Err(error);
     }
 
     Ok(thread)
+}
+
+/// The log of thread FROM and the long outputs it names, for thread TO.
+fn copy_log(from: &str, to: &str) -> Result<(), String> {
+    let copy = |from: &Path, to: &Path| {
+        std::fs::copy(from, to)
+            .map(|_| ())
+            .map_err(|error| format!("{}: {error}", from.display()))
+    };
+
+    let (kept, target) = (outputs::dir(from), outputs::dir(to));
+
+    std::fs::create_dir_all(&target).map_err(|error| format!("{}: {error}", target.display()))?;
+
+    if events_path(from).is_file() {
+        copy(&events_path(from), &events_path(to))?;
+    }
+
+    for entry in std::fs::read_dir(kept).into_iter().flatten().flatten() {
+        copy(&entry.path(), &target.join(entry.file_name()))?;
+    }
+
+    Ok(())
 }
 
 /// Remove thread ID with its events.

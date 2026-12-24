@@ -7,6 +7,19 @@ impl Form {
         draw_form(self, frame, area);
     }
 
+    /// The line of the focused row, counted from the form's 1st line.
+    fn focused_line(&self) -> u16 {
+        let first_agent = 2 + self.links.len();
+
+        let headings = match self.row {
+            0 | 1 => 0,
+            row if row < first_agent => 1,
+            _ => 2 + usize::from(self.links.is_empty()),
+        };
+
+        (self.row + headings) as u16
+    }
+
     fn draw_agent_rows(
         &mut self,
         frame: &mut Frame<'_>,
@@ -37,14 +50,7 @@ impl Form {
                 ),
             ]),
         );
-        y += 1;
-
-        if let Some(error) = &self.error {
-            line(frame, y, Line::styled(error.clone(), theme::fg(theme::pal().error())));
-            y += 1;
-        }
-
-        y += 1;
+        y += 2;
         line(
             frame,
             y,
@@ -79,9 +85,16 @@ impl Form {
     }
 }
 
-fn draw_form_line(inner: Rect, frame: &mut Frame<'_>, y: u16, line: Line<'_>) {
-    if y < inner.bottom() {
-        frame.render_widget(Paragraph::new(line), Rect { y, height: 1, ..inner });
+/// Y: the row in the whole form. TOP: the form's rows above the box.
+fn draw_form_line(inner: Rect, top: u16, frame: &mut Frame<'_>, y: u16, line: Line<'_>) {
+    if y >= inner.y + top && y - top < inner.bottom() {
+        let row = Rect {
+            y: y - top,
+            height: 1,
+            ..inner
+        };
+
+        frame.render_widget(Paragraph::new(line), row);
     }
 }
 
@@ -107,18 +120,19 @@ fn check_spans(on: bool, highlighted: bool, text: String) -> Vec<Span<'static>> 
 fn draw_form(state: &mut Form, frame: &mut Frame, area: Rect) {
     let bounds = form_bounds(state, area);
 
-    let inner = draw_form_frame(frame, bounds);
+    let inner = draw_form_frame(frame, bounds, state.error.as_deref());
+    let top = (state.focused_line() + 1).saturating_sub(inner.height);
     let mut y = inner.y;
 
     let line = |frame: &mut Frame, y: u16, text: Line| {
-        draw_form_line(inner, frame, y, text);
+        draw_form_line(inner, top, frame, y, text);
     };
 
     let label = |on: bool, name: &str| field_label(on, name);
 
     line(frame, y, Line::from(label(state.row == 0, "title")));
 
-    if y < inner.bottom() {
+    if top == 0 && y < inner.bottom() {
         state.title.render(
             frame,
             Rect {
@@ -199,7 +213,7 @@ fn draw_form_rows(
 
 fn form_bounds(state: &Form, area: Rect) -> Rect {
     let width = area.width.saturating_sub(4).min(76);
-    let body = 2 + 1 + state.links.len().max(1) + 1 + state.agents.len() + 1 + 2 + usize::from(state.error.is_some());
+    let body = 2 + 1 + state.links.len().max(1) + 1 + state.agents.len() + 1 + 2;
     let height = (body as u16 + 2).min(area.height);
 
     Rect {
@@ -210,14 +224,21 @@ fn form_bounds(state: &Form, area: Rect) -> Rect {
     }
 }
 
-fn draw_form_frame(frame: &mut Frame, area: Rect) -> Rect {
+fn draw_form_frame(frame: &mut Frame, area: Rect, error: Option<&str>) -> Rect {
     frame.render_widget(Clear, area);
-    let block = Block::new()
+
+    let mut block = Block::new()
         .borders(Borders::ALL)
         .border_type(BorderType::Plain)
         .border_style(theme::accent())
         .title(Span::styled(" edit thread ", theme::accent_bold()))
         .style(theme::text());
+
+    // the border is in view at each scroll offset
+    if let Some(error) = error {
+        block = block.title_bottom(Span::styled(format!(" {error} "), theme::fg(theme::pal().error())));
+    }
+
     let inner = block.inner(area);
 
     frame.render_widget(block, area);

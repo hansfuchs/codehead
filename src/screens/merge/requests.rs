@@ -34,8 +34,8 @@ impl Merge {
     /// A stop waits for its 2nd enter (its button says so): redraws until the arm ends.
     pub(crate) fn armed(&self) -> bool {
         self.tab_ref()
-            .and_then(|tab| tab.input.armed)
-            .is_some_and(|(_, at)| at.elapsed() < ARM + Duration::from_millis(500))
+            .and_then(|tab| tab.input.armed.as_ref())
+            .is_some_and(|(_, _, at)| at.elapsed() < ARM + Duration::from_millis(500))
     }
 
     /// The owner is at work (a key anywhere in the view): 0 sleep.

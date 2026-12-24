@@ -14,6 +14,8 @@ const FINDING_CHARS: usize = 160;
 pub(crate) struct SequenceCheck {
     agent: String,
     node: String,
+    /// `node_started` of its step: a jump back to the same step gets its own check.
+    pub(super) started: u64,
     result: crate::engine::checks::StepCheck,
 }
 
@@ -44,28 +46,51 @@ impl Host {
 
         self.sequence_log(agent, "step", format!("⧗ check `{label}` runs · {}", step.title));
 
-        let (agent, node) = (agent.to_string(), step.id.clone());
+        let (agent, node, started) = (agent.to_string(), step.id.clone(), state.node_started);
+
+        self.checks_running += 1;
 
         std::thread::spawn(move || {
             let timeout = crate::engine::checks::step_timeout(&dir);
             let result = crate::engine::checks::run_step(&dir, &commands, timeout);
 
-            let _ = sender.send(Input::Check(SequenceCheck { agent, node, result }));
+            let _ = sender.send(Input::Check(SequenceCheck {
+                agent,
+                node,
+                started,
+                result,
+            }));
         });
 
         Ok(json!({"checking": label}))
     }
 
+    /// The last host ended while a step's check ran: it runs again, 0 result comes from the old one.
+    pub(super) fn restart_sequence_checks(&mut self, agents: &[String]) {
+        for agent in agents {
+            restart_check(agent, self);
+        }
+    }
+
     /// The sequence moves, or the failures go to the agent (`later`: the host loop delivers them).
     pub(super) fn sequence_check_done(&mut self, done: SequenceCheck) {
-        let SequenceCheck { agent, node, result } = done;
+        let SequenceCheck {
+            agent,
+            node,
+            started,
+            result,
+        } = done;
+
+        self.checks_running = self.checks_running.saturating_sub(1);
+
         let Ok((_, mut state, _, nodes)) = sequence_ctx(&agent, self) else {
             return;
         };
 
         // a skip, jump or switch meanwhile: the result is moot
         let current = nodes.get(state.node).cloned();
-        let Some(step) = current.filter(|current| current.id == node && state.checking) else {
+        let runs = state.checking && state.node_started == started;
+        let Some(step) = current.filter(|current| runs && current.id == node) else {
             return;
         };
 
@@ -80,6 +105,28 @@ impl Host {
         } else {
             check_failed(agent, &mut state, &nodes, &step, &result, self);
         }
+    }
+}
+
+fn restart_check(agent: &str, host: &mut Host) {
+    let Ok((_, mut state, _, nodes)) = sequence_ctx(agent, host) else {
+        return;
+    };
+    if !std::mem::take(&mut state.checking) || state.finished {
+        return;
+    }
+
+    let started = match nodes.get(state.node) {
+        Some(step) => host.start_sequence_check(agent, &mut state, step),
+        None => Err("its step is gone".into()),
+    };
+
+    if let Err(error) = started {
+        state.checking = false;
+
+        let _ = sequence_save(agent, &state, host);
+
+        host.sequence_log(agent, "warn", format!("the step's check did not run again: {error}"));
     }
 }
 

@@ -49,10 +49,7 @@ pub(crate) fn confirm(dir: &Path, args: &Value) -> Result<String, String> {
         ));
     };
 
-    let mut config = match super::config::load(dir) {
-        Some(Ok(config)) => config,
-        _ => Config::default(),
-    };
+    let mut config = super::config::load(dir).unwrap_or_else(|| Ok(Config::default()))?;
 
     for kind in Kind::COMMANDS {
         if let Some(command) = given.get(kind.key()).and_then(Value::as_str) {

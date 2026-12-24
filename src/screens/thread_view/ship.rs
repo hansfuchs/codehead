@@ -110,14 +110,21 @@ impl View {
                     crate::domain::naming::counted(others, "commit")
                 ));
             }
-            Ok(Prepared::Failed { command, digest }) => {
-                let to = self.default_to().join(", ");
-
-                self.send_prompt(&crate::domain::ship::failure_message(&command, &digest));
-                self.toast(format!("commit: `{command}` failed · the failures went to {to}"));
-            }
+            Ok(Prepared::Failed { .. }) => self.send_failures(),
             Err(error) => self.toast(format!("commit: {error} · files staged, 0 message")),
         }
+    }
+
+    /// The failures of a failed commit check go to the agent, once: also of a ship that ended with 0 view open.
+    pub(super) fn send_failures(&mut self) {
+        let Some(failures) = crate::domain::ship_status::take_failures(&self.id) else {
+            return;
+        };
+
+        let to = self.default_to().join(", ");
+
+        self.send_prompt(&failures);
+        self.toast(format!("commit: the check failed · the failures went to {to}"));
     }
 
     /// After a commit, the agents of an open thread at `COMPACT_AT` or more compact: the cache is warm now.

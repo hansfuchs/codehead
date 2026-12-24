@@ -92,7 +92,7 @@ pub(crate) fn path(dir: &Path) -> PathBuf {
 
 /// DIR's confirmed benches. None: 0 file (never confirmed). Err: the file does not parse.
 pub(crate) fn load(dir: &Path) -> Option<Result<Config, String>> {
-    let text = std::fs::read_to_string(path(dir)).ok()?;
+    let text = crate::infra::agent_files::read_text(dir, ".codehead/bench.toml")?;
 
     Some(parse(&text).map_err(|error| format!("{}: {error}", path(dir).display())))
 }
@@ -131,7 +131,8 @@ pub(crate) fn render(config: &Config) -> String {
         let paths: Vec<String> = bench.paths.iter().map(|pattern| quoted(pattern)).collect();
         let _ = write!(
             text,
-            "\n[bench.{name}]\ncmd = {}\nbuild = {}\npaths = [{}]\nmetric = {} # time · memory · size\n",
+            "\n[bench.{}]\ncmd = {}\nbuild = {}\npaths = [{}]\nmetric = {} # time · memory · size\n",
+            key(name),
             quoted(&bench.cmd),
             quoted(&bench.build),
             paths.join(", "),
@@ -144,6 +145,17 @@ pub(crate) fn render(config: &Config) -> String {
     }
 
     text
+}
+
+/// NAME as a TOML key: bare where TOML allows it.
+fn key(name: &str) -> String {
+    let bare = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
+
+    if !name.is_empty() && name.chars().all(bare) {
+        name.to_string()
+    } else {
+        quoted(name)
+    }
 }
 
 fn quoted(text: &str) -> String {

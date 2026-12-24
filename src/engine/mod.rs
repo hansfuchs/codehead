@@ -15,6 +15,7 @@ pub(crate) mod editor_link;
 pub(crate) mod edits;
 pub(crate) mod effects;
 pub(crate) mod endpoints;
+pub(crate) mod gh_rules;
 pub(crate) mod guard;
 pub(crate) mod harness;
 pub(crate) mod harnesses;

@@ -8,11 +8,19 @@ use crate::infra::bus::{Git, Topic};
 impl View {
     /// Reads a changed stash file again and asks the agents of new entries for a name. NOW: read in any case.
     pub(super) fn sync_stash(&mut self, now: bool) -> bool {
-        sync_stash_view(self, now)
+        let kept = self.row_here();
+        let changed = sync_stash_view(self, now);
+
+        if changed {
+            self.back_on_row(kept);
+        }
+
+        changed
     }
 
     /// Merges the view's comment changes into their file, which agents may have written since the view's read.
     pub(super) fn save_comments(&mut self) {
+        let kept = self.row_here();
         let (base, mine) = (
             std::mem::take(&mut self.comment_state.comments_base),
             std::mem::take(&mut self.comment_state.comments),
@@ -27,6 +35,7 @@ impl View {
         self.comment_state.comments_base = merged.clone();
         self.comment_state.comments = merged;
         self.comment_state.comments_at = comments_stamp(&self.id);
+        self.back_on_row(kept);
     }
 
     /// The comments file changed (an agent wrote comments): read it again.
@@ -42,8 +51,11 @@ impl View {
         self.comment_state.comments_base.clone_from(&comments);
 
         if comments != self.comment_state.comments {
+            let kept = self.row_here();
+
             self.comment_state.comments = comments;
             self.layout.built = None;
+            self.back_on_row(kept);
         }
     }
 
@@ -71,7 +83,10 @@ impl View {
             self.layout.built = None;
         }
 
-        poll_view(self) || ledger
+        // all changes stayed open for the text in it (`auto_all`): it closes once the owner is done
+        let late = self.auto_all == AutoAll::Shown && !self.changes.files.is_empty() && auto_all(self);
+
+        poll_view(self) || ledger || late
     }
 
     pub(crate) fn is_reviewed(&self, file: &FileDiff) -> bool {
@@ -121,6 +136,7 @@ fn auto_all(view: &mut View) -> bool {
             view.auto_all = AutoAll::Closed;
             false
         }
+        (AutoAll::Shown, false) if shown && view.peek.as_ref().is_some_and(|peek| peek.typing()) => false,
         (AutoAll::Shown, false) if shown => {
             view.peek = None;
             view.auto_all = AutoAll::Off;
@@ -134,6 +150,11 @@ fn auto_all(view: &mut View) -> bool {
     }
 }
 
+/// A file's diff and where its hunks sit: a commit above it moves the lines, its text stays.
+fn shape(file: &FileDiff) -> (u64, Vec<(u32, u32)>) {
+    (file.hash, file.hunks.iter().map(|hunk| (hunk.old, hunk.new)).collect())
+}
+
 fn apply_read(mut read: Changes, view: &mut View) -> bool {
     if resolve_committed(&mut view.comment_state.comments, &std::mem::take(&mut read.committed)) {
         view.save_comments();
@@ -141,18 +162,19 @@ fn apply_read(mut read: Changes, view: &mut View) -> bool {
     }
 
     // the same diffs in any order give 0 new rows; the git state (staged, ahead, a stopped rebase) still applies
-    let hashes = |files: &[FileDiff]| {
-        let mut sorted: Vec<u64> = files.iter().map(|file| file.hash).collect();
+    let shapes = |files: &[FileDiff]| {
+        let mut sorted: Vec<_> = files.iter().map(shape).collect();
 
         sorted.sort_unstable();
         sorted
     };
 
-    if hashes(&read.files) == hashes(&view.changes.files) && view.error.is_none() {
+    if shapes(&read.files) == shapes(&view.changes.files) && view.error.is_none() {
         let git = (
             &read.base,
             &read.staged,
             &read.stopped,
+            read.merging,
             read.ahead,
             read.behind,
             &read.commits,
@@ -162,16 +184,18 @@ fn apply_read(mut read: Changes, view: &mut View) -> bool {
                 &view.changes.base,
                 &view.changes.staged,
                 &view.changes.stopped,
+                view.changes.merging,
                 view.changes.ahead,
                 view.changes.behind,
                 &view.changes.commits,
             );
 
         if changed {
-            view.layout.built = view
-                .layout
-                .built
-                .filter(|_| read.stopped.is_some() == view.changes.stopped.is_some());
+            // the conflicts row shows both
+            let same = (read.stopped.is_some(), read.merging) == (view.changes.stopped.is_some(), view.changes.merging);
+
+            view.layout.built = view.layout.built.filter(|_| same);
+
             let files = std::mem::take(&mut view.changes.files);
 
             view.changes = Changes { files, ..read };
@@ -202,17 +226,21 @@ fn apply_read(mut read: Changes, view: &mut View) -> bool {
 }
 
 fn retain_selected_files(read: &Changes, view: &mut View) {
-    let kept: HashSet<(&str, u64)> = read.files.iter().map(|file| (file.path.as_str(), file.hash)).collect();
-    let old: HashMap<&str, u64> = view
+    let kept: HashSet<_> = read
+        .files
+        .iter()
+        .map(|file| (file.path.as_str(), shape(file)))
+        .collect();
+    let old: HashMap<_, _> = view
         .changes
         .files
         .iter()
-        .map(|file| (file.path.as_str(), file.hash))
+        .map(|file| (file.path.as_str(), shape(file)))
         .collect();
 
     view.selection_state.sel.retain(|path, _| {
         old.get(path.as_str())
-            .is_some_and(|hash| kept.contains(&(path.as_str(), *hash)))
+            .is_some_and(|shape| kept.contains(&(path.as_str(), shape.clone())))
     });
 }
 
@@ -224,21 +252,25 @@ fn sync_stash_view(view: &mut View, now: bool) -> bool {
 
     view.stash_state.stash_at = at;
     view.stash_state.stash = stash::read(&view.id);
-    let mut asked = false;
 
-    for entry in view
-        .stash_state
-        .stash
-        .iter_mut()
-        .filter(|entry| !entry.asked && entry.name.is_empty())
-    {
-        entry.asked = true;
-        asked = true;
-        view.operation_state.outbox.push(stash::name_ask(entry));
-    }
+    let unnamed = |entry: &stash::Entry| !entry.asked && entry.name.is_empty();
 
-    if asked {
-        stash::write(&view.id, &view.stash_state.stash);
+    if view.stash_state.stash.iter().any(unnamed) {
+        let ask = |entry: &mut stash::Entry| {
+            entry.asked = true;
+            stash::name_ask(entry)
+        };
+
+        let asks = stash::update(&view.id, |all| {
+            Ok(all
+                .iter_mut()
+                .filter(|entry| unnamed(entry))
+                .map(ask)
+                .collect::<Vec<_>>())
+        });
+
+        view.operation_state.outbox.extend(asks.unwrap_or_default());
+        view.stash_state.stash = stash::read(&view.id);
         view.stash_state.stash_at = stash::stamp(&view.id);
     }
 
@@ -362,7 +394,13 @@ fn poll_view(view: &mut View) -> bool {
     }
 
     match result {
-        Ok(read) => apply_read(read, view) | auto_all(view),
+        Ok(read) => {
+            let kept = view.row_here();
+            let changed = apply_read(read, view) | auto_all(view);
+
+            view.back_on_row(kept);
+            changed
+        }
         Err(error) => {
             let changed = view.error.as_deref() != Some(error.as_str());
 

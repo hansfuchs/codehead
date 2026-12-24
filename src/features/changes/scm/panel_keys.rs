@@ -98,9 +98,11 @@ fn delete_panel_row_key(row: Option<&PRow>, view: &mut View) -> Option<Act> {
 
 fn resolve_panel_comment_key(row: Option<&PRow>, view: &mut View) -> Option<Act> {
     if let Some(PRow::Comment(ci)) = row {
+        let at = view.scm.at;
         let act = view.toggle_resolved(*ci);
 
         view.scm.rows = view.panel_rows();
+        view.scm.at = at;
         return Some(act);
     }
 
@@ -270,7 +272,7 @@ fn panel_action_key(key: KeyEvent, last: usize, row: Option<PRow>, view: &mut Vi
         KeyCode::Char('s') => return view.panel_stage(),
         KeyCode::Char('z') => return view.panel_stash(),
         KeyCode::Char('d') | KeyCode::Delete
-            if matches!(row, Some(PRow::Comment(_) | PRow::Stash(_))) && !view.del_armed(true, view.scm.at) =>
+            if matches!(row, Some(PRow::Comment(_) | PRow::Stash(_))) && !view.del_armed(view.row_here()) =>
         {
             return Act::Toast("d again: delete".into());
         }
@@ -279,7 +281,7 @@ fn panel_action_key(key: KeyEvent, last: usize, row: Option<PRow>, view: &mut Vi
                 return act;
             }
         }
-        KeyCode::Char('m') => view.scm.msg_focus = true,
+        KeyCode::Char('m') if view.pr_src.is_none() => view.scm.msg_focus = true,
         KeyCode::Char('y') => return super::super::context_menu::yazi_on(view, view.panel_file()),
         KeyCode::Char('e') => {
             if let Some(act) = open_panel_editor_key(row.as_ref(), view) {

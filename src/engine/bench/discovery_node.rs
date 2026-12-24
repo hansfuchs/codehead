@@ -6,15 +6,15 @@ use serde_json::Value;
 
 use super::discovery::{Candidate, candidate};
 use super::{Bench, Metric};
+use crate::infra::agent_files;
 
 /// Runs per side for a whole framework run.
 const FRAMEWORK_RUNS: u32 = 3;
 
 /// package.json: a script that runs `vitest bench` or is named `bench`; else vitest + a `*.bench.*` file.
 pub(super) fn node_bench(dir: &Path, files: &[String], paths: &[String], found: &mut Vec<Candidate>) {
-    let Some(package) = std::fs::read_to_string(dir.join("package.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    let Some(package) =
+        agent_files::read_text(dir, "package.json").and_then(|text| serde_json::from_str::<Value>(&text).ok())
     else {
         return;
     };
@@ -80,8 +80,8 @@ pub(super) fn k6_scripts(dir: &Path, files: &[String], found: &mut Vec<Candidate
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("js") || extension.eq_ignore_ascii_case("ts"))
         })
         .filter(|path| {
-            std::fs::read_to_string(dir.join(path))
-                .is_ok_and(|text| text.contains("from 'k6") || text.contains("from \"k6"))
+            agent_files::read_text(dir, path)
+                .is_some_and(|text| text.contains("from 'k6") || text.contains("from \"k6"))
         });
 
     for path in scripts.take(5) {

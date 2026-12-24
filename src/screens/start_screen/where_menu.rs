@@ -78,6 +78,8 @@ impl App {
         self.repository.where_menu = None;
         self.repository.repo_pick = None;
         self.compose.target = None;
+        self.cfg.branch = None;
+        self.draft_selection.place_wanted = None;
         self.repository.where_i = i;
     }
 
@@ -305,7 +307,7 @@ pub(super) fn delete_from_query(key: KeyEvent, current: &str, query: &mut Option
     }
 }
 
-fn filter_where_menu(app: &mut App, query: String) {
+pub(super) fn filter_where_menu(app: &mut App, query: String) {
     let rows = app.where_rows(&query);
     let cursor = if query.is_empty() {
         rows.iter().position(|&i| i == app.repository.where_i)

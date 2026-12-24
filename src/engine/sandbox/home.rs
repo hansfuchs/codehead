@@ -124,13 +124,14 @@ pub(super) fn claude_scripts(settings: &Path, home: &Path) -> Vec<PathBuf> {
     // every path word: the program, or the script a shell runs (`bash ~/.claude/x.sh`)
     commands
         .flat_map(str::split_whitespace)
-        .map(|word| word.trim_matches(['"', '\'']))
-        .map(
-            |word| match word.strip_prefix("~/").or_else(|| word.strip_prefix("$HOME/")) {
-                Some(rest) => home.join(rest),
-                None => PathBuf::from(word),
-            },
-        )
+        // `"$HOME"/x`: the quotes are the shell's
+        .map(|word| word.replace(['"', '\''], ""))
+        .map(|word| {
+            ["~/", "$HOME/", "${HOME}/"]
+                .iter()
+                .find_map(|prefix| word.strip_prefix(prefix))
+                .map_or_else(|| PathBuf::from(&word), |rest| home.join(rest))
+        })
         .filter(|path| path.is_absolute() && path.is_file())
         // a script in a dir of its own in `~/.claude` (`hud/index.js`): its dir, for the modules it imports
         .map(|path| match path.parent() {

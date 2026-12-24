@@ -149,3 +149,10 @@ fn other_agents_and_a_long_list_of_files_are_in_the_open_part() {
 
     assert!(open.contains("old/19.rs") && open.contains("show less"), "{open}");
 }
+
+#[test]
+fn a_symbol_is_its_name_not_a_keyword() {
+    assert_eq!(super::name_of("pub const fn foo() {").as_deref(), Some("foo"));
+    assert_eq!(super::name_of("let mut x = 1;").as_deref(), Some("x"));
+    assert_eq!(super::name_of("enum class Color {").as_deref(), Some("Color"));
+}

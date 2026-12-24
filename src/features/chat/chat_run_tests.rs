@@ -34,3 +34,37 @@ fn calls_side_by_side_count_once() {
 
     assert_eq!(run.millis(20_000), 7_000, "a running one counts until now");
 }
+
+/// 0 effects logged: the row's diff follows its calls, also after a draw between them.
+#[test]
+fn the_diff_of_a_row_follows_its_calls() {
+    let edit = |id: &str, new: &str| {
+        Call::new(
+            id,
+            "Edit",
+            &serde_json::json!({"file_path": "a.rs", "old_string": "x", "new_string": new}),
+            1,
+        )
+    };
+
+    let mut run = Run::new(
+        "ada",
+        1,
+        crate::domain::outcome::class("Edit", &serde_json::json!({"file_path": "a.rs"})),
+        1,
+    );
+    let added = |run: &Run| run.patch("").iter().flat_map(|file| &file.hunks).count();
+
+    run.push(edit("1", "one"));
+
+    assert_eq!(added(&run), 1);
+
+    run.push(edit("2", "two"));
+
+    assert_eq!(added(&run), 2);
+
+    run.calls[1].finish(false, "no match", 2);
+    run.ended(2);
+
+    assert_eq!(added(&run), 1);
+}

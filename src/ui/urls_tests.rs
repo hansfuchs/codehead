@@ -40,3 +40,26 @@ fn a_url_in_text_in_parens_and_cut_over_rows() {
 
     assert_eq!(at(&short, Position { x: 8, y: 0 }).as_deref(), Some("https://x.dev"));
 }
+
+/// A URL that ends before the row's edge was never cut: the next row is other text.
+#[test]
+fn a_short_row_ends_its_url() {
+    let screen = buf(&[
+        "PR: https://github.com/a/b/pull/12",
+        "src/main.rs changed",
+        "a much longer row that shows how wide it is",
+    ]);
+
+    assert_eq!(
+        at(&screen, Position { x: 10, y: 0 }).as_deref(),
+        Some("https://github.com/a/b/pull/12")
+    );
+    assert_eq!(at(&screen, Position { x: 2, y: 1 }), None);
+}
+
+#[test]
+fn a_bracket_of_the_url_stays() {
+    assert_eq!(trimmed("https://x.org/Foo_(bar)"), "https://x.org/Foo_(bar)");
+    assert_eq!(trimmed("https://x.org/Foo_(bar))."), "https://x.org/Foo_(bar)");
+    assert_eq!(trimmed("https://x.org/a)!"), "https://x.org/a");
+}

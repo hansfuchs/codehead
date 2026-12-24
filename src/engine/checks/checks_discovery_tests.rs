@@ -118,3 +118,22 @@ fn bare_fmt_recipe_never_counts_as_a_check() {
     assert_eq!(config.format, "");
     assert_eq!(config.lint, "just lint");
 }
+
+#[test]
+fn ci_commands_are_whole_words_that_run_outside_ci() {
+    let dir = repo(
+        "ci",
+        &[
+            (
+                ".github/workflows/ci.yml",
+                "steps:\n  - run: echo latest\n  - run: pytest ${{ matrix.args }}\n  - run: pytest -q\n",
+            ),
+            (
+                ".gitlab-ci.yml",
+                "stages:\n  - test\nunit:\n  script:\n    - go test ./...\n  only:\n    - test branches\n",
+            ),
+        ],
+    );
+
+    assert_eq!(commands(&discover(&dir), Kind::Test), ["pytest -q", "go test ./..."]);
+}

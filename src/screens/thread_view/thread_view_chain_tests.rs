@@ -55,6 +55,14 @@ fn the_bar_shows_the_chain_and_brackets_walk_it() {
 
     assert!(ended && matches!(&view.exit, Exit::Open { id, .. } if *id == root.id));
 
+    // a branch is 0 later thread and 0 earlier one
+    let last = saved("stacks: merge", Some(&next), HANDOFF, 4);
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut last_view = View::new(&last.id, Path::new("/tmp"), &last.title, tx);
+    let bar = row0_at(&mut last_view, 160);
+
+    assert!(bar.contains("↑ 2 earlier · ⑂ 1 branch"), "{bar}");
+
     // a typed prompt keeps the brackets
     view.prompt.input.insert("see ");
     view.key(KeyEvent::new(KeyCode::Char('['), KeyModifiers::NONE));

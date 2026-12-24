@@ -8,21 +8,10 @@ use crate::domain::naming::counted;
 
 /// What an archive would delete or leave unmerged (empty: 0 risk). Err: it must not run, another thread is inside.
 pub(crate) fn of(thread: &store::Thread) -> Result<Vec<String>, String> {
-    let prs = landed::prs_of(&thread.id);
-    let others = super::extra_worktrees::open_dirs_of_others(thread);
     let mut lines = Vec::new();
 
     for (dir, label) in dropped(thread) {
-        let nested = super::extra_worktrees::nested_worktrees(&dir);
-        if let Some(shared) = nested.iter().find(|path| others.contains(path)) {
-            return Err(format!("{}: another open thread works in it", name(shared)));
-        }
-
-        for path in &nested {
-            lines.extend(nested_worktree(path, &prs).map(|line| format!("worktree {}: {line}", name(path))));
-        }
-
-        let risks = checkout(&dir, &nested, &prs);
+        let risks = of_dir(&thread.id, &dir, true)?;
 
         lines.extend(risks.into_iter().map(|line| match &label {
             Some(label) => format!("worktree {label}: {line}"),
@@ -33,17 +22,69 @@ pub(crate) fn of(thread: &store::Thread) -> Result<Vec<String>, String> {
     Ok(lines)
 }
 
+/// What a delete of thread ID loses for good. Its branch with unpushed commits stays: no risk.
+pub(crate) fn delete_risks(id: &str) -> Result<Vec<String>, String> {
+    let thread = store::load(id).ok_or_else(|| format!("no thread {id}"))?;
+
+    let mut lines = match own(&thread) {
+        Some(dir) => of_dir(id, &dir, false)?,
+        None => Vec::new(),
+    };
+
+    let stashed = crate::domain::changes::stash::read(id).len();
+
+    if stashed > 0 {
+        lines.push(format!("stash of the changes view: {}", counted(stashed, "entry")));
+    }
+
+    Ok(lines)
+}
+
+/// What a delete of worktree DIR, of 0 threads, loses for good.
+pub(crate) fn dir_delete_risks(dir: &Path) -> Result<Vec<String>, String> {
+    of_dir("", dir, false)
+}
+
+/// The risks of worktree DIR of thread ID, those of the worktrees in it first. BRANCH: its own branch goes too.
+fn of_dir(id: &str, dir: &Path, branch: bool) -> Result<Vec<String>, String> {
+    let prs = landed::prs_of(id);
+    let others = super::extra_worktrees::open_dirs_of_others(id);
+    let nested = super::extra_worktrees::nested_worktrees(dir);
+    if let Some(shared) = nested.iter().find(|path| others.contains(path)) {
+        return Err(format!("{}: another open thread works in it", name(shared)));
+    }
+
+    let mut lines: Vec<String> = nested
+        .iter()
+        .filter_map(|path| nested_worktree(path, &prs).map(|line| format!("worktree {}: {line}", name(path))))
+        .collect();
+
+    if branch {
+        lines.extend(unmerged(dir, &prs));
+    }
+
+    lines.extend(submodules(dir));
+    lines.extend(nested_repos(dir, &nested));
+    lines.extend(ignored_files(dir));
+
+    Ok(lines)
+}
+
+/// THREAD's own linked worktree; None: another open thread works in it too, so it stays.
+fn own(thread: &store::Thread) -> Option<PathBuf> {
+    let dir = Path::new(thread.worktree.as_deref()?);
+    if !dir.is_dir() || !super::linked_worktree(dir) || super::in_use(dir, &thread.id) {
+        return None;
+    }
+
+    std::fs::canonicalize(dir).ok()
+}
+
 /// The checkouts an archive drops: its linked worktree (label None) and extra ones 0 other open thread works in.
 fn dropped(thread: &store::Thread) -> Vec<(PathBuf, Option<String>)> {
-    let own = thread
-        .worktree
-        .as_deref()
-        .map(Path::new)
-        .filter(|dir| dir.is_dir() && super::linked_worktree(dir))
-        .and_then(|dir| std::fs::canonicalize(dir).ok())
-        .map(|dir| (dir, None));
-
-    own.into_iter()
+    own(thread)
+        .map(|dir| (dir, None))
+        .into_iter()
         .chain(
             super::extra_worktrees::extras(thread)
                 .into_iter()
@@ -56,16 +97,6 @@ fn dropped(thread: &store::Thread) -> Vec<(PathBuf, Option<String>)> {
 fn name(path: &Path) -> String {
     path.file_name()
         .map_or_default(|name| name.to_string_lossy().into_owned())
-}
-
-/// The risks of checkout DIR (NESTED: its nested worktrees, `of` reads them).
-fn checkout(dir: &Path, nested: &[PathBuf], prs: &[PrSeen]) -> Vec<String> {
-    let mut lines: Vec<String> = unmerged(dir, prs).into_iter().collect();
-
-    lines.extend(submodules(dir));
-    lines.extend(nested_repos(dir, nested));
-    lines.extend(ignored_files(dir));
-    lines
 }
 
 /// The branch of DIR, its commits not in the base: 0 remote, no PR, an open PR.
@@ -124,7 +155,12 @@ fn submodules(dir: &Path) -> Vec<String> {
         .1
         .lines()
         .filter(|line| !line.starts_with('-'))
-        .filter_map(|line| line.get(1..)?.split_whitespace().nth(1))
+        .filter_map(|line| {
+            // ` <hash> <path> (<describe>)`: a path may hold spaces
+            let (_, path) = line.get(1..)?.split_once(' ')?;
+
+            Some(path.rsplit_once(" (").map_or(path, |(path, _)| path))
+        })
         .filter_map(|path| {
             let line = work(&dir.join(path), &["HEAD", "--branches", "--not", "--remotes"])?;
 
@@ -174,7 +210,7 @@ fn nested_repos(dir: &Path, nested: &[PathBuf]) -> Vec<String> {
         .collect()
 }
 
-/// Ignored files of DIR, as 0 stash keeps them; without build output, main checkout copies and OS / editor files.
+/// Ignored files of DIR, as 0 stash keeps them; without build output, copies of the main checkout and OS / editor files.
 fn ignored_files(dir: &Path) -> Option<String> {
     let main = repo_of(dir);
     let listed = git(
@@ -192,7 +228,7 @@ fn ignored_files(dir: &Path) -> Option<String> {
 
     let files: Vec<&str> = listed
         .split('\0')
-        .filter(|entry| !entry.is_empty() && !entry.ends_with('/'))
+        .filter(|entry| !entry.is_empty() && !made_again(dir, entry))
         .filter(|entry| !entry.ends_with(".DS_Store") && !crate::infra::stray_paths::transient(entry))
         .filter(|entry| {
             !main
@@ -213,6 +249,43 @@ fn ignored_files(dir: &Path) -> Option<String> {
             shown.join(", ")
         )),
     }
+}
+
+/// Ignored dirs a build or a package manager makes again.
+const BUILD_DIRS: [&str; 26] = [
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    "out",
+    "coverage",
+    "vendor",
+    "venv",
+    ".venv",
+    "__pycache__",
+    ".cache",
+    ".next",
+    ".nuxt",
+    ".svelte-kit",
+    ".turbo",
+    ".parcel-cache",
+    ".gradle",
+    ".tox",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".direnv",
+    ".dart_tool",
+    "Pods",
+    "DerivedData",
+    "_build",
+];
+
+/// ENTRY (ignored, in DIR) is a dir a tool makes again, or a nested repo (`nested_repos` reads it).
+fn made_again(dir: &Path, entry: &str) -> bool {
+    entry.strip_suffix('/').is_some_and(|path| {
+        BUILD_DIRS.contains(&path.rsplit('/').next().unwrap_or(path)) || dir.join(path).join(".git").exists()
+    })
 }
 
 /// The largest file `same_file` compares: a larger one counts as changed.

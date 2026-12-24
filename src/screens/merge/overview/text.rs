@@ -21,7 +21,7 @@ pub(super) fn text_rows(
             let links = row
                 .links
                 .into_iter()
-                .map(|(from, to, url)| (from, to, Target::Link(url)));
+                .map(|(from, to, url)| (from, to, link_target(url)));
             let copies = row
                 .copies
                 .into_iter()
@@ -34,3 +34,23 @@ pub(super) fn text_rows(
         })
         .collect()
 }
+
+/// A web link opens; the path of a file in this checkout is copied.
+fn link_target(url: String) -> Target {
+    let Some(file) = url.strip_prefix("file://") else {
+        return Target::Link(url);
+    };
+
+    let here = std::env::current_dir().unwrap_or_default();
+    let (path, line) = file
+        .split_once("#L")
+        .map_or((file, None), |(path, line)| (path, Some(line)));
+    let path = std::path::Path::new(path);
+    let path = path.strip_prefix(&here).unwrap_or(path).display();
+
+    Target::Copy(line.map_or_else(|| path.to_string(), |line| format!("{path}:{line}")))
+}
+
+#[cfg(test)]
+#[path = "merge_overview_text_tests.rs"]
+mod tests;

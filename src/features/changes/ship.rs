@@ -1,6 +1,6 @@
 use super::{
-    Act, Modal, Op, PUSH_RUNS, Ship, ShipRow, Then, View, base_branch, ci_fix_message, git, pr_desc_task,
-    pr_rebase_task, pr_task, ship_task, stash,
+    Act, Modal, Op, PUSH_RUNS, Ship, ShipRow, Then, View, base_branch, ci_fix_message, pr_desc_task, pr_rebase_task,
+    pr_task, ship_task, stash,
 };
 use crate::domain::changes::with_evidence;
 
@@ -32,6 +32,8 @@ fn rebase_ship_rows(
     changes: &super::Changes,
 ) -> Option<Vec<ShipRow>> {
     if let Some(files) = &changes.stopped {
+        let step = changes.stopped_step();
+
         return Some(vec![
             row(
                 Ship::Resolve,
@@ -41,13 +43,13 @@ fn rebase_ship_rows(
             ),
             row(
                 Ship::Continue,
-                "continue the rebase".into(),
-                "git rebase --continue".into(),
+                format!("continue the {step}"),
+                format!("git {step} --continue"),
                 true,
             ),
             row(
                 Ship::Abort,
-                "abort the rebase".into(),
+                format!("abort the {step}"),
                 "the branch as before".into(),
                 true,
             ),
@@ -224,12 +226,18 @@ fn ship_agentpr(view: &mut View, draft: bool) -> Act {
 }
 
 fn ship_resolve(view: &mut View) -> Act {
-    let conflicts = view.changes.stopped.clone().unwrap_or_default();
+    let conflicts = view.changes.stopped.clone().unwrap_or_default().join(", ");
+    let step = view.changes.stopped_step();
+
+    // a merge can be of any branch: only a rebase is on the base
+    let what = if view.changes.merging {
+        "merge".to_string()
+    } else {
+        format!("rebase on {}", view.changes.base)
+    };
 
     Act::Task(format!(
-        "The rebase on {} stopped with conflicts in: {}. Resolve each conflict (keep the intent of both sides), `git add` the files, then run `git -c core.editor=true rebase --continue`. Repeat until the rebase is done; report what you decided per conflict.",
-        view.changes.base,
-        conflicts.join(", ")
+        "The {what} stopped with conflicts in: {conflicts}. Resolve each conflict (keep the intent of both sides), `git add` the files, then run `git -c core.editor=true {step} --continue`. Repeat until the {step} is done; report what you decided per conflict."
     ))
 }
 
@@ -240,15 +248,7 @@ fn checkout_branch(view: &View) -> Result<String, String> {
         return Ok(branch.clone());
     }
 
-    let branch = git(&view.dir, &["rev-parse", "--abbrev-ref", "HEAD"])
-        .map_err(|error| format!("branch: {error}"))?
-        .trim()
-        .to_string();
-    if branch.is_empty() || branch == "HEAD" {
-        return Err("detached HEAD: check out a branch first".into());
-    }
-
-    Ok(branch)
+    crate::domain::changes::branch(&view.dir).ok_or_else(|| "detached HEAD: check out a branch first".into())
 }
 
 /// Step STEP of the ship section, behind the ship gate.
@@ -297,9 +297,14 @@ fn confirm_view(view: &mut View, yes: bool) -> Act {
     match then {
         Then::Uncommit(picks, head) => return view.start_uncommit(picks, head),
         Then::PushTo(oid) => {
-            view.scm.commit_picks.clear();
-            view.pull_request.pr_at = None;
-            return view.start_op(Op::PushTo(oid));
+            let (started, act) = view.try_op(Op::PushTo(oid));
+
+            if started {
+                view.scm.commit_picks.clear();
+                view.pull_request.pr_at = None;
+            }
+
+            return act;
         }
         Then::Override(step, items, tree) => {
             crate::engine::checks::add_override(&view.id, &items, &tree);
@@ -308,23 +313,21 @@ fn confirm_view(view: &mut View, yes: bool) -> Act {
         _ => {}
     }
 
+    let kept = view.row_here();
+    let removed = stash::remove(&view.id, |id| match &then {
+        Then::DropStash(dropped) => id == dropped,
+        Then::ClearStash => true,
+        Then::Uncommit(..) | Then::PushTo(_) | Then::Override(..) => false,
+    });
+
     view.stash_state.stash = stash::read(&view.id);
-    let before = view.stash_state.stash.len();
-
-    match then {
-        Then::DropStash(id) => view.stash_state.stash.retain(|entry| entry.id != id),
-        Then::ClearStash => view.stash_state.stash.clear(),
-        Then::Uncommit(..) | Then::PushTo(_) | Then::Override(..) => {}
-    }
-
-    stash::write(&view.id, &view.stash_state.stash);
     view.stash_state.stash_at = stash::stamp(&view.id);
+    view.back_on_row(kept);
 
-    Act::Toast(format!(
-        "stash: {} removed · {} left",
-        before - view.stash_state.stash.len(),
-        view.stash_state.stash.len()
-    ))
+    Act::Toast(match removed {
+        Ok((gone, left)) => format!("stash: {gone} removed · {left} left"),
+        Err(error) => error,
+    })
 }
 
 fn ship_rows_view(view: &View) -> Vec<ShipRow> {

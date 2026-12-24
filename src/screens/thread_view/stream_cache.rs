@@ -81,15 +81,14 @@ fn append_live_text(view: &mut View) {
 
 /// Sent messages the log does not show yet, drawn as the log's copy will be (0 jump when it comes).
 fn append_pending(view: &mut View) {
-    let now = crate::engine::now_ms();
     let to = view.recipients();
 
-    for (text, sent, _) in &view.prompt.pending {
+    for sent in &view.prompt.pending {
         view.thread.items.push(chat::Item::Prompt {
             from: "owner".into(),
             to: to.clone(),
-            text: text.clone(),
-            ts: now.saturating_sub(sent.elapsed().as_millis() as u64),
+            text: sent.text.clone(),
+            ts: sent.sent,
         });
     }
 }
@@ -102,9 +101,15 @@ fn apply_message_jump(view: &mut View, height: usize) {
     // exact (a search hit), else the 1st message at / after it (a notification's event)
     let items = &view.thread.items;
 
-    let at = items
-        .iter()
-        .position(|item| item_ts(item) == Some(ts))
+    let exact = items.iter().position(|item| item_ts(item) == Some(ts));
+
+    // the log's head is on its way: the message can be in it
+    if exact.is_none() && view.early.is_some() {
+        view.stream.jump = Some(ts);
+        return;
+    }
+
+    let at = exact
         .or_else(|| items.iter().position(|item| item_ts(item).is_some_and(|at| at >= ts)))
         .or_else(|| items.len().checked_sub(1));
 

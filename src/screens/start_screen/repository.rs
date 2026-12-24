@@ -1,6 +1,14 @@
 use super::{App, Choices, KeyEvent, Path, PathBuf, Target, Where, quick_choices, slug, threads, tilde, where_choices};
 
 impl App {
+    /// The checkout that BRANCH had at the last read is still on disk (or it had none).
+    fn checkout_exists(&self, branch: &str) -> Result<(), String> {
+        match self.repository.checkouts.get(branch) {
+            Some(dir) if !Path::new(dir).exists() => Err(format!("{dir} is gone: pick where the thread works again")),
+            _ => Ok(()),
+        }
+    }
+
     pub(super) fn target(&self) -> Result<Target, String> {
         if let Some(target) = &self.compose.target {
             return Ok(target.clone());
@@ -28,6 +36,8 @@ impl App {
         }
 
         if let Where::Branch(branch) = choice {
+            self.checkout_exists(&branch)?;
+
             let (switch, _) = self.checkout_box();
             let (stash, _) = self.stash_box();
 
@@ -108,6 +118,11 @@ impl App {
 
         self.repository.repo_pick = None;
         self.compose.target = None;
+
+        // `-b` and the picked issue belong to the repo before
+        self.cfg.branch = None;
+        self.issues.pick = None;
+
         let start = self.repository.start_cwd.starts_with(&entry.path)
             && threads::repo_root(&self.repository.start_cwd).as_ref() == Some(&root);
 
@@ -148,12 +163,31 @@ impl App {
             .file_name()
             .map_or_default(|name| name.to_string_lossy().into_owned());
 
+        let branch = self.cfg.branch.clone();
+
         self.set_repo(crate::screens::start_screen::repo_pick::Entry {
             name,
             path: root,
             git: true,
             clone: None,
         });
+        self.cfg.branch = branch;
+    }
+
+    /// Reads the repo's branches and checkouts again: git may have changed them since.
+    pub(super) fn read_where(&mut self) {
+        let Some(repo) = self.cfg.repo.clone() else { return };
+
+        if cfg!(test) || self.clone_first().is_some() {
+            return;
+        }
+
+        let cwd = self.cfg.cwd.clone();
+
+        self.repository.where_reads.forget(&repo);
+        self.repository
+            .where_reads
+            .request(repo.clone(), move || where_choices(&repo, &cwd));
     }
 
     /// Keys of the open repo picker.
@@ -196,11 +230,7 @@ fn apply_repository_choices(
         where_choices(root, cwd)
     } else {
         // the branches: from the background read (`tick`)
-        let (repo_dir, cwd_dir) = (root.to_path_buf(), cwd.to_path_buf());
-
-        app.repository
-            .where_reads
-            .request(root.to_path_buf(), move || where_choices(&repo_dir, &cwd_dir));
+        app.read_where();
         quick_choices(root, cwd)
     };
 

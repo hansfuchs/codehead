@@ -15,6 +15,8 @@ impl App {
         self.issues.menu = None;
         self.sequence_selection.sequence_menu = None;
         self.repository.repo_pick = None;
+        self.draft_selection.drafts_menu = None;
+        self.task_access.panel = None;
 
         self.drop_unsaved_question();
 
@@ -61,6 +63,12 @@ impl App {
 
         if tab == Tab::Settings && self.settings.is_none() {
             self.settings = Some(crate::features::settings::Settings::new(self.settings_path.clone()));
+        }
+
+        if tab == Tab::Settings
+            && let Some(settings) = &mut self.settings
+        {
+            settings.revisit();
         }
 
         self.tab = tab;

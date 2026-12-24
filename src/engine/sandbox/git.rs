@@ -2,16 +2,77 @@
 
 use std::path::{Path, PathBuf};
 
-/// The config and hooks of each submodule's git dir in the git dir DIR (`modules/<name>`).
-pub(super) fn submodule_guards(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(dir.join("modules")) else {
-        return Vec::new();
-    };
+use crate::infra::agent_files::write_inside;
 
-    entries
-        .flatten()
-        .flat_map(|entry| ["config", "hooks"].map(|name| entry.path().join(name)))
+/// The config, hooks and `commondir` of each submodule's git dir in the git dir DIR.
+// shortcut: submodules there at the start only, re-guard after an approved `git submodule add` once agents add them often
+pub(super) fn submodule_guards(dir: &Path) -> Vec<PathBuf> {
+    submodules(dir)
+        .iter()
+        .flat_map(|module| ["config", "hooks", "commondir"].map(|name| module.join(name)))
         .collect()
+}
+
+/// The git dirs below `modules/` of DIR: a name with a `/` lies deeper, a submodule's own submodules too.
+fn submodules(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut open = vec![dir.join("modules")];
+
+    while let Some(at) = open.pop() {
+        let (repos, folders): (Vec<PathBuf>, Vec<PathBuf>) = std::fs::read_dir(at)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|entry| entry.path())
+            .partition(|path| path.join("HEAD").is_file());
+
+        open.extend(folders);
+        open.extend(repos.iter().map(|repo| repo.join("modules")));
+        found.extend(repos);
+    }
+
+    found
+}
+
+/// The `.git` file CHECKOUT finds names a git dir that points back: an agent's file could name any repo's.
+fn honest(checkout: &Path) -> bool {
+    let Some(marker) = checkout
+        .ancestors()
+        .map(|dir| dir.join(".git"))
+        .find(|marker| marker.exists())
+    else {
+        return true;
+    };
+    if marker.is_dir() {
+        return true;
+    }
+
+    let Some(git_dir) = pointed(&marker) else { return false };
+
+    super::worktrees::checkout_of(&git_dir).is_some() || submodule_of(&git_dir, &marker)
+}
+
+/// The git dir the `.git` file MARKER names.
+pub(super) fn pointed(marker: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(marker).ok()?;
+    let named = text.trim().strip_prefix("gitdir:")?.trim();
+
+    marker.parent()?.join(named).canonicalize().ok()
+}
+
+/// `GIT_DIR` is a submodule's whose `core.worktree` is the dir of MARKER.
+fn submodule_of(git_dir: &Path, marker: &Path) -> bool {
+    let config = git_dir.join("config").display().to_string();
+    let named = crate::infra::git::line(git_dir, &["config", "--file", &config, "core.worktree"]);
+    let named = named.and_then(|named| git_dir.join(named).canonicalize().ok());
+
+    named.is_some() && named == marker.parent().and_then(|dir| dir.canonicalize().ok())
+}
+
+/// The main checkout of the repo that holds DIR. None: 0 repo, or DIR's `.git` file is a forged one.
+pub(super) fn repo_root(dir: &Path) -> Option<PathBuf> {
+    honest(dir).then(|| crate::domain::threads::repo_root(dir)).flatten()
 }
 
 /// Read only: a hook runs at the owner's next git call, outside the sandbox.
@@ -26,6 +87,10 @@ pub(super) fn git_guard(dir: &Path) -> Vec<PathBuf> {
 
 /// The git dirs of the checkout DIR: the shared one and its own (a worktree's).
 pub(crate) fn git_dirs(dir: &Path) -> Vec<PathBuf> {
+    if !honest(dir) {
+        return Vec::new();
+    }
+
     let out = crate::infra::git::stdout(
         dir,
         &[
@@ -52,7 +117,13 @@ pub(super) fn ensure_guarded(dirs: &[PathBuf], checkouts: &[PathBuf]) {
         let hooks = checkouts
             .iter()
             .map(|checkout| crate::infra::branch_pin::repo_hooks(checkout, dir));
-        let _ = std::fs::write(dir.join("commondir"), ".\n");
+        let _ = write_inside(dir, "commondir", b".\n");
+
+        // a missing `commondir` or hooks dir: the agent could make one
+        for module in submodules(dir) {
+            let _ = write_inside(&module, "commondir", b".\n");
+            let _ = std::fs::create_dir_all(module.join("hooks"));
+        }
 
         let remotes = dir.join(crate::engine::lefthook_remotes::DIR);
 
@@ -64,21 +135,20 @@ pub(super) fn ensure_guarded(dirs: &[PathBuf], checkouts: &[PathBuf]) {
         }
 
         // an empty file: git reads it as 0 packed refs
-        for file in [ALTERNATES, "packed-refs"]
-            .map(|name| dir.join(name))
-            .into_iter()
-            .filter(|file| !file.exists())
-        {
-            let _ = std::fs::write(file, "");
+        for name in [ALTERNATES, "packed-refs"] {
+            make_empty(dir, name);
         }
     }
 
     for dir in dirs {
-        let worktree_config = dir.join("config.worktree");
+        make_empty(dir, "config.worktree");
+    }
+}
 
-        if !worktree_config.exists() {
-            let _ = std::fs::write(worktree_config, "");
-        }
+/// The file NAME in the git dir DIR, once 0 such file is there. A dangling link goes: a write would follow it.
+fn make_empty(dir: &Path, name: &str) {
+    if !dir.join(name).exists() {
+        let _ = write_inside(dir, name, b"");
     }
 }
 

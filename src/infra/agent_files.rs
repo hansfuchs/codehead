@@ -30,8 +30,14 @@ pub(crate) fn inside(root: &Path, rel: &str) -> Option<PathBuf> {
 /// Max. bytes `read_regular` reads: a link to `/dev/zero` or a huge file never fills memory.
 const READ_MAX: u64 = 16 * 1024 * 1024;
 
-/// The bytes of REL in ROOT, at most `READ_MAX`. None: not a regular file inside ROOT (a symlink, a FIFO).
+/// The bytes of REL in ROOT. None: not a regular file inside ROOT (a symlink, a FIFO), or over `READ_MAX`:
+/// half a file written back somewhere loses the rest.
 pub(crate) fn read_regular(root: &Path, rel: &str) -> Option<Vec<u8>> {
+    read_capped(root, rel, READ_MAX + 1).filter(|bytes| bytes.len() as u64 <= READ_MAX)
+}
+
+/// The first `READ_MAX` bytes of REL in ROOT, for a scan or a hash. None: like `read_regular`.
+pub(crate) fn read_head(root: &Path, rel: &str) -> Option<Vec<u8>> {
     read_capped(root, rel, READ_MAX)
 }
 

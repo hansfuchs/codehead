@@ -83,7 +83,17 @@ pub(crate) fn digest(output: &str) -> String {
         .collect::<Vec<_>>()
         .join("\n");
 
-    text.chars().take(DIGEST_MAX).collect()
+    let count = text.chars().count();
+    if count <= DIGEST_MAX {
+        return text;
+    }
+
+    // both ends: the 1st failures and the result
+    let half = DIGEST_MAX / 2 - 2;
+    let head: String = text.chars().take(half).collect();
+    let tail: String = text.chars().skip(count - half).collect();
+
+    format!("{head}\n…\n{tail}")
 }
 
 /// The thread's why since SINCE (unix ms): the owner's messages and the agents' `change:` lines.
@@ -138,7 +148,7 @@ pub(crate) fn prepare(dir: &Path, id: &str, scope: Scope) -> Result<Prepared, St
     let end = match &prepared {
         Ok(Prepared::Message { message, .. }) => End::Drafted(message.clone()),
         Ok(Prepared::Committed { others }) => End::Committed(*others),
-        Ok(Prepared::Failed { .. }) => End::CheckFailed,
+        Ok(Prepared::Failed { command, digest }) => End::CheckFailed(failure_message(command, digest)),
         Err(error) => End::Broke(error.clone()),
     };
 
@@ -198,7 +208,10 @@ fn stage_split(dir: &Path, id: &str, since: u64, scope: Scope) -> Result<(usize,
             args.extend(excludes.iter().map(String::as_str));
         }
 
-        crate::domain::changes::git(dir, &args)?;
+        // `:/` and `:(exclude)` are patterns: past `changes::git`, where each path is literal
+        let args = [crate::domain::changes::hooks_off(), &args].concat();
+
+        crate::infra::git::run(dir, &args, None, None)?;
         return Ok((0, 1));
     };
     let Some((own, others)) = groups.split_last() else {

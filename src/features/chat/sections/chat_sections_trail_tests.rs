@@ -52,3 +52,30 @@ fn a_long_trail_is_cut() {
 
     assert!(scene.text().lines().count() < 30, "{}", scene.text());
 }
+
+#[test]
+fn a_failed_look_says_why() {
+    let mut scene = Scene::new();
+
+    scene.tool("Grep", json!({"pattern": "one"}), "Found 2 files\nsrc/a.rs\nsrc/b.rs");
+    let id = scene.start("Read", json!({"file_path": "src/big.rs"}));
+
+    scene.end(&id, false, "EACCES: permission denied, open 'src/big.rs'");
+    let id = scene.start("Read", json!({"file_path": "src/gone.rs"}));
+
+    scene.end(&id, false, "File does not exist.");
+    scene.toggle(0);
+
+    let text = scene.text();
+
+    let row = |name: &str| {
+        text.lines()
+            .find(|row| row.contains(name))
+            .unwrap_or_default()
+            .to_string()
+    };
+
+    assert!(text.contains("2 hits"), "0 hit for the header: {text}");
+    assert!(row("big.rs").contains("permission denied"), "{text}");
+    assert!(row("gone.rs").contains("not found"), "{text}");
+}

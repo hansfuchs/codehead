@@ -170,7 +170,7 @@ impl View {
     }
 
     /// The handoff document before the text typed meanwhile.
-    fn take_handoff_draft(&mut self) {
+    pub(super) fn take_handoff_draft(&mut self) {
         let Some(draft) = crate::domain::handoff::take_draft(&self.id) else {
             return;
         };

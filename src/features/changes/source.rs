@@ -94,22 +94,16 @@ pub(super) fn load_pr(src: &PrSrc) -> Result<Changes, String> {
 
 /// The diff of COMMIT of DIR (against its 1st parent; a root commit: all new) as changes.
 pub(super) fn load_commit(dir: &Path, commit: &commits::Commit) -> Result<Changes, String> {
-    let text = git(
-        dir,
-        &[
-            "show",
-            "--format=",
-            "--diff-merges=first-parent",
-            "-M",
-            "--no-color",
-            "--no-ext-diff",
-            "-U3",
-            &commit.oid,
-        ],
-    )?;
+    let mut args = vec!["show", "--format=", "--diff-merges=first-parent", "-M", "-U3"];
+
+    args.extend(crate::infra::git::OWN_DIFF);
+    args.push(&commit.oid);
+
+    let text = git(dir, &args)?;
     let mut files = parse(&text);
 
     order(&mut files);
+
     Ok(Changes {
         base: format!("{}^", commit.short),
         rev: commit.oid.clone(),

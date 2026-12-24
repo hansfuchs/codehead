@@ -45,3 +45,26 @@ fn a_box_behind_a_gateway_comes_with_its_ssh_options() {
             .any(|pair| pair[0] == "-o" && pair[1] == "ProxyCommand=gw %h")
     );
 }
+
+/// A helper that keeps the pipes open: the answer comes with the script's end, not the helper's.
+#[test]
+fn a_helper_left_behind_does_not_hold_the_answer() {
+    let dir = crate::infra::fixture::temp_dir("provider-helper");
+    let path = dir.join("box");
+
+    std::fs::write(
+        &path,
+        "#!/bin/sh\nsleep 30 &\necho me@box\n[ $OP = spawn ] || { echo no >&2; exit 3; }\n",
+    )
+    .unwrap();
+
+    std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+
+    let started = std::time::Instant::now();
+    let run = |op| super::run_script(&path, "box", op, &Job::default());
+    let (spawned, deleted) = (run(Op::Spawn), run(Op::Delete));
+
+    assert_eq!(spawned.as_deref(), Ok("me@box\n"));
+    assert_eq!(deleted, Err("provider box delete (exit code 3): no".to_string()));
+    assert!(started.elapsed().as_secs() < 20);
+}

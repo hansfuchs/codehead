@@ -6,6 +6,14 @@ impl View {
         start_op_view(self, op)
     }
 
+    /// `start_op`, and whether OP started: what it takes (picks, the message) goes only then.
+    pub(super) fn try_op(&mut self, op: Op) -> (bool, Act) {
+        let free = self.operation_state.op.is_none();
+        let act = self.start_op(op);
+
+        (free && self.operation_state.op.is_some(), act)
+    }
+
     /// A push runs: its PUSHING group's wave moves (the view draws at the wave's pace).
     pub(crate) fn pushing(&self) -> bool {
         !self.pushing.is_empty() || self.push_by.is_some()
@@ -62,22 +70,26 @@ fn start_op_view(view: &mut View, op: Op) -> Act {
         return Act::Toast("git: 1 step at a time".into());
     }
 
+    view.operation_state.pushes = op.pushes();
+
     // a push: its commits leave UNPUSHED for PUSHING until it ends
-    let unpushed = view
-        .changes
-        .commits
-        .list
-        .iter()
-        .filter(|commit| !commit.pushed)
-        .map(|commit| commit.oid.clone());
+    if op.pushes() {
+        let unpushed = view
+            .changes
+            .commits
+            .list
+            .iter()
+            .filter(|commit| !commit.pushed)
+            .map(|commit| commit.oid.clone());
 
-    view.pushing = match &op {
-        Op::Push | Op::OpenPr(_) => unpushed.collect(),
-        Op::PushTo(oid) => unpushed.skip_while(|unpushed_oid| unpushed_oid != oid).collect(),
-        _ => Vec::new(),
-    };
+        view.pushing = match &op {
+            Op::PushTo(oid) => unpushed.skip_while(|unpushed_oid| unpushed_oid != oid).collect(),
+            _ => unpushed.collect(),
+        };
 
-    view.pushing_at = (!view.pushing.is_empty()).then(Instant::now);
+        view.pushing_at = (!view.pushing.is_empty()).then(Instant::now);
+    }
+
     let (tx, rx) = crate::infra::bus::channel();
     let dir = view.dir.clone();
     let label = op.label();
@@ -88,8 +100,10 @@ fn start_op_view(view: &mut View, op: Op) -> Act {
     }
 
     let id = view.id.clone();
+    let running = crate::domain::changes::running_step();
 
     std::thread::spawn(move || {
+        let _running = running;
         let result = run_op(&dir, &op);
 
         // the thread's own commit: its work landed with it, whatever its files
@@ -214,9 +228,12 @@ fn poll_op_view(view: &mut View) -> bool {
     view.operation_state.op = None;
 
     // the push ended: its commits pushed (the read after it agrees), else back to UNPUSHED
-    let gone = std::mem::take(&mut view.pushing);
-
-    view.pushing_at = None;
+    let gone = if std::mem::take(&mut view.operation_state.pushes) {
+        view.pushing_at = None;
+        std::mem::take(&mut view.pushing)
+    } else {
+        Vec::new()
+    };
 
     if result.is_ok() {
         for commit in view
@@ -232,11 +249,11 @@ fn poll_op_view(view: &mut View) -> bool {
 
     let prefill = view.operation_state.prefill.take();
 
-    view.operation_state.committed |= view.operation_state.committing && result.is_ok();
-    view.operation_state.committing = false;
+    let message = view.operation_state.message.take();
 
-    if result.is_ok()
-        && let Some(message) = prefill
+    view.operation_state.committed |= message.is_some() && result.is_ok();
+
+    if let Some(message) = if result.is_ok() { prefill } else { message }
         && view.scm.msg.text().trim().is_empty()
     {
         view.scm.msg.set_text(&message);

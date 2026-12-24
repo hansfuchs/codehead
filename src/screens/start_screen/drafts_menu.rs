@@ -245,11 +245,7 @@ fn draw_draft_rows(
         let dim = if highlighted { theme::pill() } else { theme::muted() };
         let room = (row.width as usize).saturating_sub(detail.width() + 4);
 
-        let name: String = if name.width() > room {
-            name.chars().take(room.saturating_sub(1)).chain(['…']).collect()
-        } else {
-            name.clone()
-        };
+        let name = crate::ui::thread_card::fit(name, room);
 
         let pad = room.saturating_sub(name.width());
         let line = Line::from(vec![

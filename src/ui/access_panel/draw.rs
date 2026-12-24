@@ -74,44 +74,51 @@ fn draw_rows(panel: &mut Panel, frame: &mut Frame, inner: Rect) {
 
     y += 2;
 
-    for dir in &panel.fixed {
-        let line = path_line(dir, Level::Write, "this thread's repo", width, false);
-
-        frame.render_widget(Paragraph::new(line), row_at(y));
-        y += 1;
-    }
-
-    for (i, path) in panel.paths.clone().iter().enumerate() {
-        let (level, from) = panel.level_of(path);
-        let line = path_line(path, level, from, width, from == "this thread");
-
-        if y >= inner.bottom() {
-            return;
-        }
-
-        draw_row(panel, frame, row_at(y), line, i + 1);
-        y += 1;
-    }
-
-    y += 1;
-
-    if y >= inner.bottom() {
-        return;
-    }
-
-    draw_add_row(panel, frame, row_at(y));
-
     let message = match (panel.error.clone(), panel.note.clone()) {
         (Some(error), _) => Some((error, Style::default().fg(theme::pal().red))),
         (None, Some(note)) => Some((note, theme::muted())),
         (None, None) => None,
     };
 
-    if let Some((text, style)) = message
-        && y + 1 < inner.bottom()
-    {
-        frame.render_widget(Paragraph::new(Span::styled(format!(" {text}"), style)), row_at(y + 1));
+    let rows = path_rows(panel, width);
+    let room = usize::from(inner.bottom().saturating_sub(y + u16::from(message.is_some())));
+    let at = rows.iter().position(|(index, _)| *index == Some(panel.cursor));
+    let top = at.map_or(0, |at| (at + 1).saturating_sub(room));
+
+    for (index, line) in rows.into_iter().skip(top).take(room) {
+        match index {
+            Some(index) if index == panel.add_row() => draw_add_row(panel, frame, row_at(y)),
+            Some(index) => draw_row(panel, frame, row_at(y), line, index),
+            None => frame.render_widget(Paragraph::new(line), row_at(y)),
+        }
+
+        y += 1;
     }
+
+    if let Some((text, style)) = message
+        && y < inner.bottom()
+    {
+        frame.render_widget(Paragraph::new(Span::styled(format!(" {text}"), style)), row_at(y));
+    }
+}
+
+/// The rows under the template with their cursor index: the thread's repos, the paths, a blank row, the add row.
+fn path_rows(panel: &Panel, width: usize) -> Vec<(Option<usize>, Line<'static>)> {
+    let fixed = panel
+        .fixed
+        .iter()
+        .map(|dir| (None, path_line(dir, Level::Write, "this thread's repo", width, false)));
+
+    let paths = panel.paths.iter().enumerate().map(|(i, path)| {
+        let (level, from) = panel.level_of(path);
+
+        (Some(i + 1), path_line(path, level, from, width, from == "this thread"))
+    });
+
+    fixed
+        .chain(paths)
+        .chain([(None, Line::default()), (Some(panel.add_row()), Line::default())])
+        .collect()
 }
 
 fn draw_add_row(panel: &mut Panel, frame: &mut Frame, row: Rect) {

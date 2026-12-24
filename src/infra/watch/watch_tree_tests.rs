@@ -41,7 +41,7 @@ fn sorted(dirs: Vec<PathBuf>) -> Vec<PathBuf> {
     dirs
 }
 
-/// 0 watches in ignored dirs, `.git`, a nested repo or a link to `/`.
+/// 0 watches in ignored dirs, `.git`, a nested repo (but its top) or a link to `/`.
 #[test]
 fn tree_dirs_skip_ignored_nested_and_links() {
     let work = repo("dirs");
@@ -49,7 +49,7 @@ fn tree_dirs_skip_ignored_nested_and_links() {
 
     let dirs = sorted(tree_dirs(&mut watch, &work, Path::new(""), &mut check_ignore));
 
-    let want: Vec<PathBuf> = ["", "src", "src/deep", "src/deep/deeper"]
+    let want: Vec<PathBuf> = ["", "nested", "src", "src/deep", "src/deep/deeper"]
         .iter()
         .map(PathBuf::from)
         .collect();
@@ -68,7 +68,7 @@ fn came_dirs_get_watches_unless_ignored() {
     let mut watch = watch_of(&work);
     let ops = watch_tree(&mut watch, &work, &mut check_ignore);
 
-    assert_eq!(ops.len(), 4);
+    assert_eq!(ops.len(), 5);
 
     std::fs::create_dir_all(work.join("src/new/inner")).unwrap();
     std::fs::create_dir_all(work.join("target/release")).unwrap();
@@ -88,7 +88,7 @@ fn came_dirs_get_watches_unless_ignored() {
 
     let gone = unwatch_tree(&mut watch, &work).unwrap();
 
-    assert_eq!(gone.len(), 6);
+    assert_eq!(gone.len(), 7);
     assert!(watch.trees.is_empty());
 
     std::fs::remove_dir_all(&work).unwrap();
@@ -127,7 +127,7 @@ fn work_tree_root_is_recursive_on_macos() {
 
     let ops = super::super::runtime::root_ops(&mut watch, &work);
 
-    assert_eq!(ops.len(), if PER_DIR { 4 } else { 1 });
+    assert_eq!(ops.len(), if PER_DIR { 5 } else { 1 });
     assert_eq!(watch.trees.contains_key(&work), PER_DIR);
 
     if !PER_DIR {
@@ -135,6 +135,69 @@ fn work_tree_root_is_recursive_on_macos() {
             format!("{ops:?}"),
             format!("{:?}", vec![notify::PathOp::watch_recursive(work.clone())])
         );
+    }
+
+    std::fs::remove_dir_all(&work).unwrap();
+}
+
+/// `git clone tmpl app && rm -rf app/.git`: `app` has normal files then.
+#[test]
+fn a_nested_repo_without_its_git_dir_is_watched() {
+    let work = repo("freed");
+    let mut watch = watch_of(&work);
+    let _ = watch_tree(&mut watch, &work, &mut check_ignore);
+    let marker = [work.join("nested/.git")];
+    let edit = [work.join("nested/inner/a.rs")];
+    let before = watch.topics(&edit, &mut check_ignore).len();
+
+    std::fs::remove_dir_all(&marker[0]).unwrap();
+
+    let told = watch.topics(&marker, &mut check_ignore).len();
+    let came: Vec<PathBuf> = freed(&marker).collect();
+    let ops = watch_came(&mut watch, &came, &mut check_ignore);
+    let watched = sorted(ops.iter().map(|op| op.as_path().to_path_buf()).collect());
+
+    assert_eq!((before, told, watch.topics(&edit, &mut check_ignore).len()), (0, 1, 1));
+    assert_eq!(watched, [work.join("nested"), work.join("nested/inner")]);
+
+    std::fs::remove_dir_all(&work).unwrap();
+}
+
+/// A new repo in the tree: its top gets a watch, the rest 0.
+#[test]
+fn a_new_nested_repo_gets_a_watch_at_its_top() {
+    let work = repo("came-nested");
+    let mut watch = watch_of(&work);
+    let _ = watch_tree(&mut watch, &work, &mut check_ignore);
+
+    std::fs::create_dir_all(work.join("app/.git")).unwrap();
+    std::fs::create_dir_all(work.join("app/src")).unwrap();
+    std::fs::create_dir_all(work.join("target/app/.git")).unwrap();
+
+    let came = [work.join("app"), work.join("target/app")];
+    let _ = watch.topics(&came, &mut check_ignore);
+    let ops = watch_came(&mut watch, &came, &mut check_ignore);
+
+    assert_eq!(
+        ops.iter().map(notify::PathOp::as_path).collect::<Vec<_>>(),
+        [work.join("app")]
+    );
+
+    std::fs::remove_dir_all(&work).unwrap();
+}
+
+#[test]
+fn lost_events_walk_every_tree_again() {
+    let work = repo("lost");
+    let mut watch = watch_of(&work);
+    let _ = watch_tree(&mut watch, &work, &mut check_ignore);
+
+    std::fs::create_dir_all(work.join("src/new/inner")).unwrap();
+
+    let ops = rescan_ops(&mut watch, &mut check_ignore);
+
+    for dir in ["src", "src/new", "src/new/inner"] {
+        assert!(ops.iter().any(|op| op.as_path() == work.join(dir)), "{dir}");
     }
 
     std::fs::remove_dir_all(&work).unwrap();

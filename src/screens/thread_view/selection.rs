@@ -1,4 +1,4 @@
-use super::{DOUBLE_ESC, Duration, Pane, View, chat, content_cols, json};
+use super::{DOUBLE_ESC, Duration, Pane, View, chat, content_cols, cut_columns, json};
 
 impl View {
     /// Plain text of the selection: 0 borders, time, copy button; wrapped rows joined again (`Row::wrap`).
@@ -94,12 +94,10 @@ impl View {
             return;
         }
 
-        if let Some((new, old, _)) = self.prompt.queued.take() {
-            self.toast(format!("replace {old} → {new}: dropped"));
-        }
+        let dropped = self.drop_queued();
 
         self.host("interrupt", json!({"op": "interrupt"}));
-        self.toast("interrupt…");
+        self.toast(dropped.map_or_else(|| "interrupt…".to_string(), |dropped| format!("interrupt… · {dropped}")));
     }
 
     /// Search match I (item index): its tool run open, the stream scrolls to it at the next draw.
@@ -152,10 +150,11 @@ impl View {
         let end = total.saturating_sub(self.stream.back);
         let start = end.saturating_sub(height);
 
-        // bottom-aligned: a short stream starts lower
-        let pad = height.saturating_sub(end - start);
+        // the status rows below the stream push its rows up; bottom-aligned: a short stream starts lower
+        let shown = end - start + self.stream.status_rows;
+        let pad = height.saturating_sub(shown);
         let off = usize::from(y - self.layout.stream_rect.y).checked_sub(pad)?;
-        let i = start + off;
+        let i = start + shown.saturating_sub(height) + off;
 
         let pinned = || (off == 0).then(|| self.pinned_head(i)).flatten();
 
@@ -175,8 +174,6 @@ fn selected_row(view: &View, r0: usize, c0: u16, r1: usize, c1: u16, out: &mut V
         return;
     };
 
-    let chars: Vec<char> = text.chars().collect();
-
     let start = if row_index == r0 {
         start.max(usize::from(c0))
     } else {
@@ -189,9 +186,7 @@ fn selected_row(view: &View, r0: usize, c0: u16, r1: usize, c1: u16, out: &mut V
         end
     };
 
-    let piece: String = chars
-        .get(start.min(end)..end)
-        .map_or_default(|slice| slice.iter().collect());
+    let piece = cut_columns(&text, start..end);
     let piece = piece.trim_end();
     let piece = piece
         .strip_prefix("↪ ")

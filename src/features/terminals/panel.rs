@@ -159,7 +159,7 @@ impl Pane {
         keys: bool,
     ) -> Option<(Position, u8)> {
         if let Some(failure) = &terminal.failure {
-            self.draw_failure(buf, area, failure);
+            self.draw_failure(buf, area, terminal.number, failure);
             return None;
         }
 
@@ -175,7 +175,7 @@ impl Pane {
         None
     }
 
-    fn draw_failure(&mut self, buf: &mut Buffer, area: Rect, failure: &str) {
+    fn draw_failure(&mut self, buf: &mut Buffer, area: Rect, number: usize, failure: &str) {
         let lines = failure.lines().flat_map(|line| rows(line, usize::from(area.width)));
         let mut y = area.y + 1;
 
@@ -194,7 +194,7 @@ impl Pane {
             let line = ratatui::text::Line::from(theme::hints("enter: try again"));
 
             buf.set_line(hint.x, hint.y, &line, hint.width);
-            self.hits.push((hint, Hit::Again));
+            self.hits.push((hint, Hit::Again(number)));
         }
     }
 }

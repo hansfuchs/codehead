@@ -38,17 +38,51 @@ impl ThreadsOverlay {
 impl View {
     pub(super) fn open_threads_overlay(&mut self) {
         // a fresh list: the filters of this thread, 0 marks of the last time
-        let cards = self.threads_overlay.list.take().map(|list| list.cards);
-        let mut list = ThreadList::new(Mode::Switch, Some(self.id.clone()), None, cards.unwrap_or_default());
+        if !self.threads_overlay.list.as_ref().is_some_and(ThreadList::at_work) {
+            let cards = self.threads_overlay.list.take().map(|list| list.cards);
+            let mut list = ThreadList::new(Mode::Switch, Some(self.id.clone()), None, cards.unwrap_or_default());
 
-        list.roster = self.agents.roster.iter().map(|agent| agent.name.clone()).collect();
+            list.roster = self.agents.roster.iter().map(|agent| agent.name.clone()).collect();
 
-        self.threads_overlay.list = Some(list);
+            self.threads_overlay.list = Some(list);
+        }
+
         self.threads_overlay.open = true;
         self.agents.agents_focus = None;
         self.stream.cursor = None;
         self.ctx = None;
         self.stream.dirty = true;
+    }
+
+    /// The ends of the list's jobs, its box open or not; closed, a toast says how one ended. True: a change.
+    pub(super) fn poll_threads_overlay(&mut self) -> bool {
+        let open = self.threads_overlay.open;
+
+        let Some(list) = self.threads_overlay.list.as_mut() else {
+            return false;
+        };
+        if !list.poll_jobs() {
+            return false;
+        }
+
+        let status = list.status().filter(|_| !open).map(String::from);
+
+        if let Some(status) = status {
+            self.toast(format!("threads: {status}"));
+        }
+
+        true
+    }
+
+    /// The list's job archived or deleted this thread: the view ends.
+    pub(super) fn thread_went(&mut self) -> bool {
+        let went = self.threads_overlay.list.as_mut().is_some_and(ThreadList::take_home);
+
+        if went {
+            self.exit = Exit::Back;
+        }
+
+        went
     }
 
     pub(super) fn draw_threads_overlay(&mut self, frame: &mut Frame) {

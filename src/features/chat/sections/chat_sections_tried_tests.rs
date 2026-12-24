@@ -28,3 +28,20 @@ fn a_try_out_shows_what_it_tries_and_its_result() {
 
     assert!(scene.text().contains("print(1)"), "{}", scene.text());
 }
+
+#[test]
+fn a_script_write_the_owner_stopped_is_not_written() {
+    let mut scene = Scene::new();
+
+    scene.start("Write", json!({"file_path": "/tmp/try.py", "content": "print(1)"}));
+    scene.push(crate::features::chat::tests::turn_end(Some(
+        crate::engine::host::INTERRUPTED,
+    )));
+
+    let rows = scene.rows();
+
+    assert!(
+        rows[0].contains("you stopped") && !rows[0].contains("written"),
+        "{rows:?}"
+    );
+}

@@ -166,6 +166,13 @@ impl Settings {
         }
     }
 
+    /// The settings tab opens again: a thread may have added its repo to a space.
+    pub(crate) fn revisit(&mut self) {
+        if self.sub == Sub::Spaces && !self.spaces.holds_esc() {
+            self.spaces.reload();
+        }
+    }
+
     pub(crate) fn commit(&mut self) {
         match self.sub {
             Sub::Codehead => self.form.commit(),
@@ -242,12 +249,20 @@ impl Settings {
 
     /// An esc closes something here (the search, an input, a page): never a part of esc esc.
     pub(crate) fn holds_esc(&self) -> bool {
-        self.search.is_some()
-            || (!self.rail
-                && self
-                    .open_form()
-                    .is_some_and(|form| form.typing() || form.page.is_some()))
-            || (!self.rail && self.sub == Sub::Spaces && self.spaces.holds_esc())
+        if self.rail || self.search.is_some() {
+            return self.search.is_some();
+        }
+
+        match self.sub {
+            Sub::Codehead | Sub::Harnesses => self
+                .open_form()
+                .is_some_and(|form| form.typing() || form.page.is_some()),
+            Sub::Spaces => self.spaces.holds_esc(),
+            Sub::Mcp => self.mcp.holds_esc(),
+            Sub::Shortcuts => self.shortcuts.holds_esc(),
+            Sub::Trackers => self.trackers.holds_esc(),
+            Sub::Sequences | Sub::Agents => false,
+        }
     }
 
     /// A key for the path suggestions of an open input. True: used.

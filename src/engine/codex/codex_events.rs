@@ -1,4 +1,4 @@
-use super::{Ask, Kind, Out, State, Value, json, result_of, tool_of, usage_of};
+use super::{Ask, Kind, Out, State, TurnUse, Value, json, result_of, tool_of, usage_of};
 
 impl State {
     pub(crate) fn notify(&mut self, method: &str, params: &Value) {
@@ -155,6 +155,12 @@ fn update_token_usage(params: &Value, state: &mut State) {
     state.total = usage_of(&usage["total"]);
     let last = usage_of(&usage["last"]);
 
+    if state.base.is_none() {
+        let running = if state.busy { last } else { TurnUse::default() };
+
+        state.base = Some(super::codex_protocol::without(state.total, running));
+    }
+
     if last.ctx > 0 {
         state.ctx = last.ctx;
     }
@@ -170,7 +176,8 @@ fn update_token_usage(params: &Value, state: &mut State) {
 
 fn set_turn_id(params: &Value, state: &mut State) {
     if let Some(id) = params["turn"]["id"].as_str() {
-        state.turn = Some(id.to_string());
+        // a closed stdin ends the session anyway
+        let _ = state.turn_known(id);
     }
 }
 
@@ -178,6 +185,7 @@ fn handle_turn_completed(params: &Value, state: &mut State) {
     let turn = &params["turn"];
 
     state.busy = false;
+    state.stop = false;
     state.turn = None;
     state.items.clear();
 

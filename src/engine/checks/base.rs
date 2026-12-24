@@ -47,8 +47,13 @@ pub(crate) fn runs(dir: &Path, commit: &str, config: &Config, check: impl Fn(&Pa
         runs,
     };
 
-    // a failed checkout: tried again next time
-    if checked && let Ok(bytes) = serde_json::to_vec_pretty(&base) {
+    // a failed checkout, a timeout, a missing tool or sandbox: tried again next time
+    let real = |run: &Run| run.exit.is_some_and(|exit| !(125..=127).contains(&exit));
+
+    if checked
+        && base.runs.iter().all(real)
+        && let Ok(bytes) = serde_json::to_vec_pretty(&base)
+    {
         let _ = crate::engine::write_atomic(&cache, &bytes);
     }
 
@@ -67,7 +72,7 @@ pub(crate) fn repro(dir: &Path, commit: &str, files: &[String], check: impl Fn(&
             None if std::fs::symlink_metadata(dir.join(file)).is_err() => {
                 crate::infra::agent_files::remove_inside(&worktree, file)?;
             }
-            None => return Err(format!("{file}: not a regular file in the branch")),
+            None => return Err(format!("{file}: not a regular file in the branch, or over 16 MiB")),
         }
     }
 
@@ -89,7 +94,7 @@ pub(crate) fn repro_key(dir: &Path, commit: &str, files: &[String]) -> String {
         file.hash(&mut hasher);
 
         // the agent names and shapes the file: a link or a FIFO never reads
-        crate::infra::agent_files::read_regular(dir, file)
+        crate::infra::agent_files::read_head(dir, file)
             .unwrap_or_default()
             .hash(&mut hasher);
     }

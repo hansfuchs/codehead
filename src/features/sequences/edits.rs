@@ -66,23 +66,38 @@ fn id_of(i: usize, tab: &mut SequencesTab) -> String {
     };
 
     let ids = sequences::node_ids(sequence);
+    let (Some(node), Some(id)) = (sequence.steps.get_mut(i), ids.get(i)) else {
+        return String::new();
+    };
 
-    if sequence.steps[i].id.is_none() && sequence.steps[i].uses.as_deref() != Some(ids[i].as_str()) {
-        sequence.steps[i].id = Some(ids[i].clone());
+    if node.id.is_none() && node.uses.as_deref() != Some(id.as_str()) {
+        node.id = Some(id.clone());
     }
 
-    ids[i].clone()
+    id.clone()
 }
 
-fn rename_sequence(value: &str, tab: &mut SequencesTab) {
+fn rename_sequence(value: &str, tab: &mut SequencesTab) -> Result<(), String> {
     if let Some(sequence) = tab.sequence.as_mut() {
         sequence.name = value.to_string();
     }
 
-    tab.save_sequence();
+    tab.store_sequence()?;
+    tab.filter.clear();
+
+    // the list is sorted by name: the cursor follows
+    let slug = tab.sequence.as_ref().map(|sequence| sequence.slug.clone());
+
+    tab.at = tab
+        .list()
+        .iter()
+        .position(|&i| Some(&tab.lib.sequences[i].slug) == slug.as_ref())
+        .unwrap_or(0);
+
+    Ok(())
 }
 
-fn set_loop_until(value: &str, from: usize, to: usize, tab: &mut SequencesTab) {
+fn set_loop_until(value: &str, from: usize, to: usize, tab: &mut SequencesTab) -> Result<(), String> {
     let to_id = id_of(to, tab);
 
     if let Some(node) = tab.sequence.as_mut().and_then(|sequence| sequence.steps.get_mut(from)) {
@@ -93,7 +108,7 @@ fn set_loop_until(value: &str, from: usize, to: usize, tab: &mut SequencesTab) {
         });
     }
 
-    tab.save_sequence();
+    tab.store_sequence()
 }
 
 fn note_step_deleted(step: &Step, count: usize, tab: &mut SequencesTab) {
@@ -184,6 +199,18 @@ fn move_layer_sequences_tab(state: &mut SequencesTab) {
 
     sequence.layer = if old == Layer::Repo { Layer::User } else { Layer::Repo };
 
+    let taken = [sequences::SEQUENCES, sequences::OLD_SEQUENCES]
+        .iter()
+        .filter_map(|kind| sequences::dir_of(sequence.layer, kind, state.lib.repo.as_deref()))
+        .any(|dir| dir.join(format!("{}.toml", sequence.slug)).exists());
+    if taken {
+        return state.fail(format!(
+            "{} sequences have {}.toml already: delete one of the two first",
+            sequence.layer.label(),
+            sequence.slug
+        ));
+    }
+
     if let Err(error) = state.lib.save_sequence(&sequence) {
         return state.fail(error);
     }
@@ -220,40 +247,11 @@ fn rename_step(state: &mut SequencesTab, value: &str) -> Result<(), String> {
 fn apply_ask_sequences_tab(state: &mut SequencesTab, what: &Ask, value: &str) -> Result<(), String> {
     match what {
         Ask::NewSequence | Ask::DuplicateSequence => create_sequence(state, what, value)?,
-        Ask::RenameSequence => {
-            rename_sequence(value, state);
-        }
+        Ask::RenameSequence => rename_sequence(value, state)?,
         Ask::NewStep | Ask::DuplicateStep => create_step(state, what, value)?,
         Ask::RenameStep => rename_step(state, value)?,
-        Ask::Promote(i) => {
-            let name = sequences::slug(value);
-            if state.lib.step(&name).is_some() {
-                return Err(format!("step {name} exists already"));
-            }
-
-            let Some(node) = state
-                .sequence
-                .as_ref()
-                .and_then(|sequence| sequence.steps.get(*i))
-                .cloned()
-            else {
-                return Ok(());
-            };
-
-            let (step, promoted) = sequences::promote(&node, &name);
-
-            state.lib.save_step(&step)?;
-
-            if let Some(sequence) = state.sequence.as_mut() {
-                sequence.steps[*i] = promoted;
-            }
-
-            state.save_sequence();
-            state.note = Some(format!("step {name} saved: a for it in any sequence"));
-        }
-        Ask::LoopUntil(from, to) => {
-            set_loop_until(value, *from, *to, state);
-        }
+        Ask::Promote(i) => promote_node(state, *i, value)?,
+        Ask::LoopUntil(from, to) => set_loop_until(value, *from, *to, state)?,
         Ask::Outcome(from, to) => {
             if !sequences::valid_name(value) {
                 return Err("label: letters, digits, - and _".into());
@@ -269,9 +267,36 @@ fn apply_ask_sequences_tab(state: &mut SequencesTab, what: &Ask, value: &str) ->
                 add_outcome(value, to_id, node);
             }
 
-            state.save_sequence();
+            state.store_sequence()?;
         }
     }
+
+    Ok(())
+}
+
+/// One-off node I as step VALUE, its sequence uses it.
+fn promote_node(state: &mut SequencesTab, i: usize, value: &str) -> Result<(), String> {
+    let name = sequences::slug(value);
+    if state.lib.step(&name).is_some() {
+        return Err(format!("step {name} exists already"));
+    }
+
+    let Some(node) = state.sequence.as_mut().and_then(|sequence| sequence.steps.get_mut(i)) else {
+        return Ok(());
+    };
+
+    let (step, promoted) = sequences::promote(node, &name);
+
+    *node = promoted;
+    state.lib.save_step(&step)?;
+
+    if let Err(error) = state.store_sequence() {
+        let _ = state.lib.remove_step_file(&name, step.layer);
+
+        return Err(error);
+    }
+
+    state.note = Some(format!("step {name} saved: a for it in any sequence"));
 
     Ok(())
 }

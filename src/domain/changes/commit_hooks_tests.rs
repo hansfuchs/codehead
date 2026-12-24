@@ -146,3 +146,57 @@ fn a_clean_staged_change_passes_the_marker_check() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The pre-push hook gets git's arguments and stdin; one that fails: git never runs.
+#[test]
+fn a_push_hook_reads_the_refs_and_can_refuse() {
+    let dir = repo("push-hook");
+
+    crate::infra::fixture::sh(
+        &dir,
+        "git commit -qm init && git branch -M feat && git remote add origin ../nowhere.git && \
+         printf '#!/bin/sh\\necho \"$1 $2\" > args\\ncat > input\\nexit 1\\n' > .git/hooks/pre-push && chmod +x .git/hooks/pre-push",
+    );
+    let head = crate::infra::git::line(&dir, &["rev-parse", "HEAD"]).unwrap();
+
+    let hook = pre_push(&dir, "origin", "feat", "HEAD");
+    let done = step_with(&dir, Some(&hook), &["branch", "after"], |program| Command::new(program));
+
+    let zeros = "0".repeat(head.len());
+
+    assert!(done.unwrap_err().contains("pre-push hook failed"));
+    assert_eq!(
+        crate::infra::git::line(&dir, &["rev-parse", "-q", "--verify", "after"]),
+        None
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("args")).unwrap(),
+        "origin ../nowhere.git\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("input")).unwrap(),
+        format!("refs/heads/feat {head} refs/heads/feat {zeros}\n")
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// git itself runs 0 hook of the repo: outside the sandbox it is a program of the agent.
+#[test]
+fn the_step_after_the_hook_runs_none() {
+    let dir = repo("step-hooks");
+
+    crate::infra::fixture::sh(
+        &dir,
+        "git commit -qm init && printf '#!/bin/sh\\ntouch ran\\n' > .git/hooks/post-checkout && chmod +x .git/hooks/post-checkout",
+    );
+
+    step_with(&dir, None, &["switch", "-q", "-c", "other"], |program| {
+        Command::new(program)
+    })
+    .unwrap();
+
+    assert!(!dir.join("ran").exists());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

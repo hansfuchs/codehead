@@ -1,20 +1,26 @@
-//! The `.env*` files a sandbox hides outside its checkouts; one the thread's own checkout tracks is 0 secret.
+//! The `.env*` files a sandbox hides outside its checkouts; one git tracks with the same content is 0 secret.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Levels below a repo root the scan reads: a monorepo app's `.env` lies at `apps/<app>/`.
 const REPO_DEPTH: usize = 3;
 
-/// In ROOTS (`REPO_DEPTH` levels) and in HOME (its top level), less the paths OWN (the thread's checkouts) track.
-pub(super) fn env_files(roots: &[PathBuf], home: &Path, own: &[PathBuf]) -> Vec<PathBuf> {
-    let tracked = tracked(own);
+/// In ROOTS (`REPO_DEPTH` levels) and in HOME (its top level), less the files their repo tracks.
+pub(super) fn env_files(roots: &[PathBuf], home: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
 
     for root in roots {
         let mut in_root = Vec::new();
 
         scan(root, REPO_DEPTH, &mut in_root);
+
+        let tracked = if in_root.is_empty() {
+            HashMap::new()
+        } else {
+            tracked(root)
+        };
+
         found.extend(in_root.into_iter().filter(|path| !is_tracked(path, root, &tracked)));
     }
 
@@ -23,22 +29,28 @@ pub(super) fn env_files(roots: &[PathBuf], home: &Path, own: &[PathBuf]) -> Vec<
     found
 }
 
-/// PATH (in ROOT) has a path TRACKED names.
-fn is_tracked(path: &Path, root: &Path, tracked: &HashSet<PathBuf>) -> bool {
-    path.strip_prefix(root).is_ok_and(|rest| tracked.contains(rest))
+/// TRACKED names PATH (in ROOT) with the content it has now: an agent can add the path to the index, not a hash of
+/// content it never read.
+fn is_tracked(path: &Path, root: &Path, tracked: &HashMap<PathBuf, String>) -> bool {
+    let Some(known) = path.strip_prefix(root).ok().and_then(|rest| tracked.get(rest)) else {
+        return false;
+    };
+
+    let file = path.display().to_string();
+
+    crate::infra::git::line(root, &["hash-object", "--no-filters", "--", &file]).as_ref() == Some(known)
 }
 
-/// The `.env*` paths CHECKOUTS track, relative to their roots.
-fn tracked(checkouts: &[PathBuf]) -> HashSet<PathBuf> {
-    checkouts
-        .iter()
-        .filter_map(|checkout| crate::infra::git::stdout(checkout, &["ls-files", "-z", "--", ":(glob)**/.env*"]))
-        .flat_map(|listed| {
-            listed
-                .split('\0')
-                .filter(|line| !line.is_empty())
-                .map(PathBuf::from)
-                .collect::<Vec<_>>()
+/// The `.env*` paths the index of CHECKOUT holds, each with its blob hash.
+fn tracked(checkout: &Path) -> HashMap<PathBuf, String> {
+    crate::infra::git::stdout(checkout, &["ls-files", "-s", "-z", "--", ":(glob)**/.env*"])
+        .unwrap_or_default()
+        .split('\0')
+        .filter_map(|line| {
+            let (entry, path) = line.split_once('\t')?;
+            let hash = entry.split(' ').nth(1)?;
+
+            Some((PathBuf::from(path), hash.to_string()))
         })
         .collect()
 }

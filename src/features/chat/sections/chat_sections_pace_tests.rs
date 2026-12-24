@@ -31,3 +31,22 @@ fn a_command_that_ran_3_times_alike_tells_how_long_it_mostly_takes() {
         "{rows:?}"
     );
 }
+
+/// Page reads and subagents have 0 command: their times are not compared.
+#[test]
+fn a_tool_without_a_command_has_0_usual_time() {
+    let mut scene = Scene::new();
+
+    for i in 0..3 {
+        scene.tool("WebFetch", json!({"url": format!("https://a.dev/{i}")}), "text");
+    }
+
+    scene.start("WebFetch", json!({"url": "https://a.dev/slow"}));
+
+    let text = scene.text();
+
+    assert!(
+        !text.contains("longer than usual") && !text.contains("mostly takes"),
+        "{text}"
+    );
+}

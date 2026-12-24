@@ -115,11 +115,24 @@ impl View {
             .filter(|dir| **dir != self.panes.changes.dir())
             .cloned()
         {
-            self.panes.changes = crate::features::changes::View::new(&self.id, &dir);
-            self.changes_agents();
-            self.panes.changes.refresh(true);
-            self.stream.dirty = true;
+            self.show_changes(&dir);
         }
+    }
+
+    /// The changes view of checkout DIR: the one shown before, else a new one.
+    fn show_changes(&mut self, dir: &Path) {
+        let next = self
+            .panes
+            .parked
+            .remove(dir)
+            .unwrap_or_else(|| crate::features::changes::View::new(&self.id, dir));
+        let old = std::mem::replace(&mut self.panes.changes, next);
+
+        self.panes.changes.focus_like(&old);
+        self.panes.parked.insert(old.dir().to_path_buf(), old);
+        self.changes_agents();
+        self.panes.changes.refresh(true);
+        self.stream.dirty = true;
     }
 
     /// The repo STEP tabs right (-1: left), wrapping: its branch picked last, else its 1st branch with work left.
@@ -189,15 +202,8 @@ impl View {
         self.checkout_state.checkout = i;
         self.checkout_state.checkout_picked = true;
         let dir = self.checkout_state.checkouts[i].clone();
-        let old = std::mem::replace(
-            &mut self.panes.changes,
-            crate::features::changes::View::new(&self.id, &dir),
-        );
 
-        self.panes.changes.focus_like(&old);
-        self.changes_agents();
-        self.panes.changes.refresh(true);
-        self.stream.dirty = true;
+        self.show_changes(&dir);
     }
 
     pub(super) fn merge_act(&mut self, act: crate::screens::merge::Act) {
@@ -242,7 +248,7 @@ impl View {
             crate::features::changes::Act::Mention { to, text, context } => {
                 self.stream.go_live();
                 self.bring_front(&to);
-                self.prompt.pending.push((text.clone(), Instant::now(), None));
+                self.prompt.pending.push(super::pending::Pending::new(&text));
                 self.stream.dirty = true;
                 self.host(
                     "send",
@@ -310,7 +316,7 @@ impl View {
             self.set_region(Region::Prompt);
         }
 
-        self.prompt.input.insert(&format!("{} ", shown.join(" ")));
+        self.prompt_edit().insert(&format!("{} ", shown.join(" ")));
         self.toast(format!("in the prompt: {}", shown.join(" ")));
     }
 
@@ -452,9 +458,32 @@ fn set_checkouts(view: &mut View, thread: store::Thread) {
         })
         .flatten();
 
-    if !view.checkout_state.checkout_picked {
-        view.checkout_state.checkout = moved.unwrap_or(0);
-    }
-
     view.checkout_state.checkouts = all.into_iter().map(|checkout| PathBuf::from(checkout.dir)).collect();
+
+    pick_shown(view, moved);
+}
+
+/// The checkout the changes show: the owner's pick, else the one they type in, else the one the work MOVED to.
+fn pick_shown(view: &mut View, moved: Option<usize>) {
+    // the owner's pick is a dir: its index moves when an earlier checkout goes
+    let picked = view
+        .checkout_state
+        .checkouts
+        .iter()
+        .position(|dir| view.checkout_state.checkout_picked && dir == view.panes.changes.dir());
+
+    view.checkout_state.checkout_picked = picked.is_some();
+
+    if let Some(at) = picked {
+        view.checkout_state.checkout = at;
+    } else {
+        // the owner types in the changes view: it moves once they are done
+        let typed = view
+            .checkout_state
+            .checkouts
+            .iter()
+            .position(|dir| view.panes.changes.typing() && dir == view.panes.changes.dir());
+
+        view.checkout_state.checkout = typed.or(moved).unwrap_or(0);
+    }
 }

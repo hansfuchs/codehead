@@ -17,3 +17,9 @@ fn a_slip_of_a_command_is_seen_a_title_is_not() {
     assert_eq!(near_command("title"), None);
     assert_eq!(near_command("ü"), None);
 }
+
+#[test]
+fn the_code_checks_have_their_help() {
+    assert!(help_of("density").is_some_and(|text| text.contains("--check")));
+    assert!(help_of("comments").is_some_and(|text| text.contains("--since")));
+}

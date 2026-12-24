@@ -12,7 +12,7 @@ fn the_unsent_prompt_and_unlogged_sends_survive_a_new_view() {
     // a send the host never logged (the process died before the reply)
     view.prompt
         .pending
-        .push(("sent, never logged".into(), Instant::now(), None));
+        .push(super::pending::Pending::new("sent, never logged"));
     view.save_prompt();
     drop(view);
     let mut view = View::new(id, Path::new("/tmp"), "t", tx.clone());
@@ -104,7 +104,7 @@ fn assert_missing_host(root: &Path, repo: &Path, checkout: &Path, thread: &store
         (checkout, checkout, checkout)
     );
 
-    // 0 host came: the task in the prompt (a typed text stays), kickoff off
+    // 0 host came: the task in the prompt (a typed text stays under it), kickoff off
     view.kickoff_failed("the task");
 
     assert_eq!(view.prompt.input.text(), "the task");
@@ -113,7 +113,7 @@ fn assert_missing_host(root: &Path, repo: &Path, checkout: &Path, thread: &store
     view.prompt.input.set_text("my own words");
     view.kickoff_failed("the task");
 
-    assert_eq!(view.prompt.input.text(), "my own words");
+    assert_eq!(view.prompt.input.text(), "the task\n\nmy own words");
 
     let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
     let _ = std::fs::remove_dir_all(root);
@@ -133,7 +133,7 @@ fn typing_writes_the_draft_at_most_twice_a_second() {
 
     let held = std::fs::read_to_string(prompt_path(id)).unwrap();
 
-    view.prompt.pending.push(("sent".into(), Instant::now(), None));
+    view.prompt.pending.push(super::pending::Pending::new("sent"));
     view.save_prompt_soon();
 
     let sent = std::fs::read_to_string(prompt_path(id)).unwrap();

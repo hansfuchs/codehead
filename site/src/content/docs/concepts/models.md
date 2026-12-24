@@ -4,7 +4,7 @@ description: Side jobs on any harness or an OpenAI-compatible server. Local mode
 ---
 
 codehead has 0 favorite model. Agents run on the harness you give them; codehead's own model
-calls (side jobs) run on the 1st installed harness, or on any OpenAI-compatible server.
+calls (side jobs) run on the lead agent's harness, else the 1st installed one, or on any OpenAI-compatible server.
 0 harness is required for side jobs: Ollama alone is enough.
 
 ## Side jobs
@@ -141,7 +141,6 @@ the harness lists it.
 
 ```toml
 # ~/.config/codehead.toml
-agent = "local"
 workers = "local"                       # the default would also be local's harness
 classify = "api:llamacpp:local-model"   # 0 harness process per classify call
 review = "api:llamacpp:local-model"

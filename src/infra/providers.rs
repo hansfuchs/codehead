@@ -1,14 +1,13 @@
 //! `sandbox = "provider:<name>"`: a user script starts, pauses and deletes a thread's box, codehead holds 0 account.
 
-use std::io::Read;
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 
 use crate::infra::ssh::Target;
 
 /// A provider's box boots, installs codehead, starts sshd: max. this long.
-const SPAWN_MAX: Duration = Duration::from_mins(10);
+pub(crate) const SPAWN_MAX: Duration = Duration::from_mins(10);
 /// `pause`, `delete`, `snapshot`: max. this long.
 const OTHER_MAX: Duration = Duration::from_mins(5);
 
@@ -80,60 +79,38 @@ pub(crate) fn env(op: Op, job: &Job) -> Vec<(&'static str, String)> {
 
 /// Runs OP of provider NAME for JOB: its stdout. Err: 0 script, its exit code and stderr, or a timeout.
 pub(crate) fn run(name: &str, op: Op, job: &Job) -> Result<String, String> {
-    let path = script(name)?;
-    let max = if op == Op::Spawn { SPAWN_MAX } else { OTHER_MAX };
-    let mut child = Command::new(&path)
-        .envs(env(op, job))
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("{}: {error}", path.display()))?;
-
-    // read while it runs: a full pipe never stalls the script
-    let stdout = drain(child.stdout.take());
-    let stderr = drain(child.stderr.take());
-    let started = Instant::now();
-
-    let status = loop {
-        if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
-            break status;
-        }
-
-        if started.elapsed() > max {
-            let _ = child.kill();
-
-            return Err(format!(
-                "provider {name} {}: no end after {} s",
-                op.name(),
-                max.as_secs()
-            ));
-        }
-
-        std::thread::sleep(Duration::from_millis(200));
-    };
-
-    let stdout = stdout.join().unwrap_or_default();
-    let stderr = stderr.join().unwrap_or_default();
-
-    if status.success() {
-        Ok(stdout)
-    } else {
-        Err(format!("provider {name} {} ({status}): {}", op.name(), stderr.trim()))
-    }
+    run_script(&script(name)?, name, op, job)
 }
 
-/// PIPE read to its end on a thread.
-fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<String> {
-    std::thread::spawn(move || {
-        let mut text = String::new();
+fn run_script(path: &Path, name: &str, op: Op, job: &Job) -> Result<String, String> {
+    let max = if op == Op::Spawn { SPAWN_MAX } else { OTHER_MAX };
+    let mut command = Command::new(path);
 
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_string(&mut text);
-        }
+    command.envs(env(op, job));
 
-        text
-    })
+    let ended =
+        crate::infra::process::run(command, None, max).map_err(|error| format!("{}: {error}", path.display()))?;
+    if ended.timed_out {
+        return Err(format!(
+            "provider {name} {}: no end after {} s",
+            op.name(),
+            max.as_secs()
+        ));
+    }
+
+    if ended.success() {
+        return Ok(String::from_utf8_lossy(&ended.stdout).into_owned());
+    }
+
+    let code = ended
+        .code
+        .map_or_else(|| "killed".to_string(), |code| format!("exit code {code}"));
+
+    Err(format!(
+        "provider {name} {} ({code}): {}",
+        op.name(),
+        String::from_utf8_lossy(&ended.stderr).trim()
+    ))
 }
 
 /// The SSH target in a `spawn`'s OUTPUT, its last non-empty line: `user@host[:port]` or JSON with `target`, `options`.

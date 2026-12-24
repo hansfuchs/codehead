@@ -4,6 +4,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use super::super::http::Head;
 use super::mounts::{Bind, Guard};
 
 /// The capabilities a container may add: networking tools, a debugger, scheduling. 0 admin, 0 module, 0 raw I/O.
@@ -19,8 +20,48 @@ const NAMESPACES: [&str; 6] = [
     "NetworkMode",
 ];
 
+/// The keys of `HostConfig` this check reads.
+const HOST_KEYS: [&str; 19] = [
+    "Binds",
+    "Mounts",
+    "Privileged",
+    "Devices",
+    "DeviceCgroupRules",
+    "VolumesFrom",
+    "CgroupParent",
+    "Runtime",
+    "MaskedPaths",
+    "ReadonlyPaths",
+    "CapAdd",
+    "SecurityOpt",
+    "RestartPolicy",
+    "PidMode",
+    "IpcMode",
+    "UTSMode",
+    "UsernsMode",
+    "CgroupnsMode",
+    "NetworkMode",
+];
+
+/// OBJECT spells each of the KNOWN keys their way: the daemon matches keys in any case (with Unicode folding).
+fn spelled(object: &Value, known: &[&str]) -> Result<(), String> {
+    let odd = |key: &&String| {
+        !key.is_ascii()
+            || known
+                .iter()
+                .any(|name| *name != key.as_str() && name.eq_ignore_ascii_case(key))
+    };
+
+    match object.as_object().and_then(|object| object.keys().find(odd)) {
+        Some(key) => Err(format!("key {key}: not the API's spelling")),
+        None => Ok(()),
+    }
+}
+
 /// Checks BODY, the config of a new container, and rewrites its binds to the sandbox's rules. Err: why refused.
 pub(super) fn container(body: &mut Value, guard: &Guard) -> Result<(), String> {
+    spelled(body, &["HostConfig"])?;
+
     let Some(host) = body.get_mut("HostConfig").filter(|host| !host.is_null()) else {
         return Ok(());
     };
@@ -28,12 +69,14 @@ pub(super) fn container(body: &mut Value, guard: &Guard) -> Result<(), String> {
     privileges(host)?;
 
     let mut overlays = Vec::new();
+    let mut bound = false;
 
     if let Some(binds) = host.get_mut("Binds").and_then(Value::as_array_mut) {
         for bind in binds.iter_mut() {
             let text = bind.as_str().ok_or("a bind that is not text")?;
             let (rewritten, more) = short_bind(text, guard)?;
 
+            bound |= rewritten.starts_with('/');
             *bind = Value::String(rewritten);
             overlays.extend(more);
         }
@@ -42,7 +85,13 @@ pub(super) fn container(body: &mut Value, guard: &Guard) -> Result<(), String> {
     if let Some(mounts) = host.get_mut("Mounts").and_then(Value::as_array_mut) {
         for mount in mounts.iter_mut() {
             overlays.extend(long_mount(mount, guard)?);
+            bound |= mount["Type"] == "bind";
         }
+    }
+
+    // the daemon restarts a container without a call: 0 check of its bind sources then (`Guard::unmoved`)
+    if bound && let Some(policy) = host.get_mut("RestartPolicy") {
+        *policy = json!({ "Name": "no" });
     }
 
     if !overlays.is_empty() {
@@ -60,14 +109,29 @@ pub(super) fn container(body: &mut Value, guard: &Guard) -> Result<(), String> {
     Ok(())
 }
 
+/// New limits of a container, BODY: 0 privilege, 0 restart without a call.
+pub(super) fn update(body: &Value) -> Result<(), String> {
+    privileges(body)?;
+
+    match body.pointer("/RestartPolicy/Name").and_then(Value::as_str) {
+        None | Some("" | "no") => Ok(()),
+        Some(name) => Err(format!("restart policy {name}: a restart checks 0 bind")),
+    }
+}
+
 /// HOST gives 0 privilege the sandbox lacks.
 fn privileges(host: &Value) -> Result<(), String> {
+    spelled(host, &HOST_KEYS)?;
+
+    if let Some(policy) = host.get("RestartPolicy") {
+        spelled(policy, &["Name"])?;
+    }
+
     let text = |key: &str| host.get(key).and_then(Value::as_str).unwrap_or_default();
 
     let listed = |key: &str| {
         host.get(key)
-            .and_then(Value::as_array)
-            .is_some_and(|list| !list.is_empty())
+            .is_some_and(|value| !value.is_null() && value.as_array().is_none_or(|list| !list.is_empty()))
     };
 
     if host.get("Privileged").and_then(Value::as_bool) == Some(true) {
@@ -96,13 +160,16 @@ fn privileges(host: &Value) -> Result<(), String> {
         }
     }
 
-    let words = |key: &str| -> Vec<String> {
-        host.get(key)
-            .and_then(Value::as_array)
-            .map_or_default(|list| list.iter().filter_map(Value::as_str).map(str::to_string).collect())
+    // the daemon also takes 1 text for a list of 1
+    let words = |key: &str| -> Result<Vec<String>, String> {
+        match host.get(key) {
+            None | Some(Value::Null) => Ok(Vec::new()),
+            Some(Value::Array(list)) => Ok(list.iter().filter_map(Value::as_str).map(str::to_string).collect()),
+            Some(_) => Err(format!("{key}: not a list")),
+        }
     };
 
-    for capability in words("CapAdd") {
+    for capability in words("CapAdd")? {
         let name = capability.to_ascii_uppercase();
         let name = name.strip_prefix("CAP_").unwrap_or(&name);
         if !CAPABILITIES.contains(&name) {
@@ -110,7 +177,7 @@ fn privileges(host: &Value) -> Result<(), String> {
         }
     }
 
-    for option in words("SecurityOpt") {
+    for option in words("SecurityOpt")? {
         let label = option.starts_with("label") && !option.contains("disable");
         if !option.starts_with("no-new-privileges") && !label {
             return Err(format!("security option {option}"));
@@ -154,6 +221,12 @@ fn short_bind(text: &str, guard: &Guard) -> Result<(String, Vec<Value>), String>
 
 /// A `Mounts` entry: a bind checked and rewritten, a volume without driver options, a tmpfs. Ok: the mounts on top.
 fn long_mount(mount: &mut Value, guard: &Guard) -> Result<Vec<Value>, String> {
+    spelled(mount, &["Type", "Source", "Target", "ReadOnly", "VolumeOptions"])?;
+
+    if let Some(options) = mount.get("VolumeOptions") {
+        spelled(options, &["DriverConfig"])?;
+    }
+
     let kind = mount
         .get("Type")
         .and_then(Value::as_str)
@@ -210,6 +283,8 @@ fn overlay_mounts(bind: &Bind) -> Vec<Value> {
 
 /// An exec in a container, BODY: 0 privileged one.
 pub(super) fn exec(body: &Value) -> Result<(), String> {
+    spelled(body, &["Privileged"])?;
+
     if body.get("Privileged").and_then(Value::as_bool) == Some(true) {
         return Err("a privileged exec".into());
     }
@@ -219,6 +294,8 @@ pub(super) fn exec(body: &Value) -> Result<(), String> {
 
 /// A new volume, BODY: the local driver without options (`type=none,o=bind` binds any path).
 pub(super) fn volume(body: &Value) -> Result<(), String> {
+    spelled(body, &["Driver", "DriverOpts"])?;
+
     let driver = body.get("Driver").and_then(Value::as_str).unwrap_or_default();
     let options = body
         .get("DriverOpts")
@@ -226,6 +303,20 @@ pub(super) fn volume(body: &Value) -> Result<(), String> {
         .is_some_and(|options| !options.is_empty());
     if !matches!(driver, "" | "local") || options {
         return Err("a volume with a driver or driver options: a bind in disguise".into());
+    }
+
+    Ok(())
+}
+
+/// A build, HEAD: 0 host network, 0 cgroup of the host's, its options in the query only (a form body adds more).
+pub(super) fn build(head: &Head) -> Result<(), String> {
+    let form = head
+        .header("content-type")
+        .is_some_and(|kind| kind.to_ascii_lowercase().contains("form"));
+    let host = head.query("networkmode").iter().any(|mode| mode == "host");
+    let parent = head.query("cgroupparent").iter().any(|parent| !parent.is_empty());
+    if form || host || parent {
+        return Err("a build with the host's network, a cgroup parent or form options".into());
     }
 
     Ok(())

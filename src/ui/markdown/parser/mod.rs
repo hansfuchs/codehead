@@ -15,6 +15,7 @@ use blocks::{
 use details::Folds;
 use html::html_event;
 use inline::{end_code, end_image, inline_code, line_break, start_code, start_image, start_link, text_event};
+use pulldown_cmark::TextMergeWithOffset;
 use tables::{end_table, end_table_cell, end_table_head, start_table, start_table_cell, start_table_row};
 
 struct MarkdownState<'source> {
@@ -25,6 +26,8 @@ struct MarkdownState<'source> {
     out: Vec<Row>,
     styles: Vec<Style>,
     link: Option<String>,
+    /// The link around an image.
+    around_image: Option<String>,
     block: Option<Block>,
     lists: Vec<Option<u64>>,
     quote: usize,
@@ -58,6 +61,7 @@ fn render(markdown: &str, width: usize, prefix: &[Span<'static>], toggled: Optio
         out: Vec::new(),
         styles: vec![theme::text()],
         link: None,
+        around_image: None,
         block: None,
         lists: Vec::new(),
         quote: 0,
@@ -74,7 +78,22 @@ fn render(markdown: &str, width: usize, prefix: &[Span<'static>], toggled: Optio
         options |= Options::ENABLE_GFM;
     }
 
-    for (event, range) in Parser::new_ext(markdown, options).into_offset_iter() {
+    // a text is split at each `_`, `*` and `~`: whole again, a bare URL keeps them
+    let events = TextMergeWithOffset::new(Parser::new_ext(markdown, options).into_offset_iter());
+
+    // an HTML block comes line by line, a comment or a tag can go over many
+    let mut html = String::new();
+
+    for (event, range) in events {
+        if let Event::Html(text) = &event {
+            html.push_str(text);
+            continue;
+        }
+
+        if !html.is_empty() {
+            render_event(&mut state, Event::Html(std::mem::take(&mut html).into()), range.start);
+        }
+
         render_event(&mut state, event, range.start);
     }
 

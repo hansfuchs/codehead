@@ -111,6 +111,102 @@ fn three_failed_checks_wait_for_the_owner_and_next_overrides() {
     drop(env_lock);
 }
 
+/// The host ends while a check runs: the next host runs it again, a result of an earlier visit is moot.
+#[test]
+fn a_check_the_last_host_did_not_finish_runs_again() {
+    let env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = checked_repo("again");
+    let (thread, mut host, received) = started(&dir);
+    let sequence = || store::load(&thread.id).unwrap().sequence_of("ada").unwrap();
+    let next = || received.recv_timeout(Duration::from_secs(20));
+
+    std::fs::write(dir.join("ok"), "").unwrap();
+    host.cmd(&json!({"op": "flow_step", "agent": "ada"})).unwrap();
+
+    let Ok(Input::Check(mut old)) = next() else {
+        panic!("0 check result");
+    };
+
+    assert!(host.background_runs());
+
+    // the result went with the old host
+    host.checks_running = 0;
+    host.restart_sequence_checks(&thread.agents);
+
+    assert!(sequence().checking && host.background_runs());
+
+    old.started += 1;
+    host.sequence_check_done(old);
+
+    assert_eq!(
+        (sequence().checking, sequence().node),
+        (true, 0),
+        "an earlier visit's result"
+    );
+
+    let Ok(Input::Check(done)) = next() else {
+        panic!("0 check result of the 2nd run");
+    };
+
+    host.sequence_check_done(done);
+
+    assert_eq!((sequence().checking, sequence().node), (false, 1));
+
+    let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
+
+    drop(env_lock);
+}
+
+/// A switch to a sequence that is gone ends with 1 line, a cancel of `now` keeps the queued one.
+#[test]
+fn a_switch_that_cannot_apply_ends() {
+    let env_lock = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = checked_repo("switch");
+    let (thread, mut host, _received) = started(&dir);
+
+    let switch = |name: &str| {
+        Some(crate::engine::sequences::run::Switch {
+            sequence: name.into(),
+            start: 0,
+        })
+    };
+
+    let mut state = store::load(&thread.id).unwrap().sequence_of("ada").unwrap();
+
+    state.pending = switch("gone");
+    state.queued = switch("later");
+    super::super::sequences::sequence_save("ada", &state, &host).unwrap();
+    host.sequence_boundary("ada");
+
+    let state = store::load(&thread.id).unwrap().sequence_of("ada").unwrap();
+
+    assert_eq!((state.pending, state.queued), (None, switch("later")));
+
+    host.sequence_log("ada", "step", "step 2 moved".into());
+    host.sequence_log("ada", "step", "✓ moved".into());
+
+    let texts: Vec<String> = store::events(&thread.id)
+        .into_iter()
+        .filter_map(|event| match event.kind {
+            Kind::Sequence { text, .. } => Some(text),
+            _ => None,
+        })
+        .collect();
+
+    assert!(
+        texts.ends_with(&["step 2 moved".into(), "✓ checked · moved".into()]),
+        "{texts:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(store::thread_dir(&thread.id));
+
+    drop(env_lock);
+}
+
 #[test]
 fn a_verdict_counts_only_blocking_findings_at_a_file_line() {
     use crate::engine::host::sequence_checks::read_verdict;

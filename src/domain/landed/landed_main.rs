@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use super::{Land, Path, counts_as_dirty, git};
+use super::{Land, Path, git, status_entries};
 
 /// After its last activity a thread's agents can still write files for this long (ms).
 const SLACK_MS: u64 = 60_000;
@@ -145,23 +145,9 @@ fn head_commit(top: &Path) -> (u64, String) {
 
 /// Each uncommitted / untracked file of the checkout with top dir TOP: its path, its last change (unix ms).
 pub(super) fn dirty_files(top: &Path) -> Vec<(String, u64)> {
-    // as `dirty_count`: 0 index refresh; NUL ends each path (0 quotes), a rename as its 2 files
-    let status = git(
-        top,
-        &[
-            "--no-optional-locks",
-            "status",
-            "--porcelain",
-            "--untracked-files=all",
-            "--no-renames",
-            "-z",
-        ],
-    )
-    .1;
-
-    status
-        .split('\0')
-        .filter(|entry| counts_as_dirty(top, entry))
+    status_entries(top)
+        .unwrap_or_default()
+        .iter()
         .filter_map(|entry| entry.get(3..))
         .map(|path| (path.to_string(), changed_at(&top.join(path))))
         .collect()

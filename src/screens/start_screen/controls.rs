@@ -9,6 +9,8 @@ pub(crate) struct Config {
     pub branch: Option<String>,
     pub prefix: String,
     pub copy_mode: bool,
+    /// `-n`: only print the start, write nothing.
+    pub dry: bool,
     pub logs: PathBuf,
     /// Dir of the task drafts.
     pub drafts: PathBuf,

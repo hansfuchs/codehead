@@ -74,7 +74,12 @@ impl Checkpoint {
             steps,
         )
             .hash(&mut hasher);
-        (crate::ui::theme::pal(), crate::ui::markdown::marks_hash()).hash(&mut hasher);
+        (
+            crate::ui::theme::pal(),
+            crate::ui::markdown::marks_hash(),
+            std::env::current_dir().ok(),
+        )
+            .hash(&mut hasher);
 
         Checkpoint {
             key: hasher.finish(),

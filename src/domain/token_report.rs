@@ -361,7 +361,7 @@ pub(crate) fn short(tokens: u64) -> String {
 /// The report as plain text: per agent (and the thread, 2+ agents) 1 table.
 pub(crate) fn render(report: &Report) -> String {
     let mut text = format!(
-        "tokens: {}\n~ estimate: 4 bytes = 1 token; billed = size × model calls while in the context\n",
+        "tokens: {}\n~ estimate: {BYTES_PER_TOKEN} bytes = 1 token; billed = size × model calls while in the context\n",
         report.title
     );
 

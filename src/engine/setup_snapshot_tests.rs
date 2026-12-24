@@ -27,9 +27,21 @@ fn a_snapshot_key_names_the_repo_and_its_base_commit() {
 
     let key = key_of(&dir).unwrap();
 
-    assert!(key.ends_with(&head[..12]), "{key}");
+    assert!(key.contains(&format!("-{}-", &head[..12])), "{key}");
     assert!(crate::infra::sandbox::valid_name(&key));
     assert_eq!(image_tag("k"), "codehead-setup:k");
+
+    // another setup, another image: 0 snapshot of the old ones
+    std::fs::create_dir_all(dir.join(".codehead")).unwrap();
+    std::fs::write(dir.join(".codehead/setup"), "npm ci").unwrap();
+    let with_setup = key_of(&dir).unwrap();
+
+    std::fs::write(dir.join(".devcontainer.json"), r#"{"image":"node:24"}"#).unwrap();
+    let with_image = key_of(&dir).unwrap();
+
+    assert_ne!(key, with_setup);
+    assert_ne!(with_setup, with_image);
+    assert_eq!(key_of(&dir).unwrap(), with_image);
 }
 
 #[test]

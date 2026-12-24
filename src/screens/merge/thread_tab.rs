@@ -65,6 +65,10 @@ impl ThreadTab {
         self.list.picking() || self.detail.typing()
     }
 
+    pub(crate) fn paste(&mut self, text: &str) -> bool {
+        self.list.picking() || self.detail.paste(text)
+    }
+
     /// `[ ]`: the PR DELTA rows on in the list.
     pub(crate) fn step(&mut self, delta: isize) {
         self.sync();

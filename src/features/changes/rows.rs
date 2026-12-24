@@ -183,7 +183,18 @@ fn append_file_notes(rows: &mut Vec<Row>, i: usize, file: &FileDiff, view: &View
                 && row.at == Some(line)
         };
 
-        let at = rows[start..].iter().position(hit).map_or(rows.len(), |offset| {
+        // a removed line counts by its old number: the line LINE of the new text comes first
+        let new_side = |row: &Row| match row.body {
+            Body::Diff(hunk, index) => file.hunks[hunk].lines[index].new.is_some(),
+            Body::Side(_, _, added) => added.is_some(),
+            _ => true,
+        };
+        let found = rows[start..]
+            .iter()
+            .position(|row| hit(row) && new_side(row))
+            .or_else(|| rows[start..].iter().position(hit));
+
+        let at = found.map_or(rows.len(), |offset| {
             let first = start + offset;
 
             first + 1 + rows[first + 1..].iter().take_while(|row| hit(row)).count()

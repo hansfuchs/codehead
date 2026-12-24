@@ -71,6 +71,11 @@ fn watch_line(line: &str) -> Option<Job> {
     })
 }
 
+/// 2 workflows may each have a job `test`: their links tell them apart. A watched run prints 0 link.
+fn same(known: &Job, job: &Job) -> bool {
+    known.name == job.name && (known.url == job.url || known.url.is_empty() || job.url.is_empty())
+}
+
 /// The jobs OUTPUT tells of: each once, as it was printed last.
 pub(crate) fn jobs(output: &str) -> Vec<Job> {
     let mut jobs: Vec<Job> = Vec::new();
@@ -79,7 +84,7 @@ pub(crate) fn jobs(output: &str) -> Vec<Job> {
         .lines()
         .filter_map(|line| check_line(line).or_else(|| watch_line(line)))
     {
-        match jobs.iter_mut().find(|known| known.name == job.name) {
+        match jobs.iter_mut().find(|known| same(known, &job)) {
             Some(known) => *known = job,
             None => jobs.push(job),
         }

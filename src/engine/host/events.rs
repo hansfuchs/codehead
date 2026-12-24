@@ -78,12 +78,15 @@ impl Host {
 
         collect_open_turns(&mut open, self);
 
+        // before the end lines go in: they are new, the cut turn can be days old
+        let (events, now) = (store::events(&self.id), crate::engine::now_ms());
+
         for agent in &open {
             self.log(Some(agent), session_ended());
         }
 
         // an agent back from its limit gets its `continue` again (`run_resumes`)
-        open.retain(|agent| !self.resume.contains_key(agent));
+        open.retain(|agent| !self.resume.contains_key(agent) && super::resume::retry_allowed(agent, &events, now));
 
         for agent in &open {
             self.resume_cut(agent);
@@ -391,8 +394,10 @@ fn record_turn_end(agent: &str, host: &mut Host, pending_resume: &mut Option<Str
     let limit = error.filter(|message| crate::domain::chat::usage_limit(message));
 
     // a limit is a wait, not the end: the sub-thread goes on after it
-    if error.is_some() && limit.is_none() {
-        host.kid.failed = error.map(String::from);
+    match (error, limit) {
+        (None, _) => drop(host.kid.failed.remove(agent)),
+        (Some(error), None) => drop(host.kid.failed.insert(agent.to_string(), error.to_string())),
+        (Some(_), Some(_)) => {}
     }
 
     *pending_resume = limit.map(String::from);

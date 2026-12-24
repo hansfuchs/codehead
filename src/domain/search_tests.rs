@@ -62,3 +62,13 @@ fn a_jump_is_for_its_thread_once() {
     assert_eq!(take_jump("tj"), Some(42));
     assert_eq!(take_jump("tj"), None);
 }
+
+#[test]
+fn a_hit_at_the_end_keeps_the_last_char_in_the_width() {
+    let message = Msg::new("t", "x", "owner", 1, &format!("{}needle!", "word ".repeat(20)));
+
+    let (text, _) = snippet(&message, "needle", 30);
+
+    assert!(text.ends_with("needle!"), "{text}");
+    assert_eq!(text.chars().count(), 30);
+}

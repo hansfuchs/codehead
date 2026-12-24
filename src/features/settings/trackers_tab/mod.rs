@@ -36,6 +36,8 @@ pub(crate) struct TrackersTab {
     status: bool,
     /// Team, started, review, done.
     texts: [TextArea; 4],
+    /// The file's text when the kind went to none: the next kind writes over it, the owner's other keys stay.
+    removed: String,
     /// The Linear key as typed: masked on screen, into the keychain on enter.
     secret: String,
     /// The key is in the keychain or `$LINEAR_API_KEY`. None: not checked (0 Linear).
@@ -57,6 +59,7 @@ impl TrackersTab {
             kind: None,
             status: true,
             texts: texts(None, ["", "", "", ""]),
+            removed: String::new(),
             secret: String::new(),
             has_key: None,
             cursor: 0,
@@ -78,6 +81,11 @@ impl TrackersTab {
         self.load();
     }
 
+    /// An esc leaves an open field here.
+    pub(crate) fn holds_esc(&self) -> bool {
+        self.editing
+    }
+
     /// The file as it is now (another thread may have written it).
     pub(crate) fn enter(&mut self) {
         self.load();
@@ -97,6 +105,7 @@ impl TrackersTab {
         self.status = config.as_ref().is_none_or(|config| config.status);
         self.texts = texts(kind, [&team, &names[0], &names[1], &names[2]]);
         self.editing = false;
+        self.secret.clear();
         self.cursor = self.cursor.min(self.rows().len() - 1);
         self.check_key();
 

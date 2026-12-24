@@ -107,8 +107,36 @@ fn task_text_holds_issue_comments_images_and_the_reference() {
     assert!(text.starts_with("Crash on start\n\nIssue: GitHub 12 · by ana · https://github.com/o/r/issues/12\n"));
     assert!(text.contains("\nSteps: run it.\n"));
     assert!(text.contains("- bo (2026-11-02): same\n"));
-    assert!(text.contains("- /data/image-1.png (from https://x.io/1.png)\n"));
-    assert!(text.ends_with("add `Closes #12` so the tracker links the PR."));
+    assert!(text.contains("- https://x.io/1.png is image-1.png\n"));
+
+    let (body, files) = crate::domain::chat::attachments(&text);
+
+    assert!(body.contains("add `Closes #12` so the tracker links the PR."));
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].path, "/data/image-1.png");
+}
+
+/// The comment codehead writes to link its PR is not news for the owner.
+#[test]
+fn codeheads_own_link_comment_is_not_new() {
+    let url = "https://github.com/o/r/pull/7";
+    let mut saved = link("5", "own-link");
+
+    saved.prs = vec![url.into()];
+    saved.seen = vec!["c1".into()];
+
+    let comments = vec![
+        comment("c1", "bo", "old"),
+        comment("c2", "me", &format!("PR: {url}")),
+        comment("c3", "me", &format!("MR: {url}\n")),
+        comment("c4", "bo", &format!("PR: {url} looks good")),
+    ];
+    let new: Vec<String> = super::sync::unseen(comments, &saved)
+        .into_iter()
+        .map(|comment| comment.id)
+        .collect();
+
+    assert_eq!(new, ["c4"]);
 }
 
 #[test]

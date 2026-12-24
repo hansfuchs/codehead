@@ -1,6 +1,6 @@
 use super::*;
 
-fn test_state() -> (
+pub(super) fn test_state() -> (
     State,
     std::sync::mpsc::Receiver<String>,
     std::sync::mpsc::Receiver<(String, Out)>,
@@ -21,14 +21,14 @@ fn test_state() -> (
     (state(stdin, setup, "ada".into(), tx), lines, rx)
 }
 
-fn sent(lines: &std::sync::mpsc::Receiver<String>) -> Vec<Value> {
+pub(super) fn sent(lines: &std::sync::mpsc::Receiver<String>) -> Vec<Value> {
     lines
         .try_iter()
         .map(|line| serde_json::from_str(&line).unwrap())
         .collect()
 }
 
-fn events(rx: &std::sync::mpsc::Receiver<(String, Out)>) -> Vec<Out> {
+pub(super) fn events(rx: &std::sync::mpsc::Receiver<(String, Out)>) -> Vec<Out> {
     rx.try_iter().map(|(_, out)| out).collect()
 }
 

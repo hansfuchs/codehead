@@ -32,7 +32,9 @@ fn branch_writes_run_but_never_touch_remote_refs_or_rename_a_checked_out_branch(
     assert_eq!(gate("branch -u origin/main"), Ok(Gate::Run));
     assert_eq!(gate("branch -m free renamed"), Ok(Gate::Run));
     assert!(gate("branch -dr origin/main").is_err());
+    assert!(gate("branch --remo -d origin/main").is_err());
     assert!(gate("branch -m peer other").is_err());
+    assert!(gate("branch --mov peer other").is_err());
     assert!(gate("branch -m other").is_err());
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -52,7 +54,9 @@ fn ref_deletes_and_maintenance_stay_inside_the_repo() {
     assert!(gate("update-ref -d refs/remotes/origin/main").is_err());
     assert!(gate("update-ref -d HEAD").is_err());
     assert!(gate("update-ref refs/heads/x HEAD").is_err());
+    assert!(gate("update-ref -m -d refs/heads/x HEAD").is_err());
     assert!(gate("tag -s v1").is_err());
+    assert!(gate("tag -a leak -F /etc/passwd --format -d").is_err());
     assert!(gate("maintenance start").is_err());
     assert!(gate("sparse-checkout set --stdin").is_err());
     assert!(gate("commit -m x").is_err());
@@ -65,18 +69,24 @@ fn worktree_paths_go_absolute_and_live_checkouts_stay() {
     let live = || vec![PathBuf::from("/repo/live")];
     let gate = |line: &str| gate_with(&strings(line), here, Path::new("/repo/app"), &live);
 
-    assert_eq!(
-        gate("worktree remove ../../slot"),
-        Ok((Gate::Run, strings("worktree remove /repo/app/sub/../../slot")))
-    );
+    let (asked, args) = gate("worktree remove ../../slot").unwrap();
+
+    assert!(matches!(asked, Gate::Ask(why) if why.ends_with("with its ignored files")));
+    assert_eq!(args, strings("worktree remove /repo/app/sub/../../slot"));
     assert_eq!(
         gate("worktree prune --expire now"),
         Ok((Gate::Run, strings("worktree prune --expire now")))
     );
-    assert!(matches!(
-        gate("worktree remove --force /tmp/slot"),
-        Ok((Gate::Ask(_), _))
-    ));
+
+    for force in ["--force", "-ff", "--forc"] {
+        let asked = gate(&format!("worktree remove {force} /tmp/slot"));
+
+        assert!(
+            matches!(asked, Ok((Gate::Ask(why), _)) if why.ends_with("with its changes")),
+            "{force}"
+        );
+    }
+
     assert!(matches!(gate("worktree move /tmp/a /tmp/b"), Ok((Gate::Ask(_), _))));
     assert!(matches!(gate("worktree repair /tmp/a"), Ok((Gate::Ask(_), _))));
     assert!(gate("worktree remove /repo/live").is_err());

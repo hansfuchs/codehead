@@ -18,6 +18,12 @@ usage: codehead                    the thread you opened last (esc esc: the star
                                   line each; install [name…]: the missing ones, 0 root; trust: portless trust (--help)
        codehead side-jobs [--check] who runs each side job (review, classify, commit, handoff, workers);
                                   --check: 1 small call per job in this dir, exit 1 on a fail
+       codehead density [--check] [path…]
+                                  blank lines between blocks in git's files below the paths: fixes them;
+                                  --check: lists them, exit 1 on a find
+       codehead comments [--strict] [--since <rev>] [path…]
+                                  comments longer than 1 line, listed; --since: only lines added since that
+                                  commit; --strict: exit 1 on a find
        codehead linear-key        a Linear API key from stdin into the keychain (issue trackers)
        codehead login-token <harness> [--remove]
                                   the login of a harness whose login the sandbox hides (macOS keychain):
@@ -123,7 +129,7 @@ updates: 1 check per day (github.com releases, in the background). a newer relea
 tools:   a missing tool (codehead tools): a system notification (ctrl+n) with the command that fixes
          it. 0 installs unasked, 0 root, 0 change to the OS trust store. $CODEHEAD_NO_TOOL_NOTES=1: 0 notes.
 layout:  $CODEHEAD_PROMPT_ROWS=2: the empty thread prompt has 2 text rows (default: 1/4 of the screen's rows over 16, max. 5).
-debug:   $CODEHEAD_KEYLOG=<file>: every key of the text inputs, with its time (a report on keys the
+debug:   $CODEHEAD_KEYLOG=1: every key event in ~/.cache/codehead/keys.log (a report on keys the
          terminal sends in a way codehead does not expect, e.g. the macOS double-space period).
 inputs:  all text fields (title, prompt, agent form, filters, thread prompt): ctrl+z / ⌘z undo,
          ctrl+shift+z / ⌘⇧z redo (ctrl+y too). ⌘ keys need a terminal with the kitty keyboard protocol.
@@ -196,7 +202,7 @@ engine:  codehead runs the agents itself. 1 host process per thread (codehead ho
          agents keep working after codehead closes; it exits 15 min. after the last turn). it runs 1
          harness session per agent and resumes it on the agent's next message. harnesses: claude
          (claude -p, stream-json), codex, opencode, goose, cursor, pi, omp, devin, grok, kimi, amp,
-         hermes, openclaw (Agent Client Protocol; $CODEHEAD_ACP_<NAME> or `command` in the agent
+         hermes, openclaw, gemini, copilot, kiro, droid, vibe, muse (Agent Client Protocol; $CODEHEAD_ACP_<NAME> or `command` in the agent
          file: another command). every harness runs in an OS sandbox (bwrap / Seatbelt; setting sandbox: os | container | ssh:<host> |
          provider:<name> | off; container: Docker / Podman, image from .devcontainer/; ssh / provider: the
          thread's host on that box, its socket forwarded, its code by git push, pushes back here):
@@ -209,7 +215,7 @@ editor:  alt+1 (F1) on every tab: the code tab, the keys in its editor. alt+m th
          c the chat beside it (start screen: the new-thread form, with the file and the selected lines),
          t the terminals (below), alt+m again the whole menu. esc in the chat: the
          editor, the chat stays. esc esc in a thread: the start screen. the editor
-         gets every key but alt+1-5, F1, ctrl+t, alt+m and the sidebar's (alt+t, ctrl+p): F2-F5, esc and tab
+         gets every key but alt+1-5, F1-F5, ctrl+t, alt+m and the sidebar's (alt+t, ctrl+p): esc and tab
          are the editor's. ctrl+p for the editor too: set keys.sidebar (\"alt+t\" will do).
          a terminal that keeps alt+digit for itself (its tabs): F1.
          an agent's edit locks that file here until the agent is done with it, 2 min at most;

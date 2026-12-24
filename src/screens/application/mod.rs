@@ -252,6 +252,7 @@ pub(crate) fn configuration(args: &Args) -> (PathBuf, Config) {
         branch: args.branch.clone(),
         prefix: crate::infra::config::prefix(),
         copy_mode: args.copy,
+        dry: args.dry,
         logs: engine::logs_dir(),
         drafts: crate::domain::drafts::dir(),
         spaces: Some(crate::domain::spaces::dir()),

@@ -142,7 +142,10 @@ def main():
         img.save(os.path.splitext(a.out)[0] + ".png")
 
     ff.stdin.close()
-    ff.wait()
+
+    if ff.wait():
+        sys.exit(f"{a.out}: ffmpeg failed ({ff.returncode})")
+
     print(f"{a.out}: {total / a.fps:.1f}s, {total} frames")
 
 

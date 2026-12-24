@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::git;
+use super::{branch, git};
 
 /// Commits listed at most (a long history: the newest ones).
 pub(crate) const MAX: usize = 50;
@@ -46,18 +46,8 @@ impl Commits {
     }
 }
 
-/// DIR's branch (None: detached HEAD).
-fn branch(dir: &Path) -> Option<String> {
-    let branch = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"])
-        .ok()?
-        .trim()
-        .to_string();
-
-    (!branch.is_empty() && branch != "HEAD").then_some(branch)
-}
-
 /// The remote branch B of DIR tracks when that remote branch has B's name (`refs/heads/B`).
-fn tracked_remote(dir: &Path, branch: &str) -> Option<String> {
+pub(crate) fn tracked_remote(dir: &Path, branch: &str) -> Option<String> {
     let out = git(
         dir,
         &[
@@ -254,6 +244,14 @@ impl Uncommitted {
     }
 }
 
+/// Push HEAD to the branch of its name on the remote it tracks (else `origin`), and track it.
+pub(crate) fn push_head(dir: &Path) -> Result<String, String> {
+    let branch = branch(dir).ok_or("detached HEAD: 0 branch to push to")?;
+    let remote = tracked_remote(dir, &branch).unwrap_or_else(|| "origin".into());
+
+    super::commit_hooks::push(dir, &remote, &branch, "HEAD", &["push", "-u", &remote, "HEAD"])
+}
+
 /// Push OID and the unpushed commits before it to the branch of the same name, never to another one it tracks.
 pub(crate) fn push_to(dir: &Path, oid: &str) -> Result<String, String> {
     let Some(branch) = branch(dir) else {
@@ -267,7 +265,8 @@ pub(crate) fn push_to(dir: &Path, oid: &str) -> Result<String, String> {
 
     let tracked = tracked_remote(dir, &branch);
     let remote = tracked.clone().unwrap_or_else(|| "origin".into());
-    let out = git(dir, &["push", &remote, &format!("{oid}:refs/heads/{branch}")])?;
+    let refspec = format!("{oid}:refs/heads/{branch}");
+    let out = super::commit_hooks::push(dir, &remote, &branch, oid, &["push", &remote, &refspec])?;
 
     // 0 upstream of the same name yet: the pushed branch becomes it (as `push -u` does)
     if tracked.is_none() {

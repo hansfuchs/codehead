@@ -117,6 +117,12 @@ fn context_click(state: &mut ThreadList, at: Position) -> Out {
 
     state.focus = Focus::List;
     state.cursor = row;
+
+    // a card outside the picks: the actions are its own
+    if state.current().is_some_and(|card| !state.sel.contains(&card.id)) {
+        state.sel.clear();
+    }
+
     state.job_state.actions = (!state.acts().is_empty()).then_some(0);
 
     Out::None

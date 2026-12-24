@@ -7,8 +7,8 @@ bin="target/$target/release/codehead"
 [ -f "$bin" ] || { echo "package: $bin missing" >&2; exit 1; }
 # a cross-compiled binary cannot run here: lipo + the version string check it, else a run of it
 case "$target" in
-  aarch64-apple-darwin) lipo -archs "$bin" | grep -qx arm64 && grep -aqF "$version" "$bin" ;;
-  x86_64-apple-darwin) lipo -archs "$bin" | grep -qx x86_64 && grep -aqF "$version" "$bin" ;;
+  aarch64-apple-darwin) lipo -archs "$bin" | grep -qx arm64 && grep -aqF "$version" "$bin" || exit 1 ;;
+  x86_64-apple-darwin) lipo -archs "$bin" | grep -qx x86_64 && grep -aqF "$version" "$bin" || exit 1 ;;
   *) "$bin" --version | grep -q "$version" ;;
 esac
 out="codehead-$version-$target.tar.gz"

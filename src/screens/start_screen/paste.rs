@@ -6,6 +6,37 @@ impl App {
         self.backup();
     }
 
+    /// An open picker takes the text into its filter, a menu without one drops it. False: 0 open.
+    fn picker_paste(&mut self, text: &str) -> bool {
+        let line = text.lines().next().unwrap_or_default().trim();
+
+        if self.overlays.menu.is_some() || self.overlays.ctx.is_some() || self.draft_selection.drafts_menu.is_some() {
+            return true;
+        }
+
+        if let Some(picker) = &mut self.repository.repo_pick {
+            picker.paste(line);
+            return true;
+        }
+
+        if let Some(menu) = &self.repository.where_menu {
+            let query = format!("{}{line}", menu.query);
+
+            super::where_menu::filter_where_menu(self, query);
+            return true;
+        }
+
+        let Some(menu) = &mut self.issues.menu else {
+            return false;
+        };
+
+        menu.query.push_str(line);
+        menu.cursor = 0;
+        menu.offset = 0;
+
+        true
+    }
+
     pub(super) fn paste_inner(&mut self, text: &str) {
         self.settings_typed |= self.compose.screen == Screen::Pick && self.tab == Tab::Settings;
 
@@ -16,7 +47,7 @@ impl App {
             return;
         }
 
-        if self.overlays.modal.is_some() || self.code_paste(text) {
+        if self.overlays.modal.is_some() || self.picker_paste(text) || self.code_paste(text) {
             return;
         }
 

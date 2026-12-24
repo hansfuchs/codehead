@@ -37,6 +37,7 @@ pub(crate) enum Action {
 }
 
 /// Quick command of the host: label, hotkey hint, id, section (a heading row over each section).
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Item {
     pub label: String,
     pub key: String,
@@ -112,15 +113,28 @@ fn builtins() -> Vec<Item> {
     ]
 }
 
+/// The codehead commands, then ITEMS. A row whose key an earlier row has shows none: the key runs the earlier one.
+fn rows(items: Vec<Item>) -> Vec<Item> {
+    let mut all = builtins();
+
+    for mut item in items {
+        let taken = |row: &Item| row.id != KEY_ROW && row.key == item.key;
+
+        if item.id != KEY_ROW && item.key != "menu" && all.iter().any(taken) {
+            item.key.clear();
+        }
+
+        all.push(item);
+    }
+
+    all
+}
+
 impl Menu {
     /// ITEMS: the host's quick commands (after the codehead commands).
     pub(crate) fn new(items: Vec<Item>) -> Menu {
-        let mut all = builtins();
-
-        all.extend(items);
-
         Menu {
-            items: all,
+            items: rows(items),
             qcursor: 0,
             qoffset: 0,
             layout: MenuLayout {
@@ -143,18 +157,14 @@ impl Menu {
 
     /// The host's quick commands again, they changed while the menu is open. The cursor stays on its command.
     pub(crate) fn set_items(&mut self, items: Vec<Item>) {
-        let same = self.items.len() == builtins().len() + items.len()
-            && self.items.iter().skip(builtins().len()).zip(&items).all(|(old, new)| {
-                (old.id, &old.label, &old.key, old.section) == (new.id, &new.label, &new.key, new.section)
-            });
-        if same {
+        let items = rows(items);
+        if items == self.items {
             return;
         }
 
         let picked = self.items.get(self.qcursor).map(|item| (item.id, item.key.clone()));
 
-        self.items = builtins();
-        self.items.extend(items);
+        self.items = items;
         self.qcursor = picked
             .and_then(|(id, key)| self.items.iter().position(|item| item.id == id && item.key == key))
             .unwrap_or(0)

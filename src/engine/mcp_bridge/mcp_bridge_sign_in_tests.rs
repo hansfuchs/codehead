@@ -98,3 +98,23 @@ fn live_discovery_finds_linears_endpoints() {
         }
     );
 }
+
+/// A browser's idle connection before the callback holds it up for a second at most.
+#[test]
+fn an_idle_connection_does_not_block_the_callback() {
+    use std::io::Write as _;
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap();
+    let idle = std::net::TcpStream::connect(at).unwrap();
+    let mut callback = std::net::TcpStream::connect(at).unwrap();
+
+    callback
+        .write_all(b"GET /callback?code=c1&state=s1 HTTP/1.1\r\n\r\n")
+        .unwrap();
+    let code = wait_for_code(listener, "s1");
+
+    assert_eq!(code.as_deref(), Ok("c1"));
+
+    drop(idle);
+}

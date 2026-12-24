@@ -105,7 +105,7 @@ pub(crate) const SECRETS: [&str; 90] = [
 ];
 
 /// Env vars a sandboxed process never gets: agents, forge tokens, buses and displays that reach outside the sandbox.
-pub(crate) const SESSION_ENV: [&str; 12] = [
+pub(crate) const SESSION_ENV: [&str; 15] = [
     "SSH_AUTH_SOCK",
     "SSH_AGENT_PID",
     "GPG_AGENT_INFO",
@@ -116,6 +116,9 @@ pub(crate) const SESSION_ENV: [&str; 12] = [
     "GH_TOKEN",
     "GITHUB_TOKEN",
     "GH_ENTERPRISE_TOKEN",
+    "GITHUB_ENTERPRISE_TOKEN",
+    "GITLAB_TOKEN",
+    "GITLAB_ACCESS_TOKEN",
     "GIT_ASKPASS",
     "SSH_ASKPASS",
 ];

@@ -466,3 +466,26 @@ fn the_spaces_screen_shows_found_logins_under_the_blank_row_not_in_the_choice() 
     assert_eq!(rows[skip + 1], "", "{rows:#?}");
     assert_eq!(rows[skip + 2], "found: claude a@example.com → work", "{rows:#?}");
 }
+
+#[test]
+fn a_new_harness_list_gives_the_crew_its_harnesses() {
+    let mut wizard = setup(true);
+
+    wizard.harness_state.installed = vec!["gone"];
+    wizard.build_crew();
+    wizard.go(at(Screen::Harness));
+    wizard.key(key(KeyCode::Char('r')));
+
+    assert!(wizard.crew_state.crew.iter().all(|member| member.harness != "gone"));
+}
+
+#[test]
+fn the_tools_screen_without_a_question_takes_0_yes() {
+    let mut wizard = Wizard::on(false, || (machine().0, Some(true)));
+
+    wizard.go(at(Screen::Tools));
+    wizard.tools_state.rows.clear();
+    wizard.key(key(KeyCode::Char(' ')));
+
+    assert!(!wizard.tools_state.trust, "0 trust row: space picks nothing unseen");
+}

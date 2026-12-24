@@ -117,7 +117,7 @@ type AgentSnapshot = (
     Vec<Agent>,
     String,
     HashMap<String, Vec<Use>>,
-    Option<Vec<crate::domain::spaces::Space>>,
+    Option<Result<Vec<crate::domain::spaces::Space>, String>>,
 );
 
 /// 2 esc presses within this time: quit on the task tab, close local controls elsewhere.
@@ -401,6 +401,9 @@ use mouse_form::mouse_agent_form;
 
 #[cfg(test)]
 mod start_screen_mouse_tests;
+
+#[cfg(test)]
+mod start_screen_task_keep_tests;
 
 pub(crate) use crate::domain::matcher::fuzzy;
 pub(crate) use crate::infra::paths::tilde;

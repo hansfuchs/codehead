@@ -54,6 +54,7 @@ impl View {
             let _ = std::env::set_current_dir(&dir);
         }
 
+        self.stream.dirty = true;
         self.panes.files = crate::features::files::View::new(&self.id, &dir);
         self.prompt.paths = crate::ui::paths::Paths::new(&dir);
         self.prompt.command.cwd.clone_from(&dir);
@@ -73,12 +74,7 @@ impl View {
     pub(super) fn kickoff_failed(&mut self, task: &str) {
         let _ = store::update(&self.id, |thread| thread.kickoff = false);
 
-        if self.prompt.input.text().trim().is_empty() {
-            self.prompt.input.set_text(task);
-            self.prompt.input.move_end();
-            self.save_prompt();
-        }
-
+        self.text_back(task, None);
         self.toast("the thread's host did not start · the task waits in the prompt · ctrl+enter: send");
         self.stream.dirty = true;
     }
@@ -99,6 +95,7 @@ impl View {
 
         // the head in front: every item index moved, the search's texts again
         self.find.reset(shift);
+        self.stream.flash = self.stream.flash.map(|item| item + shift);
         self.place_sequence_ask();
 
         if self.thread.asks.first().map(|ask| ask.id.clone()) != asks {
@@ -144,6 +141,12 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
         *worktree = true;
     }
 
+    if matches!(event.kind, store::Kind::Shell { .. }) {
+        view.shell_state
+            .shell_ctx
+            .extend(view.thread.items.last().and_then(super::shell::context_of));
+    }
+
     // the logged text (or the turn's end) replaces the live chunks of its agent
     if matches!(
         event.kind,
@@ -156,10 +159,7 @@ fn read_event(view: &mut View, worktree: &mut bool, event: &store::Event) {
     if let store::Kind::Prompt { from, text, .. } = &event.kind
         && from == "owner"
     {
-        view.prompt
-            .pending
-            .retain(|(sent, _, _)| !text.starts_with(sent.as_str()) && !sent.starts_with(text.as_str()));
-        view.stream.dirty = true;
+        view.prompt_logged(text);
     }
 
     if let (store::Kind::TurnEnd { .. }, Some((_, old, _))) = (&event.kind, &view.prompt.queued)
@@ -244,9 +244,16 @@ fn offer_fallback(view: &mut View, event: &store::Event) {
         return;
     }
 
-    let Some(new) =
-        crate::domain::limit_fallback::fallback(&view.agents.harness_of, &view.agents.members, &harness, &windows)
-    else {
+    // only agents this thread's space lets in
+    let reach = view.agents.reach();
+    let can_join: Vec<(String, String)> = view
+        .agents
+        .harness_of
+        .iter()
+        .filter(|(name, _)| reach.iter().any(|agent| agent.name == *name))
+        .cloned()
+        .collect();
+    let Some(new) = crate::domain::limit_fallback::fallback(&can_join, &view.agents.members, &harness, &windows) else {
         return;
     };
 

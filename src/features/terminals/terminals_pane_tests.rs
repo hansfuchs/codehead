@@ -401,3 +401,26 @@ fn a_worktree_in_the_making_shows_the_pane_and_starts_the_shell_later() {
 
     assert!(bench.text().contains(" 1 sh ⌄ "));
 }
+
+/// Output that comes in during a drag: the selection still starts at the pressed word.
+#[test]
+fn new_output_moves_the_start_of_a_selection_with_its_text() {
+    let mut bench = Bench::new("terminals-select-scroll");
+
+    bench.toggle();
+    bench.type_line("echo pic''ked; sleep 1; seq 100 160; echo do''ne");
+    let text = bench.until("  picked");
+    let row = text.lines().position(|row| row.contains("  picked")).expect("its row") as u16;
+
+    bench.mouse(MouseEventKind::Down(MouseButton::Left), 96, row);
+    bench.mouse(MouseEventKind::Drag(MouseButton::Left), 98, row);
+    bench.until("  done");
+    bench.mouse(MouseEventKind::Drag(MouseButton::Left), 98, 20);
+
+    let picked = terminals::with(&bench.dir, |all| all.now().and_then(terminals::Terminal::selected));
+
+    assert!(
+        picked.as_deref().is_some_and(|text| text.starts_with("picked")),
+        "{picked:?}"
+    );
+}

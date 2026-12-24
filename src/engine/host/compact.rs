@@ -1,6 +1,6 @@
 //! `compact`: an agent's context shrinks, natively or by a restart with a summary; its thread stays.
 
-use super::{Duration, Host, Instant, Kind, Value, json, store};
+use super::{Duration, Host, Input, Instant, Kind, Value, json, store};
 
 /// What every compaction keeps: the facts a summary loses first (Factory 2025: the file trail).
 pub(crate) const FOCUS: &str = "Keep: the goal and the owner's words that set it; decisions and why; \
@@ -47,10 +47,14 @@ impl Host {
     }
 
     /// Compact AGENT's idle session: `native` or `restart`.
-    fn compact_agent(&mut self, agent: &str) -> Result<&'static str, String> {
+    pub(super) fn compact_agent(&mut self, agent: &str) -> Result<&'static str, String> {
         let thread = self.thread()?;
         if !thread.sessions.contains_key(agent) && !self.sessions.contains_key(agent) {
             return Err("0 session".into());
+        }
+
+        if self.carrying.contains_key(agent) {
+            return Err("its compaction runs".into());
         }
 
         self.ensure(agent)?;
@@ -73,16 +77,15 @@ impl Host {
         Ok("native")
     }
 
-    /// The restart: the session ends now, the summary comes from a side job (minutes).
-    fn restart_compact(&mut self, agent: &str) -> Result<(), String> {
+    /// The restart: the summary comes from a side job (minutes), its messages wait. A failure keeps the old session.
+    pub(super) fn restart_compact(&mut self, agent: &str) -> Result<(), String> {
+        let inputs = self.inputs.clone().ok_or("0 host loop for the summary")?;
+
         if let Some(mut live) = self.sessions.remove(agent) {
             live.session.kill();
         }
 
-        store::update(&self.id, |thread| {
-            thread.sessions.remove(agent);
-        })?;
-
+        self.carrying.insert(agent.to_string(), Vec::new());
         self.log(
             Some(agent),
             compact_event("started", "fresh session, summary on its way"),
@@ -90,7 +93,11 @@ impl Host {
 
         let (id, agent) = (self.id.clone(), agent.to_string());
 
-        std::thread::spawn(move || write_carry(&id, &agent));
+        std::thread::spawn(move || {
+            write_carry(&id, &agent);
+
+            let _ = inputs.send(Input::Carried(agent));
+        });
 
         Ok(())
     }
@@ -281,6 +288,7 @@ Markdown `##` sections. Max. 400 words. Facts only.\n\n# Task\n\n{}\n\n# Thread 
             let facts = crate::domain::handoff::facts(&thread);
 
             let saved = store::update(id, |stored| {
+                stored.sessions.remove(agent);
                 stored
                     .carry
                     .insert(agent.to_string(), format!("{}\n\n{facts}", summary.trim()));

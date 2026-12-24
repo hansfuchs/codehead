@@ -110,10 +110,10 @@ impl Pane {
                 self.ending = None;
                 Outcome::Taken
             }
-            Hit::Again => {
+            Hit::Again(number) => {
+                self.go(place, number);
                 let size = self.size();
 
-                self.keys = true;
                 terminals::with(place.dir, |all| all.again(size));
                 Outcome::Taken
             }
@@ -130,7 +130,7 @@ impl Pane {
 
         match drag {
             Drag::Size { edge, shape, moved } => self.drag_edge(edge, shape, moved, event, place),
-            Drag::Text(anchor) => self.select(anchor, event, up, place),
+            Drag::Text => self.select(event, up, place),
             Drag::Program => {
                 self.on_current(event, place, |pty, column, row| forward(pty, event, column, row));
                 Outcome::Taken
@@ -183,9 +183,9 @@ impl Pane {
     }
 
     /// Selects from ANCHOR to the event; the end of the drag copies it.
-    fn select(&mut self, anchor: Point, event: MouseEvent, up: bool, place: &Place) -> Outcome {
+    fn select(&mut self, event: MouseEvent, up: bool, place: &Place) -> Outcome {
         if !up {
-            self.on_current(event, place, |pty, column, row| select_to(pty, anchor, column, row));
+            self.on_current(event, place, select_to);
             return Outcome::Taken;
         }
 
@@ -239,8 +239,11 @@ fn on_output(pty: &Pty, event: MouseEvent, column: u16, row: u16) -> Option<Drag
         MouseEventKind::Down(MouseButton::Left) => {
             let mut term = pty.term.lock();
 
-            term.selection = None;
-            return Some(Drag::Text(point(term.grid().display_offset(), column, row)));
+            let at = point(term.grid().display_offset(), column, row);
+
+            // empty until a drag; new output moves it with its text
+            term.selection = Some(Selection::new(SelectionType::Simple, at, Side::Left));
+            return Some(Drag::Text);
         }
         _ => {}
     }
@@ -248,20 +251,14 @@ fn on_output(pty: &Pty, event: MouseEvent, column: u16, row: u16) -> Option<Drag
     None
 }
 
-fn select_to(pty: &Pty, anchor: Point, column: u16, row: u16) {
+fn select_to(pty: &Pty, column: u16, row: u16) {
     let mut term = pty.term.lock();
     let end = point(term.grid().display_offset(), column, row);
 
-    let (from, to) = if end < anchor {
-        (Side::Right, Side::Left)
-    } else {
-        (Side::Left, Side::Right)
-    };
-
-    let mut selection = Selection::new(SelectionType::Simple, anchor, from);
-
-    selection.update(end, to);
-    term.selection = Some(selection);
+    if let Some(selection) = &mut term.selection {
+        selection.update(end, Side::Left);
+        selection.include_all();
+    }
 }
 
 /// The program asked for the mouse and gets EVENT.

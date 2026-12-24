@@ -55,13 +55,14 @@ impl Tracker for Gitlab {
     }
 
     fn comments(&self, id: &str) -> Result<Vec<Comment>, String> {
+        // the newest 100, oldest first
         let path = format!(
-            "{}/notes?sort=asc&order_by=created_at&per_page=100",
+            "{}/notes?sort=desc&order_by=created_at&per_page=100",
             Self::issue_path(id)
         );
         let out = glab(&self.dir, &["api", &path])?;
 
-        parse_comments(&out)
+        parse_comments(&out).map(|comments| comments.into_iter().rev().collect())
     }
 
     fn set_status(&self, id: &str, phase: Phase) -> Result<(), String> {
@@ -73,8 +74,8 @@ impl Tracker for Gitlab {
             fields.push(format!("add_labels={label}"));
         }
 
-        if !before.is_empty() && before != label {
-            fields.push(format!("remove_labels={before}"));
+        if !before.is_empty() {
+            fields.push(format!("remove_labels={}", before.join(",")));
         }
 
         if phase == Phase::Done {

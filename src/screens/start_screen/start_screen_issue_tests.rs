@@ -70,6 +70,56 @@ fn a_tracker_shows_the_issue_row() {
 }
 
 #[test]
+fn the_best_match_is_on_top_and_another_repos_list_is_dropped() {
+    let (mut app, repo) = app_in_repo("sort", true);
+    let list = vec![
+        issue("1", "a long crash story with login somewhere"),
+        issue("2", "login"),
+    ];
+
+    app.issues.list = Some((repo.clone(), Ok(list)));
+
+    assert_eq!(app.issue_rows("login")[0], 1);
+
+    app.issues
+        .list_reads
+        .request("/other".into(), || (Ok(vec![issue("9", "theirs")]), Vec::new()));
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    app.poll_issues();
+
+    assert_eq!(app.issue_list().len(), 2);
+
+    let _ = std::fs::remove_dir_all(repo);
+}
+
+#[test]
+fn an_issue_over_a_typed_task_keeps_that_task_as_a_draft() {
+    let (mut app, repo) = app_in_repo("keep", true);
+    let picked = |id: &str| Pick {
+        repo: repo.clone(),
+        kind: Kind::Gitlab,
+        issue: issue(id, "Crash"),
+        comments: Vec::new(),
+        task: format!("Crash {id}"),
+    };
+
+    app.compose.prompt.set_text("my own task");
+    app.apply_issue(picked("1"));
+    app.apply_issue(picked("2"));
+
+    let drafts = crate::domain::drafts::load(&app.cfg.drafts, "");
+
+    assert_eq!(app.compose.prompt.text(), "Crash 2");
+    assert_eq!(app.compose.picks, ["amon"]);
+    assert_eq!(
+        drafts.iter().map(|draft| draft.prompt.as_str()).collect::<Vec<_>>(),
+        ["my own task"]
+    );
+
+    let _ = std::fs::remove_dir_all(repo);
+}
+
+#[test]
 fn a_picked_issue_fills_the_task_and_names_the_branch() {
     let (mut app, repo) = app_in_repo("apply", true);
     let mut linear = issue("ENG-4", "Fix login");

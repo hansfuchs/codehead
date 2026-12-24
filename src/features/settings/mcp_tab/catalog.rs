@@ -198,7 +198,9 @@ pub(super) fn info_for(item: &Item, mcp_tab: &McpTab) -> Modal {
             let target = server.map_or_default(Server::target);
             let mut lines = vec![format!("{name}: {}", item.action), String::new()];
 
-            if item.action.contains("HTTP") || item.action.contains("SSE") {
+            let own_sign_in = item.state == "needs-auth" && server.is_some_and(|server| server.oauth);
+
+            if item.action.contains("MCP support") {
                 lines.extend([
                     "This harness cannot run HTTP or SSE MCP servers that codehead hands it.".to_string(),
                     "Add the server in the harness itself, then sign in there:".to_string(),
@@ -206,6 +208,8 @@ pub(super) fn info_for(item: &Item, mcp_tab: &McpTab) -> Modal {
                     format!("  codex mcp login {name}"),
                     "Then turn it off for that harness here (g: agents).".to_string(),
                 ]);
+            } else if own_sign_in {
+                lines.push("l: sign in now (codehead steps aside for the terminal).".to_string());
             } else if item.state == "needs-auth" {
                 lines.extend([
                     "codehead cannot sign in to an OAuth server for a harness.".to_string(),
@@ -216,7 +220,7 @@ pub(super) fn info_for(item: &Item, mcp_tab: &McpTab) -> Modal {
                 ]);
             } else {
                 lines.extend([
-                    "Check the command or URL and its secrets (enter on the row: edit).".to_string(),
+                    "Check the command or URL and its secrets (e: edit).".to_string(),
                     "Run it by hand in a terminal to see its error, or add it in the harness".to_string(),
                     "and connect it there (claude: /mcp).".to_string(),
                 ]);
@@ -225,7 +229,8 @@ pub(super) fn info_for(item: &Item, mcp_tab: &McpTab) -> Modal {
             Modal::Info {
                 title: format!("{name} · cannot connect"),
                 lines,
-                login: None,
+                login: own_sign_in.then(|| ("codehead".to_string(), name.clone())),
+                edit: Some(name.clone()),
             }
         }
         Key::Native { harness, name } => native_server_info(item, harness, name),
@@ -272,5 +277,6 @@ fn native_server_info(item: &Item, harness: &String, name: &String) -> Modal {
         login: login
             .filter(|_| item.state == "needs-auth")
             .map(|_| (harness.clone(), name.clone())),
+        edit: None,
     }
 }

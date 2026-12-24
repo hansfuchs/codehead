@@ -324,3 +324,43 @@ fn assert_gate_strip(view: &mut View) {
     assert!(laptop.contains(strip), "{laptop}");
     assert!(narrow.contains("⏸ 4/9 plan approval  gate: answer below"), "{narrow}");
 }
+
+/// The note of an answer carries the pasted file; a refused answer keeps it for the owner.
+#[test]
+fn a_gate_note_takes_its_attachments_along() {
+    let _g = crate::engine::ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    crate::engine::sequences::fixtures::install();
+    let mut thread = store::Thread::new("gate note", "task", Path::new("/tmp"), vec!["ada".into()]);
+    let lib = crate::engine::sequences::Library::load(None);
+    let mut state = crate::engine::sequences::run::SequenceState::new(lib.sequence("new-feature").unwrap(), &lib, 3, 0);
+
+    state.wait = Some(crate::engine::sequences::run::Wait::Gate);
+    thread.sequence = Some(state);
+    std::fs::create_dir_all(store::thread_dir(&thread.id)).unwrap();
+    thread.save().unwrap();
+    let (tx, _rx) = crate::infra::bus::channel();
+    let mut view = View::new(&thread.id, Path::new("/tmp"), "gate note", tx);
+
+    view.agents.members = thread.agents.clone();
+    view.sync_sequencebars();
+    view.sync_sequence_ask();
+    view.prompt.input.set_text("like [image 1]");
+    view.prompt
+        .attachments
+        .push(("[image 1]".into(), PathBuf::from("/tmp/shot.png")));
+    press(&mut view, &[KeyCode::BackTab, KeyCode::Char('1')]);
+
+    let answer = view.ops.borrow().last().cloned().unwrap();
+
+    assert_eq!((&answer["op"], &answer["shown"]), (&json!("flow_answer"), &json!(3)));
+    assert!(
+        answer["note"].as_str().unwrap().contains("- [image 1]: /tmp/shot.png"),
+        "{answer}"
+    );
+    assert_eq!(view.prompt.gate_note.as_deref(), answer["note"].as_str());
+
+    let _ = store::delete(&thread.id);
+}

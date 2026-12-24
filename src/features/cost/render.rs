@@ -8,7 +8,8 @@ pub(crate) fn human(value: u64) -> String {
     match value {
         0 => "·".into(),
         1..1_000 => value.to_string(),
-        1_000..1_000_000 => format!("{:.1}k", value as f64 / 1e3),
+        // 999.95k rounds to "1000.0k"
+        1_000..999_950 => format!("{:.1}k", value as f64 / 1e3),
         _ => format!("{:.1}M", value as f64 / 1e6),
     }
 }

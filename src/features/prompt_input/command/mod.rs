@@ -322,6 +322,10 @@ impl Command {
 #[path = "prompt_input_command_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "prompt_input_command_keys_tests.rs"]
+mod keys_tests;
+
 mod key;
 mod mouse;
 mod placement;
@@ -428,13 +432,18 @@ fn load_command(command: &mut Command, kind: Kind) {
 
     command.source = Some(scope.clone());
 
+    let known = command.items.clone();
+
     command.reads.request(scope, move || {
         let items = match kind {
             Kind::Files => files(&cwd),
             Kind::Notes => notes(&root),
             Kind::Threads => threads(space.as_deref()),
             Kind::Branches => branches(&cwd),
-            Kind::Issues => issues(&cwd),
+            Kind::Issues => match issues(&cwd) {
+                Some(items) => items,
+                None => return known,
+            },
             Kind::Skills => skills(&harnesses, &cwd),
             Kind::Artifacts => scan_artifacts(&crate::infra::config::home().join(".claude/projects")),
         };

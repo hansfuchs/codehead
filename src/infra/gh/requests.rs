@@ -46,6 +46,8 @@ fn finished(
     command.args(args);
 
     if let Some(dir) = dir {
+        // gh runs git there
+        crate::infra::unguarded::check(dir)?;
         command.current_dir(dir);
     }
 

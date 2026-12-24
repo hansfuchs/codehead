@@ -97,7 +97,7 @@ impl App {
                 let logs = self.cfg.logs.clone();
 
                 self.toast(format!("deleting {}…", counted(items.len(), "thread")), false);
-                self.job(move || Job::Threads(crate::ui::worktree_preview::remove(&repo, &items, &logs)));
+                self.job(move || Job::Threads(crate::ui::worktree_preview::remove(&repo, &items, &logs).0));
             }
             ConfirmAction::Agent(agent) => delete_agent(self, *agent),
         }
@@ -116,17 +116,19 @@ impl App {
         let res = match &form.edit {
             Some(old) => agents::edit(old, &spec),
             None => agents::create(&spec),
-        }
-        .and_then(|()| agents::set_effort(form.effort_level()));
+        };
 
-        match res {
-            Ok(()) => {
-                after_agent_saved(self, &form, &spec);
-            }
-            Err(error) => {
-                form.error = Some(error.lines().last().unwrap_or("failed").to_string());
-                self.overlays.modal = Some(Modal::Agent(form));
-            }
+        if let Err(error) = res {
+            form.error = Some(error.lines().last().unwrap_or("failed").to_string());
+            self.overlays.modal = Some(Modal::Agent(form));
+            return;
+        }
+
+        after_agent_saved(self, &form, &spec);
+
+        // the agent is saved: only its effort isn't
+        if let Err(error) = agents::set_effort(form.effort_level()) {
+            self.toast(format!("effort not saved: {error}"), true);
         }
     }
 }
@@ -248,10 +250,24 @@ fn action_delete_threads(app: &mut App) {
         return;
     }
 
-    let question = format!(
+    let mut question = format!(
         "delete {}, worktrees too? uncommitted files → git stash",
         counted(items.len(), "thread")
     );
+
+    for worktree in items.iter().filter(|worktree| worktree.linked) {
+        match crate::domain::threads::dir_delete_risks(std::path::Path::new(&worktree.path)) {
+            Ok(risks) if risks.is_empty() => {}
+            Ok(risks) => {
+                question.push_str(" · lost for good: ");
+                question.push_str(&risks.join(" · "));
+            }
+            Err(why) => {
+                app.toast(format!("not deleted: {why}"), true);
+                return;
+            }
+        }
+    }
 
     app.overlays.modal = Some(Modal::Confirm {
         title: "delete threads".into(),
@@ -348,6 +364,14 @@ fn after_agent_saved(app: &mut App, form: &AgentForm, spec: &agents::Spec) {
         && let Some(pick) = app.compose.picks.iter_mut().find(|pick| *pick == old)
     {
         pick.clone_from(&spec.name);
+    }
+
+    if let Some(old) = &old_name
+        && let Some(sequence) = app.sequence_selection.agent_sequences.remove(old)
+    {
+        app.sequence_selection
+            .agent_sequences
+            .insert(spec.name.clone(), sequence);
     }
 
     app.load_agents();

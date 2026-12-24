@@ -152,9 +152,9 @@ pub(crate) fn pr_section(id: &str) -> String {
 
     for run in &ledger.runs {
         let command = if run.command.is_empty() {
-            run.note.clone()
+            table_cell(&run.note)
         } else {
-            format!("`{}`", run.command)
+            format!("`{}`", table_cell(&run.command))
         };
 
         let _ = writeln!(
@@ -185,6 +185,11 @@ pub(crate) fn pr_section(id: &str) -> String {
     }
 
     text
+}
+
+/// TEXT inside 1 cell of a Markdown table.
+pub(crate) fn table_cell(text: &str) -> String {
+    text.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
 fn result_cell(ledger: &Ledger, run: &super::Run) -> String {

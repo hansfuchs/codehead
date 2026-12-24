@@ -1,4 +1,4 @@
-use super::{BTreeMap, File, parse};
+use super::{BTreeMap, File, PLAIN_KEYS, parse};
 
 pub(crate) fn read_file(path: &std::path::Path) -> Result<(String, File), String> {
     let text = match std::fs::read_to_string(path) {
@@ -17,43 +17,9 @@ pub(super) fn document(base: &str, file: &File) -> Result<String, String> {
         .parse::<toml_edit::DocumentMut>()
         .map_err(|error| error.to_string())?;
 
-    for (key, value) in [
-        ("notes", &file.notes),
-        ("home", &file.home),
-        ("device", &file.device),
-        ("repo", &file.repo),
-        ("styles", &file.styles),
-        ("prefix", &file.prefix),
-        ("models", &file.models),
-        ("messages", &file.messages),
-        ("thoughts", &file.thoughts),
-        ("edits", &file.edits),
-        ("rank", &file.rank),
-        ("classify", &file.classify),
-        ("review", &file.review),
-        ("commit", &file.commit),
-        ("handoff", &file.handoff),
-        ("workers", &file.workers),
-        ("endpoints", &file.endpoints),
-        ("editor", &file.editor),
-        ("code_editor", &file.code_editor),
-        ("terminals", &file.terminals),
-        ("terminals_width", &file.terminals_width),
-        ("terminals_height", &file.terminals_height),
-        ("ports", &file.ports),
-        ("previews", &file.previews),
-        ("motion", &file.motion),
-        ("sandbox", &file.sandbox),
-        ("network", &file.network),
-        ("network_allow", &file.network_allow),
-        ("sandbox_access", &file.sandbox_access),
-        ("sandbox_write", &file.sandbox_write),
-        ("sandbox_read", &file.sandbox_read),
-        ("sandbox_deny", &file.sandbox_deny),
-        ("setup_read", &file.setup_read),
-        ("container_image", &file.container_image),
-    ] {
-        set_scalar(&mut doc, key, value.as_deref());
+    // `keys.x` and `colors.x` are in tables of their own
+    for key in PLAIN_KEYS.into_iter().filter(|key| !key.contains('.')) {
+        set_scalar(&mut doc, key, file.get(key).as_deref());
     }
 
     let mut colors = file.colors.clone();

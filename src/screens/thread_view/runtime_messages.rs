@@ -7,12 +7,16 @@ impl Runtime {
         match message {
             Msg::Done(command, result) => self.command_done(command, result),
             Msg::Cost(snapshot) => self.view.cost_box.snap = Some(*snapshot),
-            Msg::Shell(command, output, code, dir) => {
-                self.view.shell_done(command, output, code, &dir);
+            Msg::Shell(logged) => {
+                self.view.shell_done(*logged);
                 self.wake = true;
             }
             Msg::Head(head) => self.view.take_head(&head),
             Msg::Toast(toast) => self.view.toast(toast),
+            Msg::SandboxRefused(error) => {
+                self.view.sync_sandbox();
+                self.view.toast(format!("sandbox: {error}"));
+            }
             Msg::Issue(poll) => self.view.take_issue(*poll),
             Msg::Shipped(result) => self.view.shipped(result),
             Msg::ShellCwd(dir) => {
@@ -43,7 +47,13 @@ impl Runtime {
         }
 
         match (command, result) {
-            ("send", Err(error)) => self.send_failed(&error),
+            ("send" | "replace", Err(error)) => self.view.send_failed(command == "replace", &error),
+            ("flow_answer", Err(error)) => {
+                let note = self.view.prompt.gate_note.take().unwrap_or_default();
+
+                self.view.text_back(&note, None);
+                self.view.toast(format!("sequence: {error}"));
+            }
             ("answer", Err(error)) => {
                 self.view.ask.sent = false;
                 self.view.toast(format!("answer: {error}"));
@@ -55,33 +65,6 @@ impl Runtime {
                 self.view.set_roster(roster);
             }
             _ => {}
-        }
-    }
-
-    fn send_failed(&mut self, error: &str) {
-        let error = error.lines().next().unwrap_or_default().to_string();
-
-        if self.view.prompt.input.text().trim().is_empty()
-            && let Some(index) = self.view.prompt.pending.iter().rposition(|pending| pending.2.is_none())
-        {
-            let (text, ..) = self.view.prompt.pending.remove(index);
-
-            self.view.stream.dirty = true;
-
-            self.view.prompt.input.set_text(&text);
-            self.view.prompt.input.move_end();
-            self.view.save_prompt();
-            self.view
-                .toast(format!("not sent: {error} · the message is back in the prompt"));
-        } else if let Some(pending) = self
-            .view
-            .prompt
-            .pending
-            .iter_mut()
-            .rev()
-            .find(|pending| pending.2.is_none())
-        {
-            pending.2 = Some(error);
         }
     }
 

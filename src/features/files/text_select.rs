@@ -16,9 +16,21 @@ pub(super) struct TextSelect {
     /// What the selection lies on (file, scroll, area): a change clears it.
     on: String,
     /// The toast of the last copy.
-    copied: Option<String>,
+    pub(super) copied: Option<String>,
     /// The copy buttons of code blocks (and inline code) on screen: a click copies their text.
     copies: Vec<(Rect, String)>,
+    /// The last frame drew a text preview.
+    pub(super) drawn: bool,
+}
+
+impl TextSelect {
+    /// 0 text on screen (an image, a page): 0 to select or copy. The toast stays.
+    pub(super) fn forget(&mut self) {
+        *self = Self {
+            copied: self.copied.take(),
+            ..Self::default()
+        };
+    }
 }
 
 impl View {
@@ -32,6 +44,7 @@ impl View {
             select.sel.clear();
         }
 
+        select.drawn = true;
         select.body = body;
         select.cells = cells_of(buf, body);
 

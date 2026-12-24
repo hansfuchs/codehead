@@ -11,6 +11,7 @@ impl View {
 
         view.set_roster(roster);
         view.read();
+        view.shell_state.shell_ctx = super::shell::since_last_message(&view.thread.items);
         view.load_prompt();
         view.load_shell_cwd();
         view.poll_issue();

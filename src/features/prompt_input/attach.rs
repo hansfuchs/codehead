@@ -15,15 +15,48 @@ pub(crate) fn dropped_file(text: &str) -> Option<PathBuf> {
         return None;
     }
 
-    let unprefixed = trimmed.strip_prefix("file://").unwrap_or(trimmed);
-    let unquoted = unprefixed
-        .strip_prefix('\'')
-        .and_then(|x| x.strip_suffix('\''))
-        .or_else(|| unprefixed.strip_prefix('"').and_then(|x| x.strip_suffix('"')))
-        .map_or_else(|| unprefixed.replace("\\ ", " "), String::from);
-    let path = PathBuf::from(unquoted);
+    let path = if let Some(url) = trimmed.strip_prefix("file://") {
+        use std::os::unix::ffi::OsStringExt;
+
+        PathBuf::from(std::ffi::OsString::from_vec(crate::infra::sandbox::percent_decode(url)))
+    } else {
+        let quoted = ['\'', '"']
+            .iter()
+            .find_map(|&quote| trimmed.strip_prefix(quote)?.strip_suffix(quote));
+
+        PathBuf::from(quoted.map_or_else(|| unescaped(trimmed), String::from))
+    };
 
     (path.is_absolute() && path.is_file()).then_some(path)
+}
+
+/// TEXT without its shell escapes: `/a\ \(b\).png`.
+fn unescaped(text: &str) -> String {
+    let mut chars = text.chars();
+    let mut out = String::new();
+
+    while let Some(letter) = chars.next() {
+        out.extend(if letter == '\\' { chars.next() } else { Some(letter) });
+    }
+
+    out
+}
+
+/// A new empty file NAME(n) in DIR, n the 1st free one after USED: another codehead on this thread numbers its own.
+fn reserve(dir: &Path, used: usize, name: impl Fn(usize) -> String) -> Option<(usize, PathBuf)> {
+    std::fs::create_dir_all(dir).ok()?;
+
+    for number in used + 1.. {
+        let file = dir.join(name(number));
+
+        match std::fs::File::create_new(&file) {
+            Ok(_) => return Some((number, file)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return None,
+        }
+    }
+
+    None
 }
 
 pub(crate) fn is_image(path: &Path) -> bool {
@@ -108,14 +141,8 @@ impl Paster {
 
     /// ctrl+v (Claude Code's image key): the clipboard image, else the clipboard text.
     pub(crate) fn clipboard(&mut self) -> Pasted {
-        let file = self.dir.join(format!("image-{}.png", self.images + 1));
-
-        if clip::paste_image(&file) {
-            self.images += 1;
-            return Pasted::File {
-                path: file,
-                marker: format!("[Image #{}]", self.images),
-            };
+        if let Some(image) = clipboard_image(self) {
+            return image;
         }
 
         match clip::paste() {
@@ -123,6 +150,23 @@ impl Paster {
             _ => Pasted::Nothing,
         }
     }
+}
+
+fn clipboard_image(paster: &mut Paster) -> Option<Pasted> {
+    let (number, file) = reserve(&paster.dir, paster.images, |number| format!("image-{number}.png"))?;
+
+    if !clip::paste_image(&file) {
+        let _ = std::fs::remove_file(&file);
+
+        return None;
+    }
+
+    paster.images = number;
+
+    Some(Pasted::File {
+        path: file,
+        marker: format!("[Image #{number}]"),
+    })
 }
 
 fn restore_paste_counters(paster: &mut Paster, count: impl Fn(&str, &str) -> Option<usize>) {
@@ -166,14 +210,18 @@ fn paste_into(paster: &mut Paster, text: &str) -> Pasted {
 
     // terminals paste line breaks as \r: count and store them as \n
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let file = paster.dir.join(format!("pasted-text-{}.txt", paster.texts + 1));
-    let _ = std::fs::create_dir_all(&paster.dir);
+    let name = |number: usize| format!("pasted-text-{number}.txt");
+    let Some((number, file)) = reserve(&paster.dir, paster.texts, name) else {
+        return Pasted::Text(text);
+    };
 
     if std::fs::write(&file, &text).is_err() {
+        let _ = std::fs::remove_file(&file);
+
         return Pasted::Text(text);
     }
 
-    paster.texts += 1;
+    paster.texts = number;
 
     Pasted::File {
         marker: text_marker(paster.texts, &text),

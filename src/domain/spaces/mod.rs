@@ -56,18 +56,18 @@ pub(crate) fn dir() -> PathBuf {
     crate::engine::config_dir().join("spaces")
 }
 
-/// shortcut: a broken file → 0 spaces here (`codehead space` shows why); a wall (phase 3) must refuse instead.
+/// A broken file → 0 spaces here (`codehead space` shows why). What guards a wall takes `load` or `all_in` and refuses.
 pub(crate) fn all() -> Vec<Space> {
-    all_in(&dir())
+    all_in(&dir()).unwrap_or_default()
 }
 
-/// The spaces of DIR, seeded first when it is missing (`all`).
-pub(crate) fn all_in(dir: &Path) -> Vec<Space> {
+/// The spaces of DIR, seeded first when it is missing (`all`). Err: a broken file.
+pub(crate) fn all_in(dir: &Path) -> Result<Vec<Space>, String> {
     if !dir.exists() {
         let _ = seed(dir, &accounts());
     }
 
-    load(dir).unwrap_or_default()
+    load(dir)
 }
 
 /// The accounts of this machine as subscription keys: `claude@work`, `codex@personal`.

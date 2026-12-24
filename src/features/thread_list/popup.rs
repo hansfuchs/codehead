@@ -37,8 +37,13 @@ impl ThreadList {
         rect
     }
 
-    /// TEXT pasted while the filter has the keys (a thread's popup: typing filters).
+    /// TEXT pasted into the edit form, or while the filter has the keys (a thread's popup: typing filters).
     pub(crate) fn paste(&mut self, text: &str) {
+        if let Some(form) = self.form.as_mut() {
+            form.paste(text);
+            return;
+        }
+
         if !self.filtering && (self.mode == Mode::Manage || self.modal()) {
             return;
         }

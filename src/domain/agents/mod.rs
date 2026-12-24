@@ -369,6 +369,14 @@ pub(crate) fn create(spec: &Spec) -> Result<(), String> {
         return Err(format!("agent {} exists", spec.name));
     }
 
+    let file = roster::agents_dir().join(format!("{}.toml", spec.name));
+    if file.exists() {
+        return Err(format!(
+            "{}: codehead cannot read it: fix or remove it first",
+            file.display()
+        ));
+    }
+
     let choice = split_harness(&spec.harness);
 
     known(&choice)?;
@@ -389,9 +397,14 @@ pub(crate) fn create(spec: &Spec) -> Result<(), String> {
     roster::save(&record)
 }
 
-/// First launch: 0 agents on disk (archived ones count) → nova on the 1st installed harness.
+/// First launch: 0 agent files on disk (archived and broken ones count) → nova on the 1st installed harness.
 pub(crate) fn first_agent() -> Result<(), String> {
-    if !roster::all().is_empty() {
+    let any_file = std::fs::read_dir(roster::agents_dir()).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| entry.path().extension().is_some_and(|extension| extension == "toml"))
+    });
+    if any_file {
         return Ok(());
     }
 
@@ -415,16 +428,21 @@ pub(crate) fn first_agent() -> Result<(), String> {
 
 /// Pass only what changed.
 pub(crate) fn edit(old: &Agent, spec: &Spec) -> Result<(), String> {
+    let choice =
+        (!spec.harness.is_empty() && spec.harness != old.harness_model()).then(|| split_harness(&spec.harness));
+
+    // before the rename: a refused edit leaves the agent as it was
+    if let Some(choice) = &choice {
+        known(choice)?;
+    }
+
     if spec.name != old.name {
         roster::rename(&old.name, &spec.name)?;
     }
 
     let mut record = roster::get(&spec.name).ok_or_else(|| format!("no agent {}", spec.name))?;
 
-    if !spec.harness.is_empty() && spec.harness != old.harness_model() {
-        let choice = split_harness(&spec.harness);
-
-        known(&choice)?;
+    if let Some(choice) = choice {
         (record.harness, record.account, record.model) = (choice.harness, choice.account, choice.model);
     }
 

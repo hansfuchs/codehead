@@ -187,7 +187,7 @@ impl SpaceForm {
     }
 
     /// 0 file; the accounts the form signed in gone.
-    fn cancel(&mut self) -> Exit {
+    pub(super) fn cancel(&mut self) -> Exit {
         for (provider, name) in self.signed.drain(..) {
             accounts::drop_account(&provider, &name);
         }

@@ -37,6 +37,13 @@ fn key_overlay(view: &mut View, key: KeyEvent) -> Option<Act> {
     view.del_prev = view.del.take();
 
     if !view.scm.msg_focus && crate::ui::textarea::is_filter_key(&key) {
+        // the commit / all changes in the review's place: the filter is its own
+        if !view.scm.focus
+            && let Some(peek) = view.peek.as_mut()
+        {
+            return Some(peek.key(key));
+        }
+
         view.filter_state.filtering = true;
         view.scm.focus = false;
         view.filter_state.filter_ta.move_end();
@@ -47,6 +54,13 @@ fn key_overlay(view: &mut View, key: KeyEvent) -> Option<Act> {
 }
 
 fn key_gate(view: &mut View, key: KeyEvent, ctrl: bool) -> Option<Act> {
+    // an input open in the shown commit takes every key, ctrl+enter and ← too
+    if !view.scm.focus
+        && let Some(peek) = view.peek.as_mut().filter(|peek| peek.typing())
+    {
+        return Some(peek.key(key));
+    }
+
     if !view.scm.msg_focus && blocked_shortcut(key, ctrl) {
         return Some(Act::None);
     }
@@ -172,7 +186,7 @@ fn operation_key(view: &mut View, key: KeyEvent) -> Act {
         KeyCode::Char('s' | 'z') => stage_selection_key(view, key),
         KeyCode::Char('u') => stage_hunk_key(view, key).unwrap_or(Act::None),
         KeyCode::Char('r') => read_git_key(view),
-        KeyCode::Char('m') => {
+        KeyCode::Char('m') if view.pr_src.is_none() => {
             view.focus_message();
             Act::None
         }
@@ -183,8 +197,25 @@ fn operation_key(view: &mut View, key: KeyEvent) -> Act {
     }
 }
 
+/// The comment, reply or finding of the cursor's row, by name.
+fn item_here(view: &View) -> Option<String> {
+    if let Some((ci, reply)) = view.row_comment(view.at) {
+        return Some(format!("comment {} {reply:?}", view.comment_state.comments[ci].id));
+    }
+
+    let index = view.layout.rows.get(view.at)?.finding?;
+    let finding = view.reviewer.review.as_ref()?.findings.get(index)?;
+
+    Some(format!(
+        "finding {}:{} {}",
+        finding.file,
+        finding.line,
+        crate::features::changes::review::as_comment(finding)
+    ))
+}
+
 fn delete_comment_key(view: &mut View) -> Option<Act> {
-    if !view.del_armed(false, view.at) {
+    if !view.del_armed(item_here(view)) {
         let what = if view.layout.rows.get(view.at).is_some_and(|row| row.finding.is_some()) {
             "dismiss the finding"
         } else {
@@ -245,7 +276,9 @@ fn stage_hunk_key(view: &mut View, key: KeyEvent) -> Option<Act> {
 
     if let (Some(file), Some(row)) = (view.file_at(), view.layout.rows.get(view.at)) {
         let (path, new) = (file.path.clone(), file.status == Status::New);
-        let hunk = (!row.head && !new).then_some(row.at).flatten();
+        let hunk = (!row.head && !new)
+            .then(|| super::navigation::row_line(file, row))
+            .flatten();
 
         let op = match (stage, hunk) {
             (true, Some(line)) => Op::StageHunk(path, line),
@@ -273,15 +306,19 @@ fn stage_selection_key(view: &mut View, key: KeyEvent) -> Act {
         return Act::Toast(what.into());
     }
 
-    view.selection_state.sel.clear();
+    let (started, act) = if key.code == KeyCode::Char('z') {
+        view.stash_op(picks)
+    } else {
+        view.try_op(Op::StageLines(
+            picks.into_iter().map(|(path, _, pick)| (path, pick)).collect(),
+        ))
+    };
 
-    if key.code == KeyCode::Char('z') {
-        return view.stash_op(picks);
+    if started {
+        view.selection_state.sel.clear();
     }
 
-    view.start_op(Op::StageLines(
-        picks.into_iter().map(|(path, _, pick)| (path, pick)).collect(),
-    ))
+    act
 }
 
 pub(super) fn read_git_key(view: &mut View) -> Act {

@@ -23,6 +23,7 @@ pub(crate) fn app_with(drafts: Option<&std::path::Path>) -> App {
         branch: None,
         prefix: "task".into(),
         copy_mode: false,
+        dry: false,
         logs: dir.join("logs"),
         drafts: drafts.map_or_else(
             || {

@@ -203,3 +203,15 @@ fn changed_paths_lists_the_files_between_2_trees() {
 
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A removed SQL comment `-- x` is a deletion, no header.
+#[test]
+fn a_removed_comment_with_dashes_counts() {
+    let diff =
+        "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -2 +1,0 @@\n--- old note\n@@ -5 +4 @@\n-a\n+++ b\n";
+    let parsed = files(diff);
+
+    assert_eq!(parsed.len(), 1);
+    assert_eq!((parsed[0].add, parsed[0].del), (1, 2));
+    assert_eq!(parsed[0].label(), "q.sql:1, 4 (+1 −2)");
+}

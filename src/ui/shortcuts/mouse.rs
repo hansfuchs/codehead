@@ -56,6 +56,10 @@ fn tab_click(tab: &mut Tab, event: MouseEvent) {
     };
     let click = matches!(event.kind, MouseEventKind::Down(MouseButton::Left));
 
+    if click {
+        tab.armed = false;
+    }
+
     if tab.text_rect.contains(at) {
         if click && tab.focus == Focus::List {
             tab.focus = Focus::Text;

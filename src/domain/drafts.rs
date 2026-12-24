@@ -38,6 +38,8 @@ pub(crate) struct Draft {
     pub saved: u64,
     /// Repo (else dir) name the task was written in.
     pub place: String,
+    /// Path of that repo; "": 0 repo, or a draft from before this field.
+    pub repo: String,
     pub title: String,
     pub prompt: String,
     /// Picked notes (relative to the notes root).
@@ -115,6 +117,7 @@ impl Draft {
     pub(crate) fn content(&self) -> String {
         json!({
             "place": self.place,
+            "repo": self.repo,
             "title": self.title,
             "prompt": self.prompt,
             "notes": self.notes,
@@ -147,6 +150,7 @@ impl Draft {
             id: id.to_string(),
             saved: value["saved"].as_u64().unwrap_or(0),
             place: field("place"),
+            repo: field("repo"),
             title: field("title"),
             prompt: field("prompt"),
             notes: strings(&value["notes"]),
