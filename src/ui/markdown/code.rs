@@ -87,61 +87,29 @@ fn block_rows(
     let colored =
         (fg.is_none() && lines.len() <= MAX_HIGHLIGHT).then(|| crate::ui::code::highlight(&lines.join("\n"), lang));
 
-    draw_code_rows(
-        &(lines),
-        out,
-        colored.as_ref(),
-        CodeLayout {
-            margin,
-            wrap,
-            fg,
-            room,
-            bg,
-        },
-    )
-}
-
-fn draw_code_rows(
-    lines: &Vec<&str>,
-    mut out: Vec<Row>,
-    colored: Option<&CodeColors>,
-    settings: CodeLayout<'_>,
-) -> Vec<Row> {
-    let CodeLayout {
+    let layout = CodeLayout {
         margin,
         wrap,
         fg,
         room,
         bg,
-    } = settings;
+    };
 
     for (i, line) in lines.iter().enumerate() {
-        draw_code_line(
-            &mut out,
-            colored,
-            i,
-            line,
-            CodeRow {
-                margin,
-                wrap,
-                fg,
-                room,
-                bg,
-            },
-        );
+        draw_code_line(&mut out, colored.as_ref(), i, line, &layout);
     }
 
     out
 }
 
-fn draw_code_line(out: &mut Vec<Row>, colored: Option<&CodeColors>, i: usize, line: &&str, settings: CodeRow<'_>) {
-    let CodeRow {
+fn draw_code_line(out: &mut Vec<Row>, colored: Option<&CodeColors>, i: usize, line: &str, layout: &CodeLayout<'_>) {
+    let &CodeLayout {
         margin,
         wrap,
         fg,
         room,
         bg,
-    } = settings;
+    } = layout;
 
     // a tab has 0 width of its own
     let line = line.replace('\t', "    ");
@@ -279,17 +247,7 @@ fn wrap_line(chars: &[(Color, char)], room: usize, lead: usize, separators: &str
     }
 }
 
-#[derive(Clone, Copy)]
 struct CodeLayout<'context> {
-    margin: &'context [Span<'static>],
-    wrap: Wrap,
-    fg: Option<Color>,
-    room: usize,
-    bg: Style,
-}
-
-#[derive(Clone, Copy)]
-struct CodeRow<'context> {
     margin: &'context [Span<'static>],
     wrap: Wrap,
     fg: Option<Color>,

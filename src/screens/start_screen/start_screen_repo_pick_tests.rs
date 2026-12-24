@@ -86,13 +86,7 @@ fn two_panes_move_in_out_filter_and_pick_verify_drawn(base: PathBuf, mut picker:
         })
         .unwrap();
 
-    let rows: Vec<String> = (0..20u16)
-        .map(|y| {
-            (0..80u16)
-                .map(|x| terminal.backend().buffer()[(x, y)].symbol().to_string())
-                .collect()
-        })
-        .collect();
+    let rows: Vec<String> = crate::ui::test_screen::rows(terminal.backend().buffer());
 
     assert!(
         rows.iter().any(|line| line.contains("gamma/") && line.contains('│')),

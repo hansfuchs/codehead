@@ -1,18 +1,9 @@
 use super::*;
 use crate::domain::ship_status;
 use ratatui::crossterm::event::{KeyModifiers, MouseEventKind};
-use ratatui::{Terminal, backend::TestBackend};
 
 fn rows(row: &mut ShipRow, height: u16) -> Vec<String> {
-    let mut terminal = Terminal::new(TestBackend::new(70, height)).unwrap();
-
-    terminal
-        .draw(|frame| row.render(frame, Rect::new(0, 0, 70, height), 0))
-        .unwrap();
-
-    (0..height)
-        .map(|y| (0..70).map(|x| terminal.backend().buffer()[(x, y)].symbol()).collect())
-        .collect()
+    crate::ui::test_screen::drawn(70, height, |frame| row.render(frame, Rect::new(0, 0, 70, height), 0))
 }
 
 fn click(row: u16) -> MouseEvent {

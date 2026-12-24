@@ -108,7 +108,29 @@ impl View {
 
     /// The uncommit runs (asked): the messages of the commits go to the commit message box.
     pub(in crate::features::changes) fn start_uncommit(&mut self, oids: Vec<String>, head: String) -> Act {
-        start_uncommit_view(self, oids, head)
+        let history = &self.changes.commits;
+
+        // oldest first, as they were made
+        let msgs: Vec<String> = history
+            .list
+            .iter()
+            .rev()
+            .filter(|commit| oids.contains(&commit.oid))
+            .map(|commit| commit.body.clone())
+            .collect();
+        let op = Op::Uncommit {
+            thread: self.id.clone(),
+            head,
+            picks: oids,
+        };
+        let (started, act) = self.try_op(op);
+
+        if started {
+            self.operation_state.prefill = Some(msgs.join("\n\n"));
+            self.scm.commit_picks.clear();
+        }
+
+        act
     }
 
     /// The newest picked unpushed commit, and how many unpushed commits a push up to it takes.
@@ -318,32 +340,6 @@ fn ask_uncommit_view(view: &mut View) -> Act {
     });
 
     Act::None
-}
-
-fn start_uncommit_view(view: &mut View, oids: Vec<String>, head: String) -> Act {
-    let history = &view.changes.commits;
-
-    // oldest first, as they were made
-    let msgs: Vec<String> = history
-        .list
-        .iter()
-        .rev()
-        .filter(|commit| oids.contains(&commit.oid))
-        .map(|commit| commit.body.clone())
-        .collect();
-    let op = Op::Uncommit {
-        thread: view.id.clone(),
-        head,
-        picks: oids,
-    };
-    let (started, act) = view.try_op(op);
-
-    if started {
-        view.operation_state.prefill = Some(msgs.join("\n\n"));
-        view.scm.commit_picks.clear();
-    }
-
-    act
 }
 
 fn ask_push_all_view(view: &mut View) -> Act {

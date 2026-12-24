@@ -20,7 +20,66 @@ impl View {
     }
 
     pub(in crate::features::changes) fn draw_panel(&mut self, frame: &mut Frame, area: Rect) {
-        draw_panel_view(self, frame, area);
+        self.scm.rect = area;
+        self.scm.buttons.clear();
+        self.scm.lines.clear();
+
+        poll_draft(self);
+
+        if area.height < 6 || area.width < 12 {
+            return;
+        }
+
+        if self.pr_src.is_some() {
+            self.scm.msg_rect = Rect::default();
+            draw_rows(frame, area, self);
+            self.draw_pick(frame, area);
+            return;
+        }
+
+        // the commit message: its label, 1-5 text rows, a hint row under them
+        let inner_w = area.width.saturating_sub(2);
+        let rows = (self.scm.msg.rows_for(inner_w) as u16).clamp(1, 5);
+
+        let label = if self.scm.msg_focus {
+            theme::accent()
+        } else {
+            theme::muted()
+        };
+
+        frame.render_widget(
+            Paragraph::new(Span::styled(commit_title(self), label)),
+            Rect { height: 1, ..area },
+        );
+        self.scm.msg_rect = Rect {
+            x: area.x + 1,
+            y: area.y + 1,
+            width: inner_w,
+            height: rows,
+        };
+        let focused = self.scm.msg_focus && self.modal_state.modal.is_none();
+
+        self.scm.msg.render(frame, self.scm.msg_rect, focused);
+        let hint = Rect {
+            y: self.scm.msg_rect.bottom(),
+            height: 1,
+            ..area
+        };
+
+        frame.render_widget(
+            Paragraph::new(Line::styled(
+                crate::ui::thread_card::fit(" ctrl+enter: commit · ctrl+g: draft", area.width as usize),
+                theme::muted(),
+            )),
+            hint,
+        );
+        let list = Rect {
+            y: hint.bottom() + 1,
+            height: area.bottom().saturating_sub(hint.bottom() + 1),
+            ..area
+        };
+
+        draw_rows(frame, list, self);
     }
 }
 
@@ -226,67 +285,4 @@ fn commit_title(view: &View) -> String {
     }
 
     format!(" commit · {} staged ", view.changes.staged.len())
-}
-
-fn draw_panel_view(view: &mut View, frame: &mut Frame, area: Rect) {
-    view.scm.rect = area;
-    view.scm.buttons.clear();
-    view.scm.lines.clear();
-
-    poll_draft(view);
-
-    if area.height < 6 || area.width < 12 {
-        return;
-    }
-
-    if view.pr_src.is_some() {
-        view.scm.msg_rect = Rect::default();
-        draw_rows(frame, area, view);
-        view.draw_pick(frame, area);
-        return;
-    }
-
-    // the commit message: its label, 1-5 text rows, a hint row under them
-    let inner_w = area.width.saturating_sub(2);
-    let rows = (view.scm.msg.rows_for(inner_w) as u16).clamp(1, 5);
-
-    let label = if view.scm.msg_focus {
-        theme::accent()
-    } else {
-        theme::muted()
-    };
-
-    frame.render_widget(
-        Paragraph::new(Span::styled(commit_title(view), label)),
-        Rect { height: 1, ..area },
-    );
-    view.scm.msg_rect = Rect {
-        x: area.x + 1,
-        y: area.y + 1,
-        width: inner_w,
-        height: rows,
-    };
-    let focused = view.scm.msg_focus && view.modal_state.modal.is_none();
-
-    view.scm.msg.render(frame, view.scm.msg_rect, focused);
-    let hint = Rect {
-        y: view.scm.msg_rect.bottom(),
-        height: 1,
-        ..area
-    };
-
-    frame.render_widget(
-        Paragraph::new(Line::styled(
-            crate::ui::thread_card::fit(" ctrl+enter: commit · ctrl+g: draft", area.width as usize),
-            theme::muted(),
-        )),
-        hint,
-    );
-    let list = Rect {
-        y: hint.bottom() + 1,
-        height: area.bottom().saturating_sub(hint.bottom() + 1),
-        ..area
-    };
-
-    draw_rows(frame, list, view);
 }

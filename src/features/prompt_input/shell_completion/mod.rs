@@ -159,7 +159,20 @@ impl ShellComp {
 
     /// fish's rows of an earlier line this one extends in the same word (0 flicker while fish runs).
     fn stale(&self, ctx: &Ctx) -> Vec<(String, String)> {
-        stale_shell_comp(self, ctx)
+        let head = &ctx.line[..ctx.line.len() - ctx.word.len()];
+
+        self.fish_rows
+            .iter()
+            .filter(|(line, _)| {
+                line.starts_with(head) && ctx.line.starts_with(line.as_str()) && !line[head.len()..].contains(' ')
+            })
+            .max_by_key(|(line, _)| line.len())
+            .map_or_default(|(_, rows)| {
+                rows.iter()
+                    .filter(|(text, _)| text.starts_with(&ctx.word))
+                    .cloned()
+                    .collect()
+            })
     }
 
     /// The open dropdown: the context (while a preview is in the text: the typed word) and its rows. None: closed.
@@ -181,12 +194,62 @@ impl ShellComp {
 
     /// The rest of the newest command that starts with the typed line, the thread's `!commands` first.
     pub(crate) fn suggestion(&mut self, input: &TextArea, thread_commands: &[String]) -> Option<String> {
-        suggestion_shell_comp(self, input, thread_commands)
+        let text = input.text();
+        let line = text.strip_prefix('!')?.trim_start();
+        let (row, col) = input.cursor();
+        if line.is_empty() || text.contains('\n') || row != 0 || col != text.chars().count() {
+            return None;
+        }
+
+        let hist = history(self);
+        let key = (thread_commands.len(), self.catalog.history.is_some());
+        if let Some((cached_key, cached_line, rest)) = &self.sugg
+            && *cached_key == key
+            && cached_line == line
+        {
+            return rest.clone();
+        }
+
+        let rest = thread_commands
+            .iter()
+            .rev()
+            .chain(hist.iter())
+            .find(|command| command.len() > line.len() && command.starts_with(line) && !command.contains('\n'))
+            .map(|command| command[line.len()..].to_string());
+
+        self.sugg = Some((key, line.to_string(), rest.clone()));
+
+        rest
     }
 
     /// → / End: the suggestion into TA; alt+→: its next word. True: used.
     pub(crate) fn accept(&mut self, key: KeyEvent, input: &mut TextArea, thread_commands: &[String]) -> bool {
-        accept_shell_comp(self, key, input, thread_commands)
+        let alt = key.modifiers == KeyModifiers::ALT;
+        let all = matches!(
+            (key.code, key.modifiers),
+            (KeyCode::Right | KeyCode::End, KeyModifiers::NONE)
+        );
+        if !(all || alt && key.code == KeyCode::Right) {
+            return false;
+        }
+
+        let Some(rest) = self.suggestion(input, thread_commands) else {
+            return false;
+        };
+
+        let take = if all {
+            rest
+        } else {
+            // the spaces, then the word after them
+            let lead = rest.len() - rest.trim_start().len();
+            let end = rest[lead..].find(char::is_whitespace).map_or(rest.len(), |i| lead + i);
+
+            rest[..end].to_string()
+        };
+
+        input.insert(&take);
+
+        true
     }
 }
 
@@ -259,24 +322,6 @@ fn run_requests(rx: &Receiver<Req>, out: &crate::infra::bus::Tx<Res>) {
     }
 }
 
-fn stale_shell_comp(shell: &ShellComp, ctx: &Ctx) -> Vec<(String, String)> {
-    let head = &ctx.line[..ctx.line.len() - ctx.word.len()];
-
-    shell
-        .fish_rows
-        .iter()
-        .filter(|(line, _)| {
-            line.starts_with(head) && ctx.line.starts_with(line.as_str()) && !line[head.len()..].contains(' ')
-        })
-        .max_by_key(|(line, _)| line.len())
-        .map_or_default(|(_, rows)| {
-            rows.iter()
-                .filter(|(text, _)| text.starts_with(&ctx.word))
-                .cloned()
-                .collect()
-        })
-}
-
 /// fish's rows forgotten: another directory, or a command ran and may have changed what completes.
 fn forget_fish_rows(shell: &mut ShellComp) {
     shell.fish_rows.clear();
@@ -340,64 +385,6 @@ fn open_shell_comp(
     shell.cursor = shell.cursor.min(entries.len() - 1);
 
     Some((ctx, entries))
-}
-
-fn suggestion_shell_comp(shell: &mut ShellComp, input: &TextArea, thread_commands: &[String]) -> Option<String> {
-    let text = input.text();
-    let line = text.strip_prefix('!')?.trim_start();
-    let (row, col) = input.cursor();
-    if line.is_empty() || text.contains('\n') || row != 0 || col != text.chars().count() {
-        return None;
-    }
-
-    let hist = history(shell);
-    let key = (thread_commands.len(), shell.catalog.history.is_some());
-    if let Some((cached_key, cached_line, rest)) = &shell.sugg
-        && *cached_key == key
-        && cached_line == line
-    {
-        return rest.clone();
-    }
-
-    let rest = thread_commands
-        .iter()
-        .rev()
-        .chain(hist.iter())
-        .find(|command| command.len() > line.len() && command.starts_with(line) && !command.contains('\n'))
-        .map(|command| command[line.len()..].to_string());
-
-    shell.sugg = Some((key, line.to_string(), rest.clone()));
-
-    rest
-}
-
-fn accept_shell_comp(shell: &mut ShellComp, key: KeyEvent, input: &mut TextArea, thread_commands: &[String]) -> bool {
-    let alt = key.modifiers == KeyModifiers::ALT;
-    let all = matches!(
-        (key.code, key.modifiers),
-        (KeyCode::Right | KeyCode::End, KeyModifiers::NONE)
-    );
-    if !(all || alt && key.code == KeyCode::Right) {
-        return false;
-    }
-
-    let Some(rest) = shell.suggestion(input, thread_commands) else {
-        return false;
-    };
-
-    let take = if all {
-        rest
-    } else {
-        // the spaces, then the word after them
-        let lead = rest.len() - rest.trim_start().len();
-        let end = rest[lead..].find(char::is_whitespace).map_or(rest.len(), |i| lead + i);
-
-        rest[..end].to_string()
-    };
-
-    input.insert(&take);
-
-    true
 }
 
 mod context;

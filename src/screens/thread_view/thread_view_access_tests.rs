@@ -1,5 +1,4 @@
 use super::*;
-use ratatui::backend::TestBackend;
 
 use crate::domain::sandbox_access::{Level, Template};
 
@@ -21,20 +20,8 @@ fn key(view: &mut View, code: KeyCode) {
     view.key(KeyEvent::new(code, KeyModifiers::NONE));
 }
 
-fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(120, 30)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..buf.area.height)
-        .map(|y| {
-            (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+pub(crate) fn screen(view: &mut View) -> String {
+    crate::ui::test_screen::drawn(120, 30, |frame| view.draw(frame)).join("\n")
 }
 
 #[test]

@@ -1,12 +1,12 @@
 //! The sub-threads row of the thread view: the running sub-threads (`>sub`); a click opens a box with their steps.
 
 use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
-use ratatui::layout::{Position, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent};
+use ratatui::layout::Rect;
+use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Clear, Paragraph};
 
+use super::popup::{Hit, Popup};
 use crate::engine::store::{self, Kind};
 use crate::ui::theme;
 
@@ -52,12 +52,9 @@ struct SubthreadReads {
 #[derive(Default)]
 pub(crate) struct SubThreads {
     pub kids: Vec<Kid>,
-    open: bool,
+    popup: Popup,
     selected: Option<String>,
     scroll: usize,
-    bar: Rect,
-    popup: Rect,
-    hover: bool,
     reader: SubthreadReads,
     /// The sub-thread of a 1st d: a 2nd d on it stops it.
     armed: Option<String>,
@@ -175,7 +172,7 @@ impl SubThreads {
         self.kids.retain(|kid| kid.id != id);
 
         if self.kids.is_empty() {
-            self.open = false;
+            self.popup.open = false;
         }
     }
 
@@ -191,7 +188,13 @@ impl SubThreads {
     }
 
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> bool {
-        mouse_sub_threads(self, event)
+        match self.popup.mouse(event) {
+            Hit::Miss => return false,
+            Hit::Row | Hit::Click | Hit::Inside => {}
+            Hit::Scroll(rows) => self.scroll = self.scroll.saturating_add_signed(rows),
+        }
+
+        true
     }
 
     /// The box text at WIDTH: per sub-thread its title row and its last steps, a blank row between them.
@@ -205,7 +208,7 @@ impl SubThreads {
             return 0;
         }
 
-        if !self.open {
+        if !self.popup.open {
             return 1;
         }
 
@@ -214,7 +217,34 @@ impl SubThreads {
 
     /// AREA (`rows`): the open box on top, the row at the bottom.
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, tick: usize) {
-        render_sub_threads(self, frame, area, tick);
+        self.popup.clear();
+
+        if !self.active() || area.is_empty() {
+            return;
+        }
+
+        let what = self
+            .kids
+            .iter()
+            .map(|kid| line(&kid.title, 40))
+            .collect::<Vec<_>>()
+            .join(" · ");
+
+        // the thread's messages to its agents wait for the end (same checkout): said here, 0 chat row
+        let text = format!("sub-threads ({}) · {what} · messages wait", self.kids.len());
+        let Some(popup_area) = self.popup.draw_row(frame, area, tick, &text) else {
+            return;
+        };
+
+        let hint = [
+            " ↑↓: select · enter: open · d d: stop · esc: close ",
+            " d again: stop the sub-thread · another key: no ",
+        ][usize::from(self.armed.is_some())];
+
+        let inner = super::popup::draw_frame(frame, popup_area, " sub-threads ", hint);
+        let lines = self.lines(inner.width.max(1) as usize);
+
+        super::popup::draw_lines(frame, inner, lines, &mut self.scroll, theme::text());
     }
 }
 
@@ -253,29 +283,21 @@ fn tick_sub_threads(subthreads: &mut SubThreads, main: &str) -> bool {
     if (subthreads.reader.due || !subthreads.reader.read_once) && subthreads.reader.read.is_none() && !cfg!(test) {
         subthreads.reader.due = false;
         subthreads.reader.read_once = true;
-        let (tx, rx) = crate::infra::bus::channel();
         let main = main.to_string();
 
-        std::thread::spawn(move || {
-            let _ = tx.send(read(&main));
-
-            crate::infra::bus::wake();
-        });
-
-        subthreads.reader.read = Some(rx);
+        subthreads.reader.read = Some(crate::infra::bus::job(move || read(&main)));
     }
 
     let mut changed = false;
 
-    if let Some(kids) = subthreads.reader.read.as_ref().and_then(|read| read.try_recv().ok()) {
-        subthreads.reader.read = None;
+    if let Some(kids) = crate::infra::bus::taken(&mut subthreads.reader.read) {
         changed = kids != subthreads.kids;
         subthreads.kids = kids;
     }
 
     // 0 running: the box closes, the row goes
-    if subthreads.kids.is_empty() && subthreads.open {
-        subthreads.open = false;
+    if subthreads.kids.is_empty() && subthreads.popup.open {
+        subthreads.popup.open = false;
         changed = true;
     }
 
@@ -289,7 +311,7 @@ fn reveal_selected(subthreads: &mut SubThreads) {
         let end = start + 1 + kid.steps.len().max(1);
 
         if subthreads.selected.as_ref() == Some(&kid.id) {
-            super::popup::reveal(&mut subthreads.scroll, subthreads.popup, start, end);
+            super::popup::reveal(&mut subthreads.scroll, subthreads.popup.area, start, end);
             return;
         }
 
@@ -298,7 +320,7 @@ fn reveal_selected(subthreads: &mut SubThreads) {
 }
 
 fn key_sub_threads(subthreads: &mut SubThreads, key: KeyEvent) -> Option<Act> {
-    if !subthreads.open {
+    if !subthreads.popup.open {
         return None;
     }
 
@@ -310,7 +332,7 @@ fn key_sub_threads(subthreads: &mut SubThreads, key: KeyEvent) -> Option<Act> {
     let armed = subthreads.armed.take();
 
     match key.code {
-        KeyCode::Esc => subthreads.open = false,
+        KeyCode::Esc => subthreads.popup.open = false,
         KeyCode::Up => {
             subthreads.selected = subthreads.kids.get(at.saturating_sub(1)).map(|kid| kid.id.clone());
             reveal_selected(subthreads);
@@ -334,38 +356,12 @@ fn key_sub_threads(subthreads: &mut SubThreads, key: KeyEvent) -> Option<Act> {
         }
         // another key: the box closes, the key goes on (0 swallowed key)
         _ => {
-            subthreads.open = false;
+            subthreads.popup.open = false;
             return None;
         }
     }
 
     Some(Act::None)
-}
-
-fn mouse_sub_threads(subthreads: &mut SubThreads, event: MouseEvent) -> bool {
-    let at = Position {
-        x: event.column,
-        y: event.row,
-    };
-
-    subthreads.hover = subthreads.bar.contains(at);
-
-    if matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) && subthreads.bar.contains(at) {
-        subthreads.open = !subthreads.open;
-        return true;
-    }
-
-    if subthreads.open && subthreads.popup.contains(at) {
-        match event.kind {
-            MouseEventKind::ScrollDown => subthreads.scroll += 1,
-            MouseEventKind::ScrollUp => subthreads.scroll = subthreads.scroll.saturating_sub(1),
-            _ => {}
-        }
-
-        return true;
-    }
-
-    false
 }
 
 fn lines_sub_threads(subthreads: &SubThreads, width: usize) -> Vec<Line<'static>> {
@@ -428,79 +424,4 @@ fn lines_sub_threads(subthreads: &SubThreads, width: usize) -> Vec<Line<'static>
     }
 
     out
-}
-
-fn render_sub_threads(subthreads: &mut SubThreads, frame: &mut Frame, area: Rect, tick: usize) {
-    subthreads.bar = Rect::default();
-    subthreads.popup = Rect::default();
-
-    if !subthreads.active() || area.is_empty() {
-        return;
-    }
-
-    let anchor = Rect {
-        y: area.bottom() - 1,
-        height: 1,
-        ..area
-    };
-
-    subthreads.bar = anchor;
-    frame.render_widget(Clear, anchor);
-    let wave = ["◐", "◓", "◑", "◒"][tick % 4];
-
-    let style = if subthreads.hover {
-        theme::accent().bg(theme::pal().surface1)
-    } else {
-        theme::accent()
-    };
-
-    let what = subthreads
-        .kids
-        .iter()
-        .map(|kid| line(&kid.title, 40))
-        .collect::<Vec<_>>()
-        .join(" · ");
-
-    let hint = if subthreads.open {
-        "click: close"
-    } else {
-        "click: details"
-    };
-
-    // the thread's messages to its agents wait for the end (same checkout): said here, 0 chat row
-    frame.render_widget(
-        Paragraph::new(format!(
-            "{wave} sub-threads ({}) · {what} · messages wait · {hint}",
-            subthreads.kids.len()
-        ))
-        .style(style),
-        anchor,
-    );
-
-    if !subthreads.open || area.height < 4 {
-        return;
-    }
-
-    let popup_area = Rect {
-        height: area.height - 1,
-        ..area
-    };
-
-    subthreads.popup = popup_area;
-
-    let hint = [
-        " ↑↓: select · enter: open · d d: stop · esc: close ",
-        " d again: stop the sub-thread · another key: no ",
-    ][usize::from(subthreads.armed.is_some())];
-
-    let inner = super::popup::draw_frame(frame, popup_area, " sub-threads ", hint);
-    let lines = subthreads.lines(inner.width.max(1) as usize);
-
-    super::popup::draw_lines(
-        frame,
-        inner,
-        lines,
-        &mut subthreads.scroll,
-        Style::default().fg(theme::pal().text),
-    );
 }

@@ -333,10 +333,7 @@ impl View {
 
     /// portless: read this thread's live URLs every 5 s (on a thread). 0 portless, 0 worktree: 0.
     pub(super) fn poll_urls(&mut self) {
-        if let Some(rx) = &self.urls_state.urls_read
-            && let Ok(urls) = rx.try_recv()
-        {
-            self.urls_state.urls_read = None;
+        if let Some(urls) = crate::infra::bus::taken(&mut self.urls_state.urls_read) {
             self.urls_state.urls = urls;
         }
 
@@ -364,16 +361,9 @@ impl View {
             return;
         }
 
-        let (tx, rx) = crate::infra::bus::channel();
-
-        std::thread::spawn(move || {
-            let _ = tx.send(crate::infra::portless::urls_of(
-                &crate::infra::portless::routes(),
-                &prefix,
-            ));
-        });
-
-        self.urls_state.urls_read = Some(rx);
+        self.urls_state.urls_read = Some(crate::infra::bus::job(move || {
+            crate::infra::portless::urls_of(&crate::infra::portless::routes(), &prefix)
+        }));
     }
 }
 

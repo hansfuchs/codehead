@@ -4,7 +4,74 @@ use super::{
 
 impl View {
     pub(super) fn build(&mut self, width: u16) {
-        build_view(self, width);
+        let side = self.side_by_side(width);
+        if self.layout.built == Some((width, side)) {
+            return;
+        }
+
+        self.layout.built_w = width;
+        self.classifier.fresh_rank = self
+            .classifier
+            .rank
+            .as_ref()
+            .is_some_and(|rank| rank.key == crate::domain::changes::rank::key(&self.changes.files));
+
+        // reviewed / all per level
+        let levels = self.levels();
+        let mut counts = [(0, 0); 4];
+
+        for (file, level) in self.changes.files.iter().zip(&levels) {
+            counts[*level as usize].1 += 1;
+            counts[*level as usize].0 += usize::from(self.is_reviewed(file));
+        }
+
+        self.classifier.counts = counts;
+
+        // the shown files: the filter's hits (by relevance), else all by level (the panel's order)
+        let shown: Vec<usize> = if self.filter_state.filter.trim().is_empty() {
+            self.filter_state.hits.clear();
+            let mut order: Vec<usize> = (0..self.changes.files.len()).collect();
+
+            order.sort_by_key(|&i| levels[i] as usize);
+            order
+        } else {
+            let hits = crate::ui::fuzzy::rank(
+                &self.changes.files,
+                &self.filter_state.filter,
+                |file| file.path.clone(),
+                body_text,
+            );
+
+            self.filter_state.hits = hits.iter().cloned().collect();
+            hits.into_iter().map(|(index, _)| index).collect()
+        };
+
+        self.classifier.lv = levels;
+        build_file_rows(side, &shown, self);
+        self.layout.built = Some((width, side));
+
+        // the cursor back on its file: the same row of it (a new diff: up to its last row)
+        if let Some((path, off)) = self.pending_cursor.take()
+            && let Some(i) = self.changes.files.iter().position(|file| file.path == path)
+            && let Some(row) = self.layout.rows.iter().position(|row| row.head && row.file == i)
+        {
+            let count = self.layout.rows[row..].iter().take_while(|next| next.file == i).count();
+
+            self.at = row + off.min(count.saturating_sub(1));
+        }
+
+        self.at = self.at.min(self.layout.rows.len().saturating_sub(1));
+
+        // a group head under the cursor: the 1st box
+        if !self
+            .layout
+            .rows
+            .get(self.at)
+            .is_some_and(|row| row.head || row.at.is_some())
+            && let Some(head) = self.layout.rows.iter().position(|row| row.head)
+        {
+            self.at = head;
+        }
     }
 
     /// The painted lines of HUNK of FILE (made once per diff of the file).
@@ -270,76 +337,5 @@ fn file_note(file: &FileDiff) -> &'static str {
         "binary file"
     } else {
         "0 line changes (mode or rename)"
-    }
-}
-
-fn build_view(view: &mut View, width: u16) {
-    let side = view.side_by_side(width);
-    if view.layout.built == Some((width, side)) {
-        return;
-    }
-
-    view.layout.built_w = width;
-    view.classifier.fresh_rank = view
-        .classifier
-        .rank
-        .as_ref()
-        .is_some_and(|rank| rank.key == crate::domain::changes::rank::key(&view.changes.files));
-
-    // reviewed / all per level
-    let levels = view.levels();
-    let mut counts = [(0, 0); 4];
-
-    for (file, level) in view.changes.files.iter().zip(&levels) {
-        counts[*level as usize].1 += 1;
-        counts[*level as usize].0 += usize::from(view.is_reviewed(file));
-    }
-
-    view.classifier.counts = counts;
-
-    // the shown files: the filter's hits (by relevance), else all by level (the panel's order)
-    let shown: Vec<usize> = if view.filter_state.filter.trim().is_empty() {
-        view.filter_state.hits.clear();
-        let mut order: Vec<usize> = (0..view.changes.files.len()).collect();
-
-        order.sort_by_key(|&i| levels[i] as usize);
-        order
-    } else {
-        let hits = crate::ui::fuzzy::rank(
-            &view.changes.files,
-            &view.filter_state.filter,
-            |file| file.path.clone(),
-            body_text,
-        );
-
-        view.filter_state.hits = hits.iter().cloned().collect();
-        hits.into_iter().map(|(index, _)| index).collect()
-    };
-
-    view.classifier.lv = levels;
-    build_file_rows(side, &shown, view);
-    view.layout.built = Some((width, side));
-
-    // the cursor back on its file: the same row of it (a new diff: up to its last row)
-    if let Some((path, off)) = view.pending_cursor.take()
-        && let Some(i) = view.changes.files.iter().position(|file| file.path == path)
-        && let Some(row) = view.layout.rows.iter().position(|row| row.head && row.file == i)
-    {
-        let count = view.layout.rows[row..].iter().take_while(|next| next.file == i).count();
-
-        view.at = row + off.min(count.saturating_sub(1));
-    }
-
-    view.at = view.at.min(view.layout.rows.len().saturating_sub(1));
-
-    // a group head under the cursor: the 1st box
-    if !view
-        .layout
-        .rows
-        .get(view.at)
-        .is_some_and(|row| row.head || row.at.is_some())
-        && let Some(head) = view.layout.rows.iter().position(|row| row.head)
-    {
-        view.at = head;
     }
 }

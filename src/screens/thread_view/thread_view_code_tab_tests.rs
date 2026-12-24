@@ -31,15 +31,7 @@ pub(super) fn press(view: &mut View, code: KeyCode, modifiers: KeyModifiers) {
 }
 
 pub(super) fn screen(view: &mut View, width: u16) -> String {
-    let mut term = Terminal::new(ratatui::backend::TestBackend::new(width, 30)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..30)
-        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::drawn(width, 30, |frame| view.draw(frame)).join("\n")
 }
 
 /// alt+m, then LETTER: a row of the code tab's small menu.

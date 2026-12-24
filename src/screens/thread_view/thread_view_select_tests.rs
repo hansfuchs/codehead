@@ -1,24 +1,9 @@
 use super::*;
+use crate::screens::thread_view::section_tests::mouse;
 use ratatui::backend::TestBackend;
 
 fn screen(view: &mut View) -> Vec<String> {
-    let mut term = Terminal::new(TestBackend::new(60, 30)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..30)
-        .map(|y| (0..60).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect()
-}
-
-fn mouse(view: &mut View, kind: MouseEventKind, x: u16, y: u16) {
-    view.mouse(MouseEvent {
-        kind,
-        column: x,
-        row: y,
-        modifiers: KeyModifiers::NONE,
-    });
+    crate::ui::test_screen::drawn(60, 30, |frame| view.draw(frame))
 }
 
 #[test]
@@ -99,16 +84,7 @@ fn the_chat_of_the_split_selects_and_copies() {
     });
     view.set_pane(Pane::Changes);
 
-    let draw = |view: &mut View| {
-        let mut term = Terminal::new(TestBackend::new(240, 40)).unwrap();
-
-        term.draw(|frame| view.draw(frame)).unwrap();
-        let buf = term.backend().buffer().clone();
-
-        (0..40)
-            .map(|y| (0..240).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-            .collect::<Vec<String>>()
-    };
+    let draw = |view: &mut View| crate::ui::test_screen::drawn(240, 40, |frame| view.draw(frame));
 
     let text = draw(&mut view);
 

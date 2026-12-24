@@ -23,14 +23,29 @@ impl ThreadList {
     /// The cards of the view (filter, repo tabs, space pick applied), match / activity order.
     pub(super) fn base(&self) -> Vec<usize> {
         let pick = self.space_pick();
-        let mut base = base_thread_list(self);
+        let mut base = self.base_of_all_spaces();
 
         base.retain(|&i| crate::ui::space_filter::passes(pick.as_deref(), self.cards[i].space.as_deref()));
         base
     }
     /// `base` before the space pick: the counts of the row `space`.
     pub(super) fn base_of_all_spaces(&self) -> Vec<usize> {
-        base_thread_list(self)
+        if !self.view.cards() {
+            return Vec::new();
+        }
+
+        let tab = self.repo_tab();
+        let archived = self.view == View::Archived;
+        let query = self.filter.text();
+
+        let everywhere = self.everywhere();
+
+        thread_card::filter(&self.cards, &query)
+            .into_iter()
+            .filter(|&i| {
+                everywhere || (self.cards[i].archived() == archived && tab.keeps(self.cards[i].repo.as_deref()))
+            })
+            .collect()
     }
     /// The cards of the view, status tab applied (active: by section, then match / activity).
     pub(crate) fn visible(&self) -> Vec<usize> {
@@ -116,21 +131,4 @@ impl ThreadList {
     pub(crate) fn focus_views(&mut self) {
         self.focus = Focus::Views;
     }
-}
-
-fn base_thread_list(state: &ThreadList) -> Vec<usize> {
-    if !state.view.cards() {
-        return Vec::new();
-    }
-
-    let tab = state.repo_tab();
-    let archived = state.view == View::Archived;
-    let query = state.filter.text();
-
-    let everywhere = state.everywhere();
-
-    thread_card::filter(&state.cards, &query)
-        .into_iter()
-        .filter(|&i| everywhere || (state.cards[i].archived() == archived && tab.keeps(state.cards[i].repo.as_deref())))
-        .collect()
 }

@@ -1,5 +1,6 @@
 use super::*;
 use ratatui::crossterm::event::KeyModifiers;
+use ratatui::crossterm::event::{MouseButton, MouseEventKind};
 
 fn kid(id: &str) -> Kid {
     Kid {
@@ -38,7 +39,7 @@ fn the_row_shows_running_ones_and_goes_with_the_last() {
     assert_eq!(subthreads.rows(80, 20), 1);
 
     // a click on the row opens the box: title rows + steps, a blank row between
-    subthreads.bar = Rect::new(0, 5, 80, 1);
+    subthreads.popup.bar = Rect::new(0, 5, 80, 1);
 
     assert!(subthreads.mouse(MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
@@ -76,7 +77,7 @@ fn the_row_shows_running_ones_and_goes_with_the_last() {
     subthreads.gone("a");
     subthreads.gone("b");
 
-    assert!(!subthreads.open && subthreads.rows(80, 20) == 0);
+    assert!(!subthreads.popup.open && subthreads.rows(80, 20) == 0);
 }
 
 #[test]
@@ -111,7 +112,7 @@ fn an_open_ask_shows_and_enter_opens_the_sub_thread() {
         asking: true,
         ..kid("a")
     });
-    subthreads.open = true;
+    subthreads.popup.open = true;
     let lines: Vec<String> = subthreads
         .lines(90)
         .iter()
@@ -134,7 +135,7 @@ fn a_sub_thread_that_waits_on_a_monitor_says_so() {
         watches: 1,
         ..kid("a")
     });
-    subthreads.open = true;
+    subthreads.popup.open = true;
     let lines: Vec<String> = subthreads
         .lines(90)
         .iter()
@@ -208,7 +209,10 @@ fn keys_of_the_box_stop_the_armed_one_scroll_to_the_selection_and_pass_the_rest_
     let press = |code: KeyCode| KeyEvent::new(code, KeyModifiers::NONE);
     let mut subthreads = SubThreads {
         kids: (0..12).map(|i| kid(&format!("k{i:02}"))).collect(),
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 9)).unwrap();
@@ -236,5 +240,5 @@ fn keys_of_the_box_stop_the_armed_one_scroll_to_the_selection_and_pass_the_rest_
 
     assert!(screen.contains("› job k11"), "{screen}");
     assert_eq!(subthreads.key(press(KeyCode::Char('x'))), None);
-    assert!(!subthreads.open);
+    assert!(!subthreads.popup.open);
 }

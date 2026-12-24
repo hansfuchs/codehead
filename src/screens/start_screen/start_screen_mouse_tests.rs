@@ -1,7 +1,7 @@
 use super::start_screen_tests::{app_with, dump};
 use super::*;
 
-fn click(app: &mut App, area: Rect) {
+pub(crate) fn click(app: &mut App, area: Rect) {
     app.mouse(MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column: area.x,

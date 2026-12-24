@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use ratatui::Frame;
 use ratatui::buffer::{Buffer, Cell};
-use ratatui::layout::Rect;
+use ratatui::layout::{Position, Rect};
 
 use crate::ui::theme;
 
@@ -51,25 +51,21 @@ impl Dissolve {
 pub(crate) fn grab(buf: &Buffer, area: Rect) -> Buffer {
     let mut out = Buffer::empty(Rect::new(0, 0, area.width, area.height));
 
-    for y in 0..area.height {
-        grab_row(buf, area, &mut out, y);
+    for at in out.area.positions() {
+        if let Some(cell) = buf.cell((area.x + at.x, area.y + at.y)) {
+            out[at] = cell.clone();
+        }
     }
 
     out
 }
 
-fn grab_row(buf: &Buffer, area: Rect, out: &mut Buffer, y: u16) {
-    for x in 0..area.width {
-        if let Some(cell) = buf.cell((area.x + x, area.y + y)) {
-            out[(x, y)] = cell.clone();
-        }
-    }
-}
-
 /// SRC (at 0, 0) into BUF at AREA.
 pub(crate) fn put(buf: &mut Buffer, area: Rect, src: &Buffer) {
-    for y in 0..area.height.min(src.area.height) {
-        put_row(buf, area, src, y);
+    for at in src.area.intersection(Rect { x: 0, y: 0, ..area }).positions() {
+        if let Some(cell) = buf.cell_mut((area.x + at.x, area.y + at.y)) {
+            *cell = src[at].clone();
+        }
     }
 }
 
@@ -84,71 +80,30 @@ pub(crate) fn mix(from: &Buffer, to: &Buffer, progress: f32) -> Buffer {
     let blank = Cell::default();
     let frame = (progress * TIME.as_secs_f32() / FRAME.as_secs_f32()) as u64;
 
-    for y in 0..bounds.height {
-        mix_row(
-            from,
-            to,
-            &mut out,
-            y,
-            DissolveFrame {
-                progress,
-                bounds,
-                blank: &blank,
-                frame,
-            },
-        );
+    for at in bounds.positions() {
+        let old = from.cell(at).unwrap_or(&blank);
+        let new = &to[at];
+
+        if old != new {
+            out[at] = mix_cell(old, new, progress, frame, at, bounds.width);
+        }
     }
 
     out
 }
 
-fn mix_row(from: &Buffer, to: &Buffer, out: &mut Buffer, y: u16, settings: DissolveFrame<'_>) {
-    let DissolveFrame {
-        progress,
-        bounds,
-        blank,
-        frame,
-    } = settings;
+/// The cell AT its place in a row WIDTH wide, between OLD and NEW.
+fn mix_cell(old: &Cell, new: &Cell, progress: f32, frame: u64, at: Position, width: u16) -> Cell {
+    let Position { x, y } = at;
 
-    for x in 0..bounds.width {
-        mix_cell(
-            from,
-            to,
-            out,
-            y,
-            x,
-            DissolveCell {
-                progress,
-                bounds,
-                blank,
-                frame,
-            },
-        );
-    }
-}
-
-fn mix_cell(from: &Buffer, to: &Buffer, out: &mut Buffer, y: u16, x: u16, settings: DissolveCell<'_>) {
-    let DissolveCell {
-        progress,
-        bounds,
-        blank,
-        frame,
-    } = settings;
-
-    let new = &to[(x, y)];
-    let old = from.cell((x, y)).unwrap_or(blank);
-    if old == new {
-        return;
-    }
-
-    let cell = if is_bar(old) || is_bar(new) {
+    if is_bar(old) || is_bar(new) {
         if progress > BAYER[(y % 4) as usize][(x % 4) as usize] {
             new.clone()
         } else {
             old.clone()
         }
     } else {
-        let at = f32::from(x) / f32::from(bounds.width.max(1));
+        let at = f32::from(x) / f32::from(width.max(1));
         let cyc = progress * (1.0 + BAND);
 
         if cyc > at + BAND {
@@ -164,9 +119,7 @@ fn mix_cell(from: &Buffer, to: &Buffer, out: &mut Buffer, y: u16, x: u16, settin
         } else {
             old.clone()
         }
-    };
-
-    out[(x, y)] = cell;
+    }
 }
 
 /// A cell of a bar or block (a colored blank, a block or sparkline glyph).
@@ -234,28 +187,4 @@ fn apply_transition(dissolve: &mut Dissolve, frame: &mut Frame, area: Rect, vers
     };
 
     dissolve.shown = Some(shown);
-}
-
-#[derive(Clone, Copy)]
-struct DissolveFrame<'context> {
-    progress: f32,
-    bounds: Rect,
-    blank: &'context Cell,
-    frame: u64,
-}
-
-#[derive(Clone, Copy)]
-struct DissolveCell<'context> {
-    progress: f32,
-    bounds: Rect,
-    blank: &'context Cell,
-    frame: u64,
-}
-
-fn put_row(buf: &mut Buffer, area: Rect, src: &Buffer, y: u16) {
-    for x in 0..area.width.min(src.area.width) {
-        if let Some(cell) = buf.cell_mut((area.x + x, area.y + y)) {
-            *cell = src[(x, y)].clone();
-        }
-    }
 }

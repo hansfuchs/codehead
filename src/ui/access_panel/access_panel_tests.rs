@@ -1,7 +1,5 @@
 use super::*;
 
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use crate::domain::sandbox_access::Rule;
@@ -29,19 +27,7 @@ fn press(panel: &mut Panel, code: KeyCode) -> Pick {
 }
 
 fn rows(panel: &mut Panel) -> Vec<String> {
-    let mut terminal = Terminal::new(TestBackend::new(100, 16)).unwrap();
-
-    terminal.draw(|frame| panel.draw(frame, frame.area())).unwrap();
-
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..buffer.area.height)
-        .map(|y| {
-            (0..buffer.area.width)
-                .map(|x| buffer[(x, y)].symbol())
-                .collect::<String>()
-        })
-        .collect()
+    crate::ui::test_screen::drawn(100, 16, |frame| panel.draw(frame, frame.area()))
 }
 
 #[test]

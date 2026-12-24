@@ -144,14 +144,9 @@ fn ship_cilog(view: &mut View) -> Act {
         return Act::Toast("CI: reading the log…".into());
     }
 
-    let (tx, rx) = crate::infra::bus::channel();
     let dir = view.dir.clone();
 
-    std::thread::spawn(move || {
-        let _ = tx.send(ci_fix_message(&dir));
-    });
-
-    view.operation_state.ci = Some(rx);
+    view.operation_state.ci = Some(crate::infra::bus::job(move || ci_fix_message(&dir)));
 
     Act::Toast("CI: reading the failed log for the lead…".into())
 }

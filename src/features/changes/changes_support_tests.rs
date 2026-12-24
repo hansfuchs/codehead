@@ -48,14 +48,7 @@ pub(super) fn test_view() -> View {
 
 /// The view drawn at WIDTH x HEIGHT: its rows of text.
 pub(super) fn draw(view: &mut View, width: u16, height: u16) -> Vec<String> {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
-
-    terminal.draw(|frame| view.draw(frame, frame.area())).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..height)
-        .map(|y| (0..width).map(|x| buffer[(x, y)].symbol().to_string()).collect())
-        .collect()
+    crate::ui::test_screen::drawn(width, height, |frame| view.draw(frame, frame.area()))
 }
 
 /// The panel's context menu over the view, where the thread view puts it: the screen.
@@ -66,22 +59,13 @@ pub(super) fn draw_ctx(view: &mut View, width: u16, height: u16) -> Vec<String> 
     let mut menu = crate::ui::context_menu::Menu::new(title, items).expect("items");
 
     menu.head = view.ctx_head();
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
 
-    terminal
-        .draw(|frame| {
-            view.draw(frame, frame.area());
-            let place = view.ctx_place();
+    crate::ui::test_screen::drawn(width, height, |frame| {
+        view.draw(frame, frame.area());
+        let place = view.ctx_place();
 
-            menu.render(frame, place, frame.area());
-        })
-        .unwrap();
-
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..height)
-        .map(|y| (0..width).map(|x| buffer[(x, y)].symbol().to_string()).collect())
-        .collect()
+        menu.render(frame, place, frame.area());
+    })
 }
 
 /// Ship step LABEL of the panel's context menu runs (an outward one: the menu asked first).

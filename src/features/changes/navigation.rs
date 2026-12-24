@@ -132,17 +132,80 @@ impl View {
 
     /// Unfolds a folded comment's thread; an unfolded one names the keys, or a CLICK edits the row's text.
     pub(super) fn open_comment_row(&mut self, i: usize, click: bool) -> Act {
-        open_comment_row_view(self, i, click)
+        let Some((ci, reply)) = self.row_comment(i) else {
+            return Act::None;
+        };
+        let Some(comment) = self.comment_state.comments.get(ci) else {
+            return Act::None;
+        };
+
+        if self.comment_shut(comment) {
+            let id = comment.id.clone();
+
+            self.flip_comment(&id);
+            self.rebuild_on_comment(ci);
+            return Act::None;
+        }
+
+        if click {
+            self.edit_comment(ci, reply);
+            return Act::None;
+        }
+
+        Act::Toast("c: reply · e: edit · v: resolve · ctrl+enter: send the batch · ctrl+.: more".into())
     }
 
     /// The rows change (fold, layout): the cursor stays on its file's header.
     pub(super) fn rebuild_on_file(&mut self) {
-        rebuild_on_file_view(self);
+        let file = self.layout.rows.get(self.at).map(|row| row.file);
+        let width = self.layout.built.map_or(
+            if self.layout.built_w > 0 {
+                self.layout.built_w
+            } else {
+                self.layout.area.width.saturating_sub(1)
+            },
+            |built| built.0,
+        );
+
+        self.layout.built = None;
+        self.build(width);
+
+        if let Some(i) = file
+            && let Some(row) = self.layout.rows.iter().position(|row| row.head && row.file == i)
+        {
+            self.at = row;
+        }
     }
 
     /// The finding under the cursor into the comment batch (ctrl+enter sends it).
     pub(super) fn take_finding(&mut self) -> Act {
-        take_finding_view(self)
+        if let Some(fi) = self.layout.rows.get(self.at).and_then(|row| row.finding)
+            && let Some(finding) = self
+                .reviewer
+                .review
+                .as_ref()
+                .and_then(|review| review.findings.get(fi))
+                .cloned()
+        {
+            self.drop_finding(fi);
+            let level = crate::domain::changes::rank::Level::parse(&finding.severity).unwrap_or_default();
+
+            self.comment_state.comments.push(Comment {
+                path: finding.file.clone(),
+                line: finding.line,
+                text: crate::features::changes::review::as_comment(&finding),
+                level,
+                ..Default::default()
+            });
+            self.save_comments();
+            self.rebuild_here();
+            return Act::Toast(format!(
+                "finding → comment batch · {} · ctrl+enter: send",
+                self.comment_state.comments.len()
+            ));
+        }
+
+        Act::None
     }
 
     /// The classifier again (setting `classify`).
@@ -158,7 +221,35 @@ impl View {
 
     /// r: the box under the cursor reviewed / not; reviewed: the cursor goes to the next box.
     pub(super) fn toggle_reviewed(&mut self) -> Act {
-        toggle_reviewed_view(self)
+        let Some(file) = self.file_at().cloned() else {
+            return Act::None;
+        };
+        if let Some(hunk) = hunk_at(self) {
+            return toggle_hunk(self, &file, hunk);
+        }
+
+        let on = !self.is_reviewed(&file);
+
+        if on {
+            self.marks.insert(file.path.clone(), file.hash);
+        } else {
+            self.marks.remove(&file.path);
+        }
+
+        self.toggled.remove(&file.path);
+        write_marks(&self.marks_id, &self.marks);
+        self.rebuild_on_file();
+
+        if on {
+            self.jump(true, |row| row.head);
+        }
+
+        let (done, all) = self.progress();
+
+        Act::Toast(format!(
+            "{} · {done}/{all} reviewed",
+            if on { "reviewed" } else { "not reviewed" }
+        ))
     }
 
     /// The row index under screen row Y of the rows' area (pinned rows included).
@@ -232,81 +323,6 @@ fn open_spot_view(view: &View) -> Option<(String, u32)> {
     Some((file.path.clone(), line.unwrap_or_else(|| file.first_line()).max(1)))
 }
 
-fn open_comment_row_view(view: &mut View, i: usize, click: bool) -> Act {
-    let Some((ci, reply)) = view.row_comment(i) else {
-        return Act::None;
-    };
-    let Some(comment) = view.comment_state.comments.get(ci) else {
-        return Act::None;
-    };
-
-    if view.comment_shut(comment) {
-        let id = comment.id.clone();
-
-        view.flip_comment(&id);
-        view.rebuild_on_comment(ci);
-        return Act::None;
-    }
-
-    if click {
-        view.edit_comment(ci, reply);
-        return Act::None;
-    }
-
-    Act::Toast("c: reply · e: edit · v: resolve · ctrl+enter: send the batch · ctrl+.: more".into())
-}
-
-fn rebuild_on_file_view(view: &mut View) {
-    let file = view.layout.rows.get(view.at).map(|row| row.file);
-    let width = view.layout.built.map_or(
-        if view.layout.built_w > 0 {
-            view.layout.built_w
-        } else {
-            view.layout.area.width.saturating_sub(1)
-        },
-        |built| built.0,
-    );
-
-    view.layout.built = None;
-    view.build(width);
-
-    if let Some(i) = file
-        && let Some(row) = view.layout.rows.iter().position(|row| row.head && row.file == i)
-    {
-        view.at = row;
-    }
-}
-
-fn take_finding_view(view: &mut View) -> Act {
-    if let Some(fi) = view.layout.rows.get(view.at).and_then(|row| row.finding)
-        && let Some(finding) = view
-            .reviewer
-            .review
-            .as_ref()
-            .and_then(|review| review.findings.get(fi))
-            .cloned()
-    {
-        view.drop_finding(fi);
-        let level = crate::domain::changes::rank::Level::parse(&finding.severity).unwrap_or_default();
-
-        view.comment_state.comments.push(Comment {
-            path: finding.file.clone(),
-            line: finding.line,
-            text: crate::features::changes::review::as_comment(&finding),
-            level,
-            ..Default::default()
-        });
-        view.save_comments();
-        view.rebuild_here();
-        return Act::Toast(format!(
-            "finding → comment batch · {} · ctrl+enter: send",
-            view.comment_state.comments.len()
-        ));
-    }
-
-    Act::None
-}
-
 /// The hunk of the row at the cursor (its head or 1 of its lines): None on a box head.
 fn hunk_at(view: &View) -> Option<usize> {
     match view.layout.rows.get(view.at)?.body {
@@ -368,37 +384,5 @@ fn toggle_hunk(view: &mut View, file: &super::FileDiff, hunk: usize) -> Act {
         "hunk {} · {done}/{} hunks of the file",
         if on { "reviewed" } else { "not reviewed" },
         file.hunks.len()
-    ))
-}
-
-fn toggle_reviewed_view(view: &mut View) -> Act {
-    let Some(file) = view.file_at().cloned() else {
-        return Act::None;
-    };
-    if let Some(hunk) = hunk_at(view) {
-        return toggle_hunk(view, &file, hunk);
-    }
-
-    let on = !view.is_reviewed(&file);
-
-    if on {
-        view.marks.insert(file.path.clone(), file.hash);
-    } else {
-        view.marks.remove(&file.path);
-    }
-
-    view.toggled.remove(&file.path);
-    write_marks(&view.marks_id, &view.marks);
-    view.rebuild_on_file();
-
-    if on {
-        view.jump(true, |row| row.head);
-    }
-
-    let (done, all) = view.progress();
-
-    Act::Toast(format!(
-        "{} · {done}/{all} reviewed",
-        if on { "reviewed" } else { "not reviewed" }
     ))
 }

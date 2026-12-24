@@ -17,7 +17,43 @@ impl View {
 
     /// PR mode: the pull request's base, commits, threads. The commit picker keeps its pick while it is still there.
     pub(crate) fn set_pr(&mut self, pr: &crate::infra::gh::Pr) {
-        set_pr_view(self, pr);
+        let Some(src) = self.pr_src.as_mut() else { return };
+        let threads: Vec<crate::infra::gh::Thread> = pr
+            .threads
+            .iter()
+            .filter(|thread| thread.path.is_some())
+            .cloned()
+            .collect();
+        let changed = src.threads != threads;
+
+        src.base.clone_from(&pr.base);
+        src.commits.clone_from(&pr.commits);
+        src.threads = threads;
+
+        let mut unpicked = false;
+
+        if src
+            .commit
+            .as_ref()
+            .is_some_and(|picked| !pr.commits.iter().any(|commit| &commit.oid == picked))
+        {
+            src.commit = None;
+            unpicked = true;
+        }
+
+        let pushed = !src.head.is_empty() && src.head != pr.head_oid;
+
+        src.head.clone_from(&pr.head_oid);
+
+        if changed {
+            self.layout.built = None;
+        }
+
+        if pushed || unpicked {
+            // a read on its way has the old head's diff
+            self.loading = None;
+            self.refresh(true);
+        }
     }
 
     /// Tests: the cursor on file I's box.
@@ -163,45 +199,5 @@ impl View {
             .as_ref()
             .and_then(|peek| peek.commit_src.as_ref())
             .map(|commit| commit.oid.as_str())
-    }
-}
-
-fn set_pr_view(view: &mut View, pr: &crate::infra::gh::Pr) {
-    let Some(src) = view.pr_src.as_mut() else { return };
-    let threads: Vec<crate::infra::gh::Thread> = pr
-        .threads
-        .iter()
-        .filter(|thread| thread.path.is_some())
-        .cloned()
-        .collect();
-    let changed = src.threads != threads;
-
-    src.base.clone_from(&pr.base);
-    src.commits.clone_from(&pr.commits);
-    src.threads = threads;
-
-    let mut unpicked = false;
-
-    if src
-        .commit
-        .as_ref()
-        .is_some_and(|picked| !pr.commits.iter().any(|commit| &commit.oid == picked))
-    {
-        src.commit = None;
-        unpicked = true;
-    }
-
-    let pushed = !src.head.is_empty() && src.head != pr.head_oid;
-
-    src.head.clone_from(&pr.head_oid);
-
-    if changed {
-        view.layout.built = None;
-    }
-
-    if pushed || unpicked {
-        // a read on its way has the old head's diff
-        view.loading = None;
-        view.refresh(true);
     }
 }

@@ -390,4 +390,4 @@ fn python_bench(dir: &Path, found: &mut Vec<Candidate>) {
 
 #[cfg(test)]
 #[path = "bench_discovery_tests.rs"]
-mod tests;
+pub(crate) mod tests;

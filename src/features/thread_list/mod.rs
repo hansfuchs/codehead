@@ -201,18 +201,12 @@ const STATUS_FOR: Duration = Duration::from_secs(8);
 
 /// Thread cards, read in the background (also saved: the next list shows them at once).
 fn read_cards() -> Receiver<Vec<Card>> {
-    let (tx, rx) = crate::infra::bus::channel();
-
-    std::thread::spawn(move || {
+    crate::infra::bus::job(|| {
         let cards = thread_card::load();
 
         crate::infra::background::save("cards", &cards);
-        let _ = tx.send(cards);
-
-        crate::infra::bus::wake();
-    });
-
-    rx
+        cards
+    })
 }
 
 pub(crate) struct ThreadList {
@@ -354,8 +348,28 @@ impl ThreadList {
     }
 
     /// Takes the cards of a read: the cursor stays on its thread, cards of a running job stay as the job leaves them.
-    pub(crate) fn set_cards(&mut self, cards: Vec<Card>) {
-        set_cards_thread_list(self, cards);
+    pub(crate) fn set_cards(&mut self, mut cards: Vec<Card>) {
+        if !self.job_state.moved.is_empty() {
+            apply_moved(&mut cards, self);
+        }
+
+        if cards == self.cards {
+            return;
+        }
+
+        let picked = self.current().map(|card| card.id.clone());
+
+        self.cards = cards;
+        self.card_reads.version += 1;
+        let ids: HashSet<&str> = self.cards.iter().map(|card| card.id.as_str()).collect();
+
+        self.sel.retain(|id| ids.contains(id.as_str()));
+
+        if let Some(id) = picked
+            && let Some(row) = self.visible().iter().position(|&i| self.cards[i].id == id)
+        {
+            self.cursor = row;
+        }
     }
 
     pub(crate) fn query(&self) -> String {
@@ -442,30 +456,6 @@ struct HitRegions {
     rows: Vec<(Rect, usize)>,
     act_rows: Vec<(Rect, Act)>,
     spaces: crate::ui::space_filter::Pills,
-}
-
-fn set_cards_thread_list(state: &mut ThreadList, mut cards: Vec<Card>) {
-    if !state.job_state.moved.is_empty() {
-        apply_moved(&mut cards, state);
-    }
-
-    if cards == state.cards {
-        return;
-    }
-
-    let picked = state.current().map(|card| card.id.clone());
-
-    state.cards = cards;
-    state.card_reads.version += 1;
-    let ids: HashSet<&str> = state.cards.iter().map(|card| card.id.as_str()).collect();
-
-    state.sel.retain(|id| ids.contains(id.as_str()));
-
-    if let Some(id) = picked
-        && let Some(row) = state.visible().iter().position(|&i| state.cards[i].id == id)
-    {
-        state.cursor = row;
-    }
 }
 
 fn new_card_reads(loading: Option<Receiver<Vec<Card>>>, machine: bool) -> CardReads {

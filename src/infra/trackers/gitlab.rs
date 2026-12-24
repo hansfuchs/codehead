@@ -98,11 +98,7 @@ impl Tracker for Gitlab {
 }
 
 pub(super) fn parse_list(out: &str) -> Result<Vec<Issue>, String> {
-    let value: Value = serde_json::from_str(out).map_err(|error| format!("glab: {error}"))?;
-
-    Ok(value
-        .as_array()
-        .map_or_default(|items| items.iter().map(issue_of).collect()))
+    super::parse_issues("glab", out, issue_of)
 }
 
 pub(super) fn issue_of(value: &Value) -> Issue {

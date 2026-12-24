@@ -99,3 +99,19 @@ fn recv_timeout_wakes_on_publish() {
         None
     );
 }
+
+#[test]
+fn a_job_gives_its_result_once() {
+    let mut running = Some(job(|| 7));
+    let until = Instant::now() + Duration::from_secs(5);
+    let mut result = None;
+
+    while result.is_none() && Instant::now() < until {
+        result = taken(&mut running);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    assert_eq!(result, Some(7));
+    assert!(running.is_none());
+    assert_eq!(taken(&mut running), None);
+}

@@ -2,14 +2,7 @@ use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 
 fn screen(menu: &mut Menu) -> String {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 34)).unwrap();
-
-    terminal.draw(|frame| menu.render(frame, frame.area())).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-    let text = (0..34)
-        .map(|y| (0..90).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n");
+    let text = crate::ui::test_screen::drawn(90, 34, |frame| menu.render(frame, frame.area())).join("\n");
 
     if std::env::var_os("SHOW").is_some() {
         eprintln!("{text}");

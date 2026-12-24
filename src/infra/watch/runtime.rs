@@ -8,10 +8,10 @@ use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Instant;
 /// The watcher thread: roots, classify, publish.
-pub(super) fn run(mut watcher: notify::RecommendedWatcher, threads: &Path, rx: &Receiver<Msg>) {
+pub(super) fn run(watcher: notify::RecommendedWatcher, threads: &Path, rx: &Receiver<Msg>) {
     let threads = canon(threads);
     let _ = std::fs::create_dir_all(&threads);
-    let mut watch = Watch {
+    let watch = Watch {
         threads: threads.clone(),
         gits: Vec::new(),
         works: Vec::new(),
@@ -19,74 +19,46 @@ pub(super) fn run(mut watcher: notify::RecommendedWatcher, threads: &Path, rx: &
         ignores: HashMap::new(),
         trees: HashMap::new(),
     };
-    let mut roots_watched: HashSet<PathBuf> = HashSet::new();
-    let mut shown: HashMap<u64, PathBuf> = HashMap::new();
-    let mut all: HashMap<String, store::Thread> = store::all_in(&threads)
-        .into_iter()
-        .map(|thread| (thread.id.clone(), thread))
-        .collect();
-    let mut roots_due = true;
-    let mut settle = Settle::default();
+    let all = threads_by_id(&threads);
 
-    loop {
-        if let ControlFlow::Break(()) = run_once(WatchLoop {
-            watcher: &mut watcher,
-            rx,
-            threads: &threads,
-            watch: &mut watch,
-            roots_watched: &mut roots_watched,
-            shown: &mut shown,
-            all: &mut all,
-            roots_due: &mut roots_due,
-            settle: &mut settle,
-        }) {
-            return;
-        }
-    }
-}
-
-fn run_once(settings: WatchLoop<'_>) -> ControlFlow<()> {
-    let WatchLoop {
+    let mut state = WatchLoop {
         watcher,
         rx,
         threads,
         watch,
-        roots_watched,
-        shown,
+        roots_watched: HashSet::new(),
+        shown: HashMap::new(),
         all,
-        roots_due,
-        settle,
-    } = settings;
+        roots_due: true,
+        settle: Settle::default(),
+    };
 
-    if *roots_due {
-        *roots_due = false;
-        update_watch_roots(watcher, threads, watch, roots_watched, shown, all);
+    while run_once(&mut state).is_continue() {}
+}
+
+fn threads_by_id(threads: &Path) -> HashMap<String, store::Thread> {
+    store::all_in(threads)
+        .into_iter()
+        .map(|thread| (thread.id.clone(), thread))
+        .collect()
+}
+
+fn run_once(state: &mut WatchLoop<'_>) -> ControlFlow<()> {
+    if std::mem::take(&mut state.roots_due) {
+        update_watch_roots(state);
     }
 
-    let Ok(next) = next_message(rx, settle) else {
+    let Ok(next) = next_message(state.rx, &state.settle) else {
         return ControlFlow::Break(());
     };
 
     if let Some(first) = next {
-        let came = handle_events(
-            first,
-            Vec::new(),
-            WatchEvents {
-                rx,
-                threads,
-                watch,
-                roots_watched,
-                shown,
-                all,
-                roots_due,
-                settle: &mut *settle,
-            },
-        );
+        let came = handle_events(first, state);
 
-        tree::apply(watcher, came);
+        tree::apply(&mut state.watcher, came);
     }
 
-    for work in settle.due(Instant::now()) {
+    for work in state.settle.due(Instant::now()) {
         bus::publish(&Topic::Work(work));
     }
 
@@ -107,119 +79,90 @@ fn next_message(rx: &Receiver<Msg>, settle: &Settle) -> Result<Option<Msg>, ()> 
 }
 
 /// Classify and publish the queued events. The watch ops of the dirs that came: out.
-fn handle_events(first: Msg, mut paths: Vec<PathBuf>, settings: WatchEvents<'_>) -> Vec<notify::PathOp> {
-    let WatchEvents {
-        rx,
-        threads,
-        watch,
-        roots_watched,
-        shown,
-        all,
-        roots_due,
-        settle,
-    } = settings;
+fn handle_events(first: Msg, state: &mut WatchLoop<'_>) -> Vec<notify::PathOp> {
+    let mut paths = Vec::new();
     let mut came = Vec::new();
     let mut lost = false;
 
-    for message in std::iter::once(first).chain(std::iter::from_fn(|| rx.try_recv().ok())) {
+    for message in std::iter::once(first).chain(std::iter::from_fn(|| state.rx.try_recv().ok())) {
         match message {
             Msg::Paths(changed) => paths.extend(changed),
             Msg::Came(new) => came.extend(new),
             Msg::Rescan => {
-                *all = store::all_in(threads)
-                    .into_iter()
-                    .map(|thread| (thread.id.clone(), thread))
-                    .collect();
-                *roots_due = true;
+                state.all = threads_by_id(&state.threads);
+                state.roots_due = true;
                 lost = true;
 
-                publish_rescans(&*roots_watched);
+                publish_rescans(&state.roots_watched);
             }
             Msg::Show(token, directory) => {
-                *roots_due |= update_shown(shown, token, directory);
+                state.roots_due |= update_shown(&mut state.shown, token, directory);
             }
         }
     }
 
     let now = Instant::now();
 
-    for topic in watch.topics(&paths, &mut check_ignore) {
+    for topic in state.watch.topics(&paths, &mut check_ignore) {
         // a work tree edit: out when its burst settled (`run_once`)
         if let Topic::Work(work) = topic {
-            settle.hold(work, now);
+            state.settle.hold(work, now);
 
             continue;
         }
 
         // a thread's checkouts or a branch switch: other roots
         if let Topic::Thread(id, Part::Meta) = &topic {
-            match store::load_in(threads, id) {
-                Some(thread) => all.insert(id.clone(), thread),
-                None => all.remove(id),
+            match store::load_in(&state.threads, id) {
+                Some(thread) => state.all.insert(id.clone(), thread),
+                None => state.all.remove(id),
             };
 
-            *roots_due = true;
+            state.roots_due = true;
         }
 
-        *roots_due |= matches!(topic, Topic::Git(_, Git::Worktree(_)));
-        bus::publish(&(topic));
+        state.roots_due |= matches!(topic, Topic::Git(_, Git::Worktree(_)));
+        bus::publish(&topic);
     }
 
     came.extend(tree::freed(&paths));
 
-    let mut ops = tree::retree_ops(watch, &paths, &mut check_ignore);
+    let mut ops = tree::retree_ops(&mut state.watch, &paths, &mut check_ignore);
 
     if lost {
-        ops.extend(tree::rescan_ops(watch, &mut check_ignore));
+        ops.extend(tree::rescan_ops(&mut state.watch, &mut check_ignore));
     }
 
-    ops.extend(tree::watch_came(watch, &came, &mut check_ignore));
+    ops.extend(tree::watch_came(&mut state.watch, &came, &mut check_ignore));
 
     ops
 }
 
 struct WatchLoop<'context> {
-    watcher: &'context mut notify::RecommendedWatcher,
+    watcher: notify::RecommendedWatcher,
     rx: &'context Receiver<Msg>,
-    threads: &'context PathBuf,
-    watch: &'context mut Watch,
-    roots_watched: &'context mut HashSet<PathBuf>,
-    shown: &'context mut HashMap<u64, PathBuf>,
-    all: &'context mut HashMap<String, store::Thread>,
-    roots_due: &'context mut bool,
-    settle: &'context mut Settle,
+    threads: PathBuf,
+    watch: Watch,
+    roots_watched: HashSet<PathBuf>,
+    shown: HashMap<u64, PathBuf>,
+    all: HashMap<String, store::Thread>,
+    roots_due: bool,
+    settle: Settle,
 }
 
-struct WatchEvents<'context> {
-    rx: &'context Receiver<Msg>,
-    threads: &'context Path,
-    watch: &'context mut Watch,
-    roots_watched: &'context mut HashSet<PathBuf>,
-    shown: &'context mut HashMap<u64, PathBuf>,
-    all: &'context mut HashMap<String, store::Thread>,
-    roots_due: &'context mut bool,
-    settle: &'context mut Settle,
-}
-
-fn update_watch_roots(
-    watcher: &mut notify::RecommendedWatcher,
-    threads: &Path,
-    watch: &mut Watch,
-    roots_watched: &mut HashSet<PathBuf>,
-    shown: &HashMap<u64, PathBuf>,
-    all: &HashMap<String, store::Thread>,
-) {
-    let list: Vec<store::Thread> = all.values().cloned().collect();
-    let views: Vec<PathBuf> = shown.values().cloned().collect();
+fn update_watch_roots(state: &mut WatchLoop<'_>) {
+    let watch = &mut state.watch;
+    let list: Vec<store::Thread> = state.all.values().cloned().collect();
+    let views: Vec<PathBuf> = state.shown.values().cloned().collect();
     let (gits, works) = roots(&list, &views);
 
     watch.set(gits, works);
-    let want: HashSet<PathBuf> = std::iter::once(threads.to_path_buf())
+    let want: HashSet<PathBuf> = std::iter::once(state.threads.clone())
         .chain(watch.gits.iter().cloned())
         .chain(watch.works.iter().cloned())
         .collect();
-    let removed: Vec<PathBuf> = roots_watched.difference(&want).cloned().collect();
-    let added: Vec<PathBuf> = want.difference(&*roots_watched).cloned().collect();
+    let removed: Vec<PathBuf> = state.roots_watched.difference(&want).cloned().collect();
+    let added: Vec<PathBuf> = want.difference(&state.roots_watched).cloned().collect();
     if removed.is_empty() && added.is_empty() {
         return;
     }
@@ -234,14 +177,14 @@ fn update_watch_roots(
         ops.extend(root_ops(watch, path));
     }
 
-    tree::apply(watcher, ops);
+    tree::apply(&mut state.watcher, ops);
 
     // new roots: what happened before their watch is unknown (at the 1st set the readers read all anyway)
-    if !roots_watched.is_empty() {
+    if !state.roots_watched.is_empty() {
         publish_rescans(&added);
     }
 
-    *roots_watched = want;
+    state.roots_watched = want;
 }
 
 /// The watch ops of root PATH: a work tree without its ignored dirs, a dir without git only its own entries.

@@ -3,10 +3,97 @@ use super::{Edit, Editor, Focus, Gate, Node, SequencesTab, Step, TextArea, input
 
 impl SequencesTab {
     pub(super) fn open_step_editor(&mut self, step: &Step) {
-        open_step_editor_sequences_tab(self, step);
+        self.editor = Some(Editor {
+            what: Edit::Step(step.name.clone()),
+            node: Node::default(),
+            fields: vec![
+                (
+                    "description",
+                    input(true, "1 line: what the step does", &step.description),
+                    false,
+                ),
+                ("done when", input(true, "exit criteria", &step.done), false),
+                (
+                    "needs",
+                    input(
+                        true,
+                        "skill:<name>, mcp:<server>, harness:<name>",
+                        &step.needs.join(", "),
+                    ),
+                    false,
+                ),
+                (
+                    "text",
+                    input(
+                        false,
+                        "the instruction the agent gets · #shortcuts expand at the step's start",
+                        &step.text,
+                    ),
+                    false,
+                ),
+            ],
+            field: 4,
+            gate: step.gate,
+            gate0: step.gate,
+        });
+        self.focus = Focus::Editor;
     }
     pub(super) fn open_node_editor(&mut self, i: usize) {
-        open_node_editor_sequences_tab(self, i);
+        let Some(sequence) = self.sequence.clone() else { return };
+        let Some(node) = sequence.steps.get(i).cloned() else {
+            return;
+        };
+
+        let resolved = sequences::resolve(&sequence, &self.lib)
+            .get(i)
+            .cloned()
+            .unwrap_or_default();
+        let shared = node.uses.clone().filter(|uses| self.lib.step(uses).is_some());
+
+        let kind = node.kinds.kind_of();
+
+        let mut fields = match &shared {
+            _ if kind != Kind::Agent => vec![(
+                "label",
+                input(true, "short name", node.label.as_deref().unwrap_or_default()),
+                false,
+            )],
+            Some(step_name) => shared_node_fields(&node, step_name, self),
+            None => vec![
+                (
+                    "label",
+                    input(true, "short name", node.label.as_deref().unwrap_or_default()),
+                    false,
+                ),
+                (
+                    "done when",
+                    input(true, "exit criteria", node.done.as_deref().unwrap_or_default()),
+                    false,
+                ),
+                (
+                    "text",
+                    input(
+                        false,
+                        "the instruction · #shortcuts expand at the step's start",
+                        node.text.as_deref().unwrap_or_default(),
+                    ),
+                    false,
+                ),
+            ],
+        };
+
+        fields.splice(1..1, kind_fields(&node));
+        let field = if kind == Kind::Agent { fields.len() - 1 } else { 1 };
+
+        self.editor = Some(Editor {
+            what: Edit::Node(i, shared),
+            node,
+            fields,
+            field,
+            gate: resolved.gate,
+            gate0: resolved.gate,
+        });
+        self.focus = Focus::Editor;
     }
 
     /// ctrl+f: the open shared step as a one-off, what the owner typed stays in the fields.
@@ -106,101 +193,6 @@ fn save_shared_step_text(mut step: Step, done: String, text: String, state: &mut
     step.done = done;
     step.text = text;
     state.save_step(&step)
-}
-
-fn open_step_editor_sequences_tab(state: &mut SequencesTab, step: &Step) {
-    state.editor = Some(Editor {
-        what: Edit::Step(step.name.clone()),
-        node: Node::default(),
-        fields: vec![
-            (
-                "description",
-                input(true, "1 line: what the step does", &step.description),
-                false,
-            ),
-            ("done when", input(true, "exit criteria", &step.done), false),
-            (
-                "needs",
-                input(
-                    true,
-                    "skill:<name>, mcp:<server>, harness:<name>",
-                    &step.needs.join(", "),
-                ),
-                false,
-            ),
-            (
-                "text",
-                input(
-                    false,
-                    "the instruction the agent gets · #shortcuts expand at the step's start",
-                    &step.text,
-                ),
-                false,
-            ),
-        ],
-        field: 4,
-        gate: step.gate,
-        gate0: step.gate,
-    });
-    state.focus = Focus::Editor;
-}
-
-fn open_node_editor_sequences_tab(state: &mut SequencesTab, i: usize) {
-    let Some(sequence) = state.sequence.clone() else { return };
-    let Some(node) = sequence.steps.get(i).cloned() else {
-        return;
-    };
-
-    let resolved = sequences::resolve(&sequence, &state.lib)
-        .get(i)
-        .cloned()
-        .unwrap_or_default();
-    let shared = node.uses.clone().filter(|uses| state.lib.step(uses).is_some());
-
-    let kind = node.kinds.kind_of();
-
-    let mut fields = match &shared {
-        _ if kind != Kind::Agent => vec![(
-            "label",
-            input(true, "short name", node.label.as_deref().unwrap_or_default()),
-            false,
-        )],
-        Some(step_name) => shared_node_fields(&node, step_name, state),
-        None => vec![
-            (
-                "label",
-                input(true, "short name", node.label.as_deref().unwrap_or_default()),
-                false,
-            ),
-            (
-                "done when",
-                input(true, "exit criteria", node.done.as_deref().unwrap_or_default()),
-                false,
-            ),
-            (
-                "text",
-                input(
-                    false,
-                    "the instruction · #shortcuts expand at the step's start",
-                    node.text.as_deref().unwrap_or_default(),
-                ),
-                false,
-            ),
-        ],
-    };
-
-    fields.splice(1..1, kind_fields(&node));
-    let field = if kind == Kind::Agent { fields.len() - 1 } else { 1 };
-
-    state.editor = Some(Editor {
-        what: Edit::Node(i, shared),
-        node,
-        fields,
-        field,
-        gate: resolved.gate,
-        gate0: resolved.gate,
-    });
-    state.focus = Focus::Editor;
 }
 
 const MOVED: &str = "this step changed on disk: 0 saved · esc, then open it again";

@@ -3,7 +3,23 @@ use super::{Act, KeyCode, KeyEvent, Mode, MouseButton, MouseEvent, MouseEventKin
 impl SequenceBar {
     /// None: the event is not the bar's.
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> Option<Act> {
-        mouse_sequence_bar(self, event)
+        let at = Position {
+            x: event.column,
+            y: event.row,
+        };
+
+        self.popup_state.hover = self.popup_state.bar.contains(at);
+
+        if matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) && self.popup_state.bar.contains(at) {
+            toggle_popup(self);
+            return Some(Act::None);
+        }
+
+        if self.popup_state.open && self.popup_state.popup.contains(at) {
+            return Some(popup_mouse(event, at, self));
+        }
+
+        None
     }
 }
 
@@ -40,24 +56,4 @@ fn toggle_popup(bar: &mut SequenceBar) {
     } else {
         bar.open();
     }
-}
-
-fn mouse_sequence_bar(state: &mut SequenceBar, event: MouseEvent) -> Option<Act> {
-    let at = Position {
-        x: event.column,
-        y: event.row,
-    };
-
-    state.popup_state.hover = state.popup_state.bar.contains(at);
-
-    if matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) && state.popup_state.bar.contains(at) {
-        toggle_popup(state);
-        return Some(Act::None);
-    }
-
-    if state.popup_state.open && state.popup_state.popup.contains(at) {
-        return Some(popup_mouse(event, at, state));
-    }
-
-    None
 }

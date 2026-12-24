@@ -2,7 +2,37 @@ use super::{PickRow, SequencesTab, canvas::kind_look, sequences, sequences::Kind
 
 impl SequencesTab {
     pub(super) fn pick_rows(&self, query: &str) -> Vec<PickRow> {
-        pick_rows_sequences_tab(self, query)
+        let trimmed = query.trim();
+        let mut rows = Vec::new();
+        let query_lower = trimmed.to_lowercase();
+
+        let mut hits: Vec<(i64, String)> = self
+            .lib
+            .steps
+            .iter()
+            .filter_map(|step| step_score(&query_lower, step))
+            .collect();
+
+        hits.sort_by(|first, second| second.0.cmp(&first.0).then(first.1.cmp(&second.1)));
+        let exact = hits.first().is_some_and(|hit| hit.0 == 1000);
+
+        if exact {
+            rows.extend(hits.into_iter().map(|hit| PickRow::Step(hit.1)));
+            rows.push(PickRow::OneOff(trimmed.to_string()));
+        } else {
+            push_query_rows(self, trimmed, &mut rows, hits);
+        }
+
+        // a kind its name matches (all on 0 query) on top: `gate` means the gate, not a one-off
+        let mut kinds: Vec<PickRow> = [Kind::Check, Kind::If, Kind::Gate, Kind::Action]
+            .into_iter()
+            .filter(|kind| kind_look(*kind).1.starts_with(&query_lower))
+            .map(PickRow::Kind)
+            .collect();
+
+        kinds.extend(rows);
+
+        kinds
     }
 }
 
@@ -50,38 +80,4 @@ fn push_query_rows(state: &SequencesTab, query: &str, rows: &mut Vec<PickRow>, h
 
     rows.retain(|other| *other != row);
     rows.insert(1, row);
-}
-
-fn pick_rows_sequences_tab(state: &SequencesTab, query: &str) -> Vec<PickRow> {
-    let trimmed = query.trim();
-    let mut rows = Vec::new();
-    let query_lower = trimmed.to_lowercase();
-
-    let mut hits: Vec<(i64, String)> = state
-        .lib
-        .steps
-        .iter()
-        .filter_map(|step| step_score(&query_lower, step))
-        .collect();
-
-    hits.sort_by(|first, second| second.0.cmp(&first.0).then(first.1.cmp(&second.1)));
-    let exact = hits.first().is_some_and(|hit| hit.0 == 1000);
-
-    if exact {
-        rows.extend(hits.into_iter().map(|hit| PickRow::Step(hit.1)));
-        rows.push(PickRow::OneOff(trimmed.to_string()));
-    } else {
-        push_query_rows(state, trimmed, &mut rows, hits);
-    }
-
-    // a kind its name matches (all on 0 query) on top: `gate` means the gate, not a one-off
-    let mut kinds: Vec<PickRow> = [Kind::Check, Kind::If, Kind::Gate, Kind::Action]
-        .into_iter()
-        .filter(|kind| kind_look(*kind).1.starts_with(&query_lower))
-        .map(PickRow::Kind)
-        .collect();
-
-    kinds.extend(rows);
-
-    kinds
 }

@@ -23,6 +23,8 @@ impl Drop for Guard {
     fn drop(&mut self) {
         if let Some(file) = &self.0 {
             let _ = file.set_len(0);
+
+            unlock(file);
         }
     }
 }
@@ -33,6 +35,14 @@ pub(crate) fn try_lock(file: &std::fs::File) -> bool {
 
     // SAFETY: flock(2) on an fd FILE owns; the lock ends when FILE closes.
     unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) == 0 }
+}
+
+/// FILE's lock free now, in each copy of its fd: a process forked at this moment holds one until its exec.
+fn unlock(file: &std::fs::File) {
+    use std::os::fd::AsRawFd;
+
+    // SAFETY: flock(2) on an fd FILE owns.
+    unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
 }
 
 /// The holder FILE names (its text; empty: it is being written, `?`).
@@ -67,8 +77,10 @@ pub(crate) fn git_dir(dir: &Path, globals: &[OsString]) -> Option<PathBuf> {
 /// The holder of the lock in `GIT_DIR`. None: free (its holder ended, crashed or never was).
 pub(crate) fn held_in(git_dir: &Path) -> Option<Holder> {
     let mut file = std::fs::OpenOptions::new().read(true).open(git_dir.join(FILE)).ok()?;
+
     if try_lock(&file) {
-        // free: the lock this look took ends with FILE
+        // free: the lock this look took ends here
+        unlock(&file);
         return None;
     }
 

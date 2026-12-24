@@ -378,7 +378,11 @@ pub(crate) fn remove(harness: &str, name: &str, source: &str) -> Result<(), Stri
 
 // ---------- probe ----------
 
-const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"codehead-probe","version":"1"}}}"#;
+const INIT: &str = concat!(
+    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"codehead","version":""#,
+    env!("CARGO_PKG_VERSION"),
+    r#""}}}"#
+);
 const INITIALIZED: &str = r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#;
 const LIST: &str = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"#;
 
@@ -396,7 +400,7 @@ mod tests;
 mod probe;
 pub(crate) use probe::probe_all;
 #[cfg(test)]
-use probe::{probe, reply_of};
+use probe::{post, probe};
 
 fn refresh_harness(harness: &str) -> Result<Vec<Native>, String> {
     match harness {

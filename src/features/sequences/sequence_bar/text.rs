@@ -4,7 +4,49 @@ use std::fmt::Write as FormatWrite;
 impl SequenceBar {
     /// The agent card's sequence line, as `◆ 4/8 implement`, and its style. None: 0 sequence.
     pub(crate) fn card_line(&self) -> Option<(String, Style)> {
-        card_line_sequence_bar(self)
+        let run = self.state.as_ref()?;
+        if let Some(stopped) = stopped_at(self, run) {
+            return Some((format!("{} {stopped}", self.name), theme::muted()));
+        }
+
+        if run.finished {
+            return Some((
+                format!("✓ {} finished", self.name),
+                Style::default().fg(theme::pal().success()),
+            ));
+        }
+
+        let step = step_label(self, run.node);
+        let mut text = format!(
+            "{} {}/{} {step}",
+            if run.wait.is_some() { "⏸" } else { "◆" },
+            run.node + 1,
+            self.nodes.len()
+        );
+
+        if !self.warnings.is_empty() {
+            write!(text, " !{}", self.warnings.len()).unwrap();
+        }
+
+        // a switch at the next tool boundary
+        if let Some(switch) = &run.pending {
+            write!(
+                text,
+                " → {}",
+                self.lib
+                    .sequence(&switch.sequence)
+                    .map_or(switch.sequence.clone(), |sequence| sequence.name.clone())
+            )
+            .unwrap();
+        }
+
+        let style = if run.wait.is_some() {
+            theme::fg(theme::pal().attention())
+        } else {
+            theme::fg(theme::pal().progress())
+        };
+
+        Some((text, style))
     }
     /// The row's text and style in WIDTH columns: the steps as a strip, their titles when they fit.
     pub(super) fn bar_line(&self, width: u16) -> (Vec<Span<'static>>, Style) {
@@ -195,52 +237,6 @@ fn budget_span(run: &SequenceState, now: u64) -> Option<Span<'static>> {
         format!(" · {}/{} min", used / 60_000, run.budget_ms / 60_000),
         theme::muted(),
     ))
-}
-
-fn card_line_sequence_bar(bar: &SequenceBar) -> Option<(String, Style)> {
-    let run = bar.state.as_ref()?;
-    if let Some(stopped) = stopped_at(bar, run) {
-        return Some((format!("{} {stopped}", bar.name), theme::muted()));
-    }
-
-    if run.finished {
-        return Some((
-            format!("✓ {} finished", bar.name),
-            Style::default().fg(theme::pal().success()),
-        ));
-    }
-
-    let step = step_label(bar, run.node);
-    let mut text = format!(
-        "{} {}/{} {step}",
-        if run.wait.is_some() { "⏸" } else { "◆" },
-        run.node + 1,
-        bar.nodes.len()
-    );
-
-    if !bar.warnings.is_empty() {
-        write!(text, " !{}", bar.warnings.len()).unwrap();
-    }
-
-    // a switch at the next tool boundary
-    if let Some(switch) = &run.pending {
-        write!(
-            text,
-            " → {}",
-            bar.lib
-                .sequence(&switch.sequence)
-                .map_or(switch.sequence.clone(), |sequence| sequence.name.clone())
-        )
-        .unwrap();
-    }
-
-    let style = if run.wait.is_some() {
-        theme::fg(theme::pal().attention())
-    } else {
-        theme::fg(theme::pal().progress())
-    };
-
-    Some((text, style))
 }
 
 fn bar_line_sequence_bar(bar: &SequenceBar, width: u16) -> (Vec<Span<'static>>, Style) {

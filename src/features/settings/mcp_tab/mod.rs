@@ -210,15 +210,54 @@ impl McpTab {
 
     /// Every row the filter keeps: the "needs action" rows first, then all rows by group.
     fn items(&self) -> (Vec<Item>, usize) {
-        items_mcp_tab(self)
+        let query = self.filter.text().trim().to_lowercase();
+
+        let keep = |item: &Item| {
+            query.is_empty()
+                || crate::domain::matcher::fuzzy(&query, &item.name).is_some()
+                || crate::domain::matcher::fuzzy(&query, item.group).is_some()
+        };
+
+        let mut all: Vec<Item> = self.servers.iter().map(|server| codehead_item(server, self)).collect();
+        let order = [
+            "Claude Code · own config",
+            "claude.ai connectors · Claude Code only",
+            "Claude Code plugins · Claude Code only",
+            "Codex · own config",
+            "OpenCode · own config",
+            UNUSED,
+        ];
+        let mut natives: Vec<Item> = self.natives.iter().map(|native| native_item(native, self)).collect();
+
+        natives.sort_by_key(|item| {
+            (
+                order.iter().position(|group| *group == item.group).unwrap_or(9),
+                item.name.to_lowercase(),
+            )
+        });
+
+        all.extend(natives);
+        let all: Vec<Item> = all.into_iter().filter(|item| keep(item)).collect();
+
+        let mut out: Vec<Item> = all
+            .iter()
+            .filter(|item| !item.action.is_empty())
+            .cloned()
+            .map(|mut item| {
+                item.group = "needs action";
+                item
+            })
+            .collect();
+
+        let action_count = out.len();
+
+        out.extend(all);
+
+        (out, action_count)
     }
 
     fn current(&self) -> Option<Item> {
         self.items().0.get(self.cursor).cloned()
-    }
-
-    fn login(&mut self, harness: &str, name: String) {
-        login_mcp_tab(self, harness, name);
     }
 
     fn run(&mut self, then: Then) {
@@ -239,7 +278,36 @@ impl McpTab {
     }
 
     pub(crate) fn help(&self) -> &'static [(&'static str, &'static str)] {
-        help_mcp_tab(self)
+        match &self.modal {
+            Some(Modal::Edit(_)) => &[
+                ("↑↓", "field"),
+                ("←→", "type"),
+                ("space", "auto-allow"),
+                ("ctrl+s", "save"),
+                ("esc", "cancel"),
+            ],
+            Some(Modal::Agents(_)) => &[
+                ("↑↓", "move"),
+                ("space", "agent"),
+                ("h", "whole harness"),
+                ("enter", "save"),
+                ("esc", "cancel"),
+            ],
+            Some(Modal::Confirm { .. }) => &[("y enter", "yes"), ("n esc", "no")],
+            Some(Modal::Info { .. }) => &[("l", "sign in"), ("e", "edit"), ("enter esc", "close")],
+            None if self.filtering => &[("type", "search"), ("enter ↓", "list"), ("esc", "clear")],
+            None => &[
+                ("ctrl+f", "search"),
+                ("a", "add"),
+                ("enter", "edit / details"),
+                ("g", "agents"),
+                ("l", "sign in"),
+                ("i", "import"),
+                ("t", "auto-allow"),
+                ("d", "delete"),
+                ("r", "refresh"),
+            ],
+        }
     }
 }
 
@@ -366,7 +434,7 @@ use edit::{import, save_edit, secrets_at_end, secrets_at_start};
 
 mod login;
 pub(crate) use login::Login;
-use login::{login_mcp_tab, report_checked};
+use login::report_checked;
 
 mod actions;
 use actions::{
@@ -433,61 +501,6 @@ fn load_mcp_tab(mcp_tab: &mut McpTab) {
     }
 }
 
-fn items_mcp_tab(mcp_tab: &McpTab) -> (Vec<Item>, usize) {
-    let query = mcp_tab.filter.text().trim().to_lowercase();
-
-    let keep = |item: &Item| {
-        query.is_empty()
-            || crate::domain::matcher::fuzzy(&query, &item.name).is_some()
-            || crate::domain::matcher::fuzzy(&query, item.group).is_some()
-    };
-
-    let mut all: Vec<Item> = mcp_tab
-        .servers
-        .iter()
-        .map(|server| codehead_item(server, mcp_tab))
-        .collect();
-    let order = [
-        "Claude Code · own config",
-        "claude.ai connectors · Claude Code only",
-        "Claude Code plugins · Claude Code only",
-        "Codex · own config",
-        "OpenCode · own config",
-        UNUSED,
-    ];
-    let mut natives: Vec<Item> = mcp_tab
-        .natives
-        .iter()
-        .map(|native| native_item(native, mcp_tab))
-        .collect();
-
-    natives.sort_by_key(|item| {
-        (
-            order.iter().position(|group| *group == item.group).unwrap_or(9),
-            item.name.to_lowercase(),
-        )
-    });
-
-    all.extend(natives);
-    let all: Vec<Item> = all.into_iter().filter(|item| keep(item)).collect();
-
-    let mut out: Vec<Item> = all
-        .iter()
-        .filter(|item| !item.action.is_empty())
-        .cloned()
-        .map(|mut item| {
-            item.group = "needs action";
-            item
-        })
-        .collect();
-
-    let action_count = out.len();
-
-    out.extend(all);
-
-    (out, action_count)
-}
-
 fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {
     match then {
         Then::Delete(name) => {
@@ -545,39 +558,6 @@ fn run_mcp_tab(mcp_tab: &mut McpTab, then: Then) {
                 });
             });
         }
-    }
-}
-
-fn help_mcp_tab(mcp_tab: &McpTab) -> &'static [(&'static str, &'static str)] {
-    match &mcp_tab.modal {
-        Some(Modal::Edit(_)) => &[
-            ("↑↓", "field"),
-            ("←→", "type"),
-            ("space", "auto-allow"),
-            ("ctrl+s", "save"),
-            ("esc", "cancel"),
-        ],
-        Some(Modal::Agents(_)) => &[
-            ("↑↓", "move"),
-            ("space", "agent"),
-            ("h", "whole harness"),
-            ("enter", "save"),
-            ("esc", "cancel"),
-        ],
-        Some(Modal::Confirm { .. }) => &[("y enter", "yes"), ("n esc", "no")],
-        Some(Modal::Info { .. }) => &[("l", "sign in"), ("e", "edit"), ("enter esc", "close")],
-        None if mcp_tab.filtering => &[("type", "search"), ("enter ↓", "list"), ("esc", "clear")],
-        None => &[
-            ("ctrl+f", "search"),
-            ("a", "add"),
-            ("enter", "edit / details"),
-            ("g", "agents"),
-            ("l", "sign in"),
-            ("i", "import"),
-            ("t", "auto-allow"),
-            ("d", "delete"),
-            ("r", "refresh"),
-        ],
     }
 }
 

@@ -121,18 +121,13 @@ pub(super) fn ask_rows(drawn: &mut Drawn, open_ask: &Ask, width: usize, bar: &[S
 
     if let Some((question, header, _, _)) = questions.get(ask.question) {
         // the questions before / after: answered ones with their answer
-        question_rows(
-            drawn,
-            open_ask,
-            width,
-            bar,
-            ask,
-            QuestionTabs {
-                questions: &questions,
-                question,
-                header,
-            },
-        );
+        if questions.len() > 1 {
+            question_tabs_row(drawn, open_ask, width, bar, ask, &questions);
+        } else if !header.is_empty() {
+            drawn.rows.extend(markdown::plain(header, width, theme::muted(), bar));
+        }
+
+        drawn.rows.extend(markdown::plain(question, width, theme::bold(), bar));
     } else {
         drawn
             .rows
@@ -160,29 +155,6 @@ pub(super) fn ask_rows(drawn: &mut Drawn, open_ask: &Ask, width: usize, bar: &[S
     drawn
         .rows
         .extend(markdown::plain(&ask.hint(open_ask), width, theme::muted(), bar));
-}
-
-fn question_rows(
-    drawn: &mut Drawn,
-    open_ask: &Ask,
-    width: usize,
-    bar: &[Span<'static>],
-    ask: &Picker,
-    context: QuestionTabs<'_>,
-) {
-    let QuestionTabs {
-        questions,
-        question,
-        header,
-    } = context;
-
-    if questions.len() > 1 {
-        question_tabs_row(drawn, open_ask, width, bar, ask, questions);
-    } else if !header.is_empty() {
-        drawn.rows.extend(markdown::plain(header, width, theme::muted(), bar));
-    }
-
-    drawn.rows.extend(markdown::plain(question, width, theme::bold(), bar));
 }
 
 fn question_tabs_row(
@@ -287,11 +259,4 @@ fn choice_rows(
     }
 
     drawn.rows.extend(rows);
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct QuestionTabs<'render> {
-    pub(super) questions: &'render [super::ask::Question],
-    pub(super) question: &'render str,
-    pub(super) header: &'render str,
 }

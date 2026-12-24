@@ -3,18 +3,7 @@ use super::*;
 use ratatui::backend::TestBackend;
 
 fn screen(app: &mut App) -> Vec<String> {
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
-
-    terminal.draw(|frame| app.draw(frame)).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..30)
-        .map(|y| {
-            (0..120)
-                .map(|x| buffer[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect()
+    crate::ui::test_screen::drawn(120, 30, |frame| app.draw(frame))
 }
 
 fn mouse(app: &mut App, kind: MouseEventKind, x: u16, y: u16) {

@@ -278,7 +278,31 @@ impl Command {
 
     /// The `>` under the cursor + the text after it. None: closed (state back to the 1st level).
     fn sync(&mut self, input: &TextArea) -> Option<(Pos, String)> {
-        sync_command(self, input)
+        // a live preview in the text: the `>query` typed before it stays open
+        if let Some((at, typed)) = self.preview.typed(input)
+            && self.at == Some(at)
+        {
+            return Some((at, typed.chars().skip(1).collect()));
+        }
+
+        let found = input.command();
+
+        // the cursor left the closed `>`: a `>` typed there later opens again
+        if found.is_none() {
+            self.closed = None;
+        }
+
+        let Some((at, query)) = found.filter(|(at, _)| self.closed != Some(*at)) else {
+            reset(self);
+            return None;
+        };
+
+        if self.at != Some(at) {
+            reset(self);
+            self.at = Some(at);
+        }
+
+        Some((at, query))
     }
 
     /// The artifact scan runs: draw again soon.
@@ -374,34 +398,6 @@ fn apply_current_source(source: &str, items: Vec<Item>, command: &mut Command) {
         command.loading = false;
         command.update_items(items);
     }
-}
-
-fn sync_command(command: &mut Command, input: &TextArea) -> Option<(Pos, String)> {
-    // a live preview in the text: the `>query` typed before it stays open
-    if let Some((at, typed)) = command.preview.typed(input)
-        && command.at == Some(at)
-    {
-        return Some((at, typed.chars().skip(1).collect()));
-    }
-
-    let found = input.command();
-
-    // the cursor left the closed `>`: a `>` typed there later opens again
-    if found.is_none() {
-        command.closed = None;
-    }
-
-    let Some((at, query)) = found.filter(|(at, _)| command.closed != Some(*at)) else {
-        self::reset(command);
-        return None;
-    };
-
-    if command.at != Some(at) {
-        self::reset(command);
-        command.at = Some(at);
-    }
-
-    Some((at, query))
 }
 
 fn load_command(command: &mut Command, kind: Kind) {

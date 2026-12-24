@@ -1,4 +1,5 @@
 use super::*;
+use crate::screens::thread_view::access_tests::screen;
 use ratatui::backend::TestBackend;
 
 /// A thread in repo `alpha` with a checkout in repo `beta` (2 repo tabs); ONE: `alpha` only.
@@ -42,22 +43,6 @@ fn two_repos(name: &str, one: bool) -> (View, PathBuf, PathBuf, PathBuf) {
 
 fn key(view: &mut View, code: KeyCode, modifiers: KeyModifiers) {
     view.key(KeyEvent::new(code, modifiers));
-}
-
-fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(120, 30)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..buf.area.height)
-        .map(|y| {
-            (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn done(view: &View, root: &Path) {

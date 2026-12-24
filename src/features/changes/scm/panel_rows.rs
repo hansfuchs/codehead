@@ -7,7 +7,14 @@ impl View {
 
     /// This checkout's comments as (index, path in it); other checkouts' open ones as (root, count).
     pub(in crate::features::changes) fn comments_here(&self) -> (LocalComments, CheckoutCounts) {
-        comments_here_view(self)
+        let mut here = Vec::new();
+        let mut away: Vec<(PathBuf, usize)> = Vec::new();
+
+        for (i, comment) in self.comment_state.comments.iter().enumerate() {
+            append_checkout_comment(self, &mut here, &mut away, i, comment);
+        }
+
+        (here, away)
     }
 
     /// Comment CI's path in this view's checkout (None: another checkout's).
@@ -242,17 +249,6 @@ fn append_comment_files(rows: &mut Vec<PRow>, at: &[(usize, &str)], resolved: bo
         rows.push(PRow::CommentFile(path.to_string(), of.len(), resolved));
         rows.extend(of.into_iter().map(PRow::Comment));
     }
-}
-
-fn comments_here_view(view: &View) -> (LocalComments, CheckoutCounts) {
-    let mut here = Vec::new();
-    let mut away: Vec<(PathBuf, usize)> = Vec::new();
-
-    for (i, comment) in view.comment_state.comments.iter().enumerate() {
-        append_checkout_comment(view, &mut here, &mut away, i, comment);
-    }
-
-    (here, away)
 }
 
 fn append_checkout_comment(

@@ -91,13 +91,7 @@ fn menu_view(id: &str) -> View {
 }
 
 fn screen(view: &mut View) -> Vec<String> {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-
-    terminal.draw(|frame| view.draw(frame)).unwrap();
-
-    (0..30)
-        .map(|y| (0..100).map(|x| terminal.backend().buffer()[(x, y)].symbol()).collect())
-        .collect()
+    crate::ui::test_screen::drawn(100, 30, |frame| view.draw(frame))
 }
 
 /// The changes panel's menu: `w` runs commit thread (0 question); its row above the prompt.

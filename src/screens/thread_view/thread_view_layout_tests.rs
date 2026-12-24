@@ -40,14 +40,7 @@ pub(super) fn view(id: &str) -> View {
 }
 
 pub(super) fn screen(view: &mut View, width: u16, height: u16) -> Vec<String> {
-    let mut term = Terminal::new(TestBackend::new(width, height)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..height)
-        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect()
+    crate::ui::test_screen::drawn(width, height, |frame| view.draw(frame))
 }
 
 fn row_of(rows: &[String], needle: &str) -> usize {

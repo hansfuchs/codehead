@@ -69,8 +69,6 @@ impl ThreadList {
 }
 
 fn take_read(cards: Vec<crate::ui::thread_card::Card>, thread_list: &mut ThreadList) {
-    thread_list.card_reads.loading = None;
-
     // the 1st read after the last job's end: the store holds what the jobs did
     if thread_list.job_state.settle && thread_list.job_state.jobs.is_empty() {
         thread_list.job_state.settle = false;
@@ -92,9 +90,7 @@ fn refresh_lands(lv: u64, thread_list: &mut ThreadList) {
 }
 
 fn poll_thread_list(thread_list: &mut ThreadList, shown: bool) {
-    if let Some(rx) = &thread_list.card_reads.loading
-        && let Ok(cards) = rx.try_recv()
-    {
+    if let Some(cards) = crate::infra::bus::taken(&mut thread_list.card_reads.loading) {
         take_read(cards, thread_list);
     }
 

@@ -227,9 +227,6 @@ fn usage_of(breakdown: &Value) -> TurnUse {
     }
 }
 
-/// Time for `initialize` + `thread/start` to give a thread.
-const SETUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
-
 fn state(stdin: Sender<String>, setup: Setup, name: String, tx: Sender<(String, Out)>) -> State {
     State {
         stdin,
@@ -267,25 +264,13 @@ pub(crate) fn start(
     tx: Sender<(String, Out)>,
 ) -> Conn {
     let writer = crate::engine::harness::json_writer(stdin);
-    let conn = Conn(Arc::new(Mutex::new(state(writer, setup, name, tx))));
+    let mut state = state(writer, setup, name, tx);
 
-    {
-        let mut state = conn.0.lock().expect("fresh lock");
+    state.pid = pid;
+    let init = json!({"clientInfo": {"name": "codehead", "title": "codehead", "version": crate::infra::update::VERSION}, "capabilities": {"experimentalApi": true}});
+    let sent = state.request("initialize", &init, Pending::Init);
 
-        state.pid = pid;
-        let init = json!({"clientInfo": {"name": "codehead", "title": "codehead", "version": crate::infra::update::VERSION}, "capabilities": {"experimentalApi": true}});
-
-        if let Err(error) = state.request("initialize", &init, Pending::Init) {
-            state.out(Out::Event(Kind::Error {
-                message: format!("codex: {error}"),
-            }));
-        }
-    }
-
-    super::rpc_transport::read(&conn.0, stdout, stderr.clone());
-    super::rpc_transport::watch_setup(&conn.0, stderr, SETUP_TIMEOUT);
-
-    conn
+    Conn(super::rpc_transport::start(state, sent, stdout, stderr))
 }
 
 impl super::harness::Driver for Conn {
@@ -370,10 +355,6 @@ impl super::rpc_transport::Protocol for State {
 
     fn set_up(&self) -> bool {
         self.thread.is_some()
-    }
-
-    fn ended(&self) -> bool {
-        self.dead
     }
 
     fn dead(&mut self) -> &mut bool {

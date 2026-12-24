@@ -15,12 +15,77 @@ impl View {
 
     /// The label row above panel row I.
     pub(super) fn parent(&self, i: usize) -> Option<usize> {
-        parent_view(self, i)
+        let mine = &self.scm.rows.get(i)?;
+        if let PRow::CommitFile(ci, _) = mine {
+            return self.scm.rows.iter().position(|row| *row == PRow::Commit(*ci));
+        }
+
+        let is_file_of_level = matches!(mine, PRow::File(_, false));
+        let is_comment = matches!(mine, PRow::CommentFile(..) | PRow::Comment(_));
+        let is_commit = matches!(mine, PRow::Commit(_));
+        let is_clevel = matches!(mine, PRow::CLevel(..));
+
+        (0..i).rev().find(|&j| match &self.scm.rows[j] {
+            PRow::Level(..) => is_file_of_level,
+            PRow::CLevel(..) => is_comment,
+            PRow::CState(..) => is_comment || is_clevel,
+            PRow::Push(..) => is_commit,
+            PRow::Section(..) => true,
+            _ => false,
+        })
     }
 
     /// The items of group label LABEL (folded ones too): file paths, comment ids, unpushed commit oids.
     pub(super) fn group_items(&self, label: &PRow) -> (Vec<String>, Vec<String>, Vec<String>) {
-        group_items_view(self, label)
+        let path = |i: usize| self.changes.files[i].path.clone();
+        let staged = |i: usize| self.changes.staged.get(&self.changes.files[i].path);
+
+        let files = |keep: &dyn Fn(usize) -> bool| {
+            (0..self.changes.files.len())
+                .filter(|&i| keep(i))
+                .map(path)
+                .collect::<Vec<_>>()
+        };
+
+        let (here, _) = self.comments_here();
+
+        let comments = |keep: &dyn Fn(&crate::features::changes::Comment) -> bool| {
+            here.iter()
+                .filter(|(i, _)| keep(&self.comment_state.comments[*i]))
+                .map(|(i, _)| self.comment_state.comments[*i].id.clone())
+                .collect::<Vec<_>>()
+        };
+
+        let unpushed = || {
+            self.changes
+                .commits
+                .list
+                .iter()
+                .filter(|commit| !commit.pushed && !self.pushing.contains(&commit.oid))
+                .map(|commit| commit.oid.clone())
+                .collect::<Vec<_>>()
+        };
+
+        match label {
+            PRow::Section(Sec::Staged, _) => (files(&|i| staged(i).is_some()), vec![], vec![]),
+            PRow::Section(Sec::Changes, _) => (files(&|i| staged(i) != Some(&true)), vec![], vec![]),
+            PRow::Level(level, _) => (
+                files(&|i| staged(i) != Some(&true) && self.level_of(i) == *level),
+                vec![],
+                vec![],
+            ),
+            PRow::Section(Sec::Comments, _) => (vec![], comments(&|_| true), vec![]),
+            PRow::CState(resolved, _) => (vec![], comments(&|comment| comment.open() != *resolved), vec![]),
+            PRow::CLevel(level, _) => (
+                vec![],
+                comments(&|comment| comment.open() && comment.level == *level),
+                vec![],
+            ),
+            // a comments' file: its comments, the rows under it (never folded)
+            PRow::CommentFile(..) => group_items_commentfile(label, self),
+            PRow::Section(Sec::Commits, _) | PRow::Push(false, _) => (vec![], vec![], unpushed()),
+            _ => (vec![], vec![], vec![]),
+        }
     }
 
     /// Group label LABEL has 1+ items, all of them picked.
@@ -59,79 +124,6 @@ fn group_items_commentfile(label: &PRow, view: &View) -> (Vec<String>, Vec<Strin
         .collect();
 
     (vec![], ids, vec![])
-}
-
-fn parent_view(view: &View, i: usize) -> Option<usize> {
-    let mine = &view.scm.rows.get(i)?;
-    if let PRow::CommitFile(ci, _) = mine {
-        return view.scm.rows.iter().position(|row| *row == PRow::Commit(*ci));
-    }
-
-    let is_file_of_level = matches!(mine, PRow::File(_, false));
-    let is_comment = matches!(mine, PRow::CommentFile(..) | PRow::Comment(_));
-    let is_commit = matches!(mine, PRow::Commit(_));
-    let is_clevel = matches!(mine, PRow::CLevel(..));
-
-    (0..i).rev().find(|&j| match &view.scm.rows[j] {
-        PRow::Level(..) => is_file_of_level,
-        PRow::CLevel(..) => is_comment,
-        PRow::CState(..) => is_comment || is_clevel,
-        PRow::Push(..) => is_commit,
-        PRow::Section(..) => true,
-        _ => false,
-    })
-}
-
-fn group_items_view(view: &View, label: &PRow) -> (Vec<String>, Vec<String>, Vec<String>) {
-    let path = |i: usize| view.changes.files[i].path.clone();
-    let staged = |i: usize| view.changes.staged.get(&view.changes.files[i].path);
-
-    let files = |keep: &dyn Fn(usize) -> bool| {
-        (0..view.changes.files.len())
-            .filter(|&i| keep(i))
-            .map(path)
-            .collect::<Vec<_>>()
-    };
-
-    let (here, _) = view.comments_here();
-
-    let comments = |keep: &dyn Fn(&crate::features::changes::Comment) -> bool| {
-        here.iter()
-            .filter(|(i, _)| keep(&view.comment_state.comments[*i]))
-            .map(|(i, _)| view.comment_state.comments[*i].id.clone())
-            .collect::<Vec<_>>()
-    };
-
-    let unpushed = || {
-        view.changes
-            .commits
-            .list
-            .iter()
-            .filter(|commit| !commit.pushed && !view.pushing.contains(&commit.oid))
-            .map(|commit| commit.oid.clone())
-            .collect::<Vec<_>>()
-    };
-
-    match label {
-        PRow::Section(Sec::Staged, _) => (files(&|i| staged(i).is_some()), vec![], vec![]),
-        PRow::Section(Sec::Changes, _) => (files(&|i| staged(i) != Some(&true)), vec![], vec![]),
-        PRow::Level(level, _) => (
-            files(&|i| staged(i) != Some(&true) && view.level_of(i) == *level),
-            vec![],
-            vec![],
-        ),
-        PRow::Section(Sec::Comments, _) => (vec![], comments(&|_| true), vec![]),
-        PRow::CState(resolved, _) => (vec![], comments(&|comment| comment.open() != *resolved), vec![]),
-        PRow::CLevel(level, _) => (
-            vec![],
-            comments(&|comment| comment.open() && comment.level == *level),
-            vec![],
-        ),
-        // a comments' file: its comments, the rows under it (never folded)
-        PRow::CommentFile(..) => group_items_commentfile(label, view),
-        PRow::Section(Sec::Commits, _) | PRow::Push(false, _) => (vec![], vec![], unpushed()),
-        _ => (vec![], vec![], vec![]),
-    }
 }
 
 fn pick_group_view(view: &mut View, label: &PRow) -> Act {

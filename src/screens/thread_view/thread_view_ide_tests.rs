@@ -1,16 +1,7 @@
 use super::*;
-use ratatui::backend::TestBackend;
 
 fn draw(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..40)
-        .map(|y| (0..120).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::drawn(120, 40, |frame| view.draw(frame)).join("\n")
 }
 
 #[test]

@@ -2,57 +2,59 @@ use crate::infra::gh;
 
 use super::{Frame, Menu, Merge, Rect, Stop, UnicodeWidthStr, shift};
 
-pub(super) fn draw_dropdown(merge: &mut Merge, frame: &mut Frame, focused: bool) {
-    let Some(tab) = merge.tab_ref() else {
-        return;
-    };
-    let Some(menu) = &tab.input.menu else {
-        return;
-    };
+impl Merge {
+    /// The open dropdown (status, own comment, labels) under its stop.
+    pub(super) fn draw_menu(&mut self, frame: &mut Frame) {
+        let Some(tab) = self.tab_ref() else {
+            return;
+        };
+        let Some(menu) = &tab.input.menu else {
+            return;
+        };
 
-    let anchor = menu_anchor(merge, menu);
+        let anchor = menu_anchor(self, menu);
 
-    let (label, rows, cursor, note): MenuContent = menu_content(merge, tab, menu);
+        let (label, rows, cursor, note): MenuContent = menu_content(self, tab, menu);
 
-    let menu_width = rows
-        .iter()
-        .map(|row| row.text.width() + 6)
-        .max()
-        .unwrap_or(20)
-        .clamp(28, 60) as u16;
-    let Some(menu_area) = crate::ui::dropdown::place(
-        Rect {
-            y: anchor.y,
-            height: 1,
-            ..anchor
-        },
-        menu_width,
-        rows.len(),
-        merge.layout.area,
-        false,
-    ) else {
-        return;
-    };
-
-    let (_, hits) = crate::ui::dropdown::list(
-        frame,
-        menu_area,
-        crate::ui::dropdown::List {
-            label: &label,
-            note: &note,
-            rows: &rows,
-            cursor,
-            offset: 0,
-            empty: if matches!(menu, Menu::Labels { .. }) {
-                "0 labels"
-            } else {
-                "0 options"
+        let menu_width = rows
+            .iter()
+            .map(|row| row.text.width() + 6)
+            .max()
+            .unwrap_or(20)
+            .clamp(28, 60) as u16;
+        let Some(menu_area) = crate::ui::dropdown::place(
+            Rect {
+                y: anchor.y,
+                height: 1,
+                ..anchor
             },
-        },
-    );
-    let _ = focused;
+            menu_width,
+            rows.len(),
+            self.layout.area,
+            false,
+        ) else {
+            return;
+        };
 
-    merge.layout.menu_hits = hits;
+        let (_, hits) = crate::ui::dropdown::list(
+            frame,
+            menu_area,
+            crate::ui::dropdown::List {
+                label: &label,
+                note: &note,
+                rows: &rows,
+                cursor,
+                offset: 0,
+                empty: if matches!(menu, Menu::Labels { .. }) {
+                    "0 labels"
+                } else {
+                    "0 options"
+                },
+            },
+        );
+
+        self.layout.menu_hits = hits;
+    }
 }
 
 pub(super) fn menu_anchor(merge: &Merge, menu: &Menu) -> Rect {

@@ -1,13 +1,14 @@
 //! Live harness watches, independent of the agent's foreground turn state.
 use std::collections::HashSet;
 
+use super::popup::{Hit, Popup};
 use crate::{infra::background::Reads, ui::theme};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent};
 use ratatui::{
     Frame,
-    layout::{Position, Rect},
+    layout::Rect,
     text::{Line, Span},
-    widgets::{Clear, Paragraph},
+    widgets::Paragraph,
 };
 
 /// Rows of the method (the watch's command) in the box at most: the output gets the rest.
@@ -29,12 +30,9 @@ pub(crate) struct Monitors {
     /// The thread's id: `d` ends processes of its host only.
     thread: String,
     reader: MonitorReads,
-    open: bool,
+    popup: Popup,
     selected: usize,
     output: super::monitor_output::OutputPane,
-    bar: Rect,
-    popup: Rect,
-    hover: bool,
     /// Watches ended here (`d`): hidden until their transcript says so too.
     ended: HashSet<String>,
     /// Watches that ended while selected in the open box: they stay until it closes, their last output readable.
@@ -72,7 +70,7 @@ impl Monitors {
 
     /// The box is open: the view gives the monitors area more rows.
     pub(crate) fn open(&self) -> bool {
-        self.open
+        self.popup.open
     }
 
     /// Rows for the monitors area at WIDTH: 0 (0 watches), 1 (the row), or the row + the open box (at most MAX in all).
@@ -81,7 +79,7 @@ impl Monitors {
             return 0;
         }
 
-        if !self.open {
+        if !self.popup.open {
             return 1;
         }
 
@@ -97,7 +95,7 @@ impl Monitors {
 
     /// The file the output pane shows: the selected watch's output, or (tab) the file it follows.
     fn source(&self) -> Option<String> {
-        let watch = self.watches.get(self.selected).filter(|_| self.open)?;
+        let watch = self.watches.get(self.selected).filter(|_| self.popup.open)?;
 
         if self.output.target {
             watch.target.clone()
@@ -113,12 +111,35 @@ impl Monitors {
     }
 
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> bool {
-        mouse_monitors(self, event)
+        match self.popup.mouse(event) {
+            Hit::Miss => return false,
+            Hit::Row | Hit::Inside => {}
+            Hit::Scroll(rows) => self.output.scroll(-rows),
+            Hit::Click => select_clicked_monitor(event, self),
+        }
+
+        true
     }
 
     /// AREA: the monitors area (`rows`): the open box on top, the monitors row at the bottom.
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, tick: usize) {
-        render_monitors(self, frame, area, tick);
+        self.popup.clear();
+
+        if self.watches.is_empty() || area.is_empty() {
+            return;
+        }
+
+        let descriptions = self
+            .watches
+            .iter()
+            .map(|watch| format!("{}: {}", watch.agent, watch.description))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let text = format!("monitors ({}) · {descriptions}", self.watches.len());
+
+        if let Some(popup_area) = self.popup.draw_row(frame, area, tick, &text) {
+            render_box(self, frame, popup_area);
+        }
     }
 }
 
@@ -159,12 +180,12 @@ fn end_selected(monitors: &mut Monitors) {
     monitors.select(monitors.selected);
 
     if monitors.watches.is_empty() {
-        monitors.open = false;
+        monitors.popup.open = false;
     }
 }
 
 fn select_clicked_monitor(event: MouseEvent, monitors: &mut Monitors) {
-    let row = usize::from(event.row.saturating_sub(monitors.popup.y + 1));
+    let row = usize::from(event.row.saturating_sub(monitors.popup.area.y + 1));
 
     if row < monitors.watches.len() {
         // the 1st `d` was for the row selected before
@@ -179,7 +200,7 @@ fn replace_watches(monitors: &mut Monitors, mut next: Vec<Watch>) {
     let listed = |watches: &[Watch], key: &String| watches.iter().any(|watch| watch.key() == *key);
 
     if let Some(watch) = monitors.watches.get(monitors.selected)
-        && monitors.open
+        && monitors.popup.open
         && !monitors.ended.contains(&watch.key())
         && !listed(&next, &watch.key())
     {
@@ -232,7 +253,7 @@ fn tick_monitors(monitors: &mut Monitors, thread: &str, kids: &[String]) -> bool
     let mut next = monitors.watches.clone();
 
     // closed: the ended ones the box kept go, before a fresh read may list one of them as running again
-    if !monitors.open {
+    if !monitors.popup.open {
         next.retain(|watch| !monitors.finished.contains(&watch.key()));
         monitors.finished.clear();
     }
@@ -260,7 +281,7 @@ fn tick_monitors(monitors: &mut Monitors, thread: &str, kids: &[String]) -> bool
     changed |= before != monitors.watches.len();
 
     if monitors.watches.is_empty() {
-        monitors.open = false;
+        monitors.popup.open = false;
     }
 
     tick_output(monitors) || changed
@@ -284,14 +305,14 @@ fn tick_output(monitors: &mut Monitors) -> bool {
 }
 
 fn key_monitors(monitors: &mut Monitors, key: KeyEvent) -> bool {
-    if !monitors.open {
+    if !monitors.popup.open {
         return false;
     }
 
     let armed = std::mem::take(&mut monitors.armed);
 
     match key.code {
-        KeyCode::Esc => monitors.open = false,
+        KeyCode::Esc => monitors.popup.open = false,
         KeyCode::Up => monitors.select(monitors.selected.saturating_sub(1)),
         KeyCode::Down => monitors.select(monitors.selected + 1),
         KeyCode::PageDown => monitors.output.scroll(-5),
@@ -303,7 +324,7 @@ fn key_monitors(monitors: &mut Monitors, key: KeyEvent) -> bool {
         KeyCode::Char('d') if key.modifiers.is_empty() => monitors.armed = true,
         // another key: the box closes, the key goes on (0 swallowed key)
         _ => {
-            monitors.open = false;
+            monitors.popup.open = false;
             return false;
         }
     }
@@ -360,7 +381,7 @@ fn toggle_target(monitors: &mut Monitors) {
 /// The selected watch shows its target: it has 0 output of its own, and the owner did not pick a file with tab.
 fn show_target(monitors: &Monitors) -> bool {
     let pane = &monitors.output;
-    if !monitors.open || pane.target || pane.chosen {
+    if !monitors.popup.open || pane.target || pane.chosen {
         return false;
     }
 
@@ -430,94 +451,8 @@ fn printable_character(character: char) -> char {
     }
 }
 
-fn mouse_monitors(monitors: &mut Monitors, event: MouseEvent) -> bool {
-    let at = Position {
-        x: event.column,
-        y: event.row,
-    };
-
-    monitors.hover = monitors.bar.contains(at);
-
-    if matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) && monitors.bar.contains(at) {
-        monitors.open = !monitors.open;
-        return true;
-    }
-
-    if monitors.open && monitors.popup.contains(at) {
-        match event.kind {
-            MouseEventKind::ScrollDown => monitors.output.scroll(-1),
-            MouseEventKind::ScrollUp => monitors.output.scroll(1),
-            MouseEventKind::Down(MouseButton::Left) => {
-                self::select_clicked_monitor(event, monitors);
-            }
-            _ => {}
-        }
-
-        return true;
-    }
-
-    false
-}
-
-fn render_monitors(monitors: &mut Monitors, frame: &mut Frame, area: Rect, tick: usize) {
-    monitors.bar = Rect::default();
-    monitors.popup = Rect::default();
-
-    if monitors.watches.is_empty() || area.is_empty() {
-        return;
-    }
-
-    let anchor = Rect {
-        y: area.bottom() - 1,
-        height: 1,
-        ..area
-    };
-
-    monitors.bar = anchor;
-    frame.render_widget(Clear, anchor);
-    let descriptions = monitors
-        .watches
-        .iter()
-        .map(|watch| format!("{}: {}", watch.agent, watch.description))
-        .collect::<Vec<_>>()
-        .join(" · ");
-    let wave = ["◐", "◓", "◑", "◒"][tick % 4];
-
-    let style = if monitors.hover {
-        theme::accent().bg(theme::pal().surface1)
-    } else {
-        theme::accent()
-    };
-
-    let hint = if monitors.open {
-        "click: close"
-    } else {
-        "click: details"
-    };
-
-    frame.render_widget(
-        Paragraph::new(format!(
-            "{wave} monitors ({}) · {descriptions} · {hint}",
-            monitors.watches.len()
-        ))
-        .style(style),
-        anchor,
-    );
-
-    if monitors.open && area.height >= 4 {
-        render_box(monitors, frame, area);
-    }
-}
-
-/// The open box in AREA above the monitors row: the watches, the selected one's method, its output.
-fn render_box(monitors: &mut Monitors, frame: &mut Frame, area: Rect) {
-    let popup_area = Rect {
-        height: area.height - 1,
-        ..area
-    };
-
-    monitors.popup = popup_area;
-
+/// The open box in `popup_area`: the watches, the selected one's method, its output.
+fn render_box(monitors: &mut Monitors, frame: &mut Frame, popup_area: Rect) {
     let hint = if monitors.armed {
         " d again: end the watch · another key: no "
     } else {

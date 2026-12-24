@@ -4,7 +4,38 @@ use super::{
 
 impl SequenceBar {
     pub(super) fn draw_steps(&mut self, frame: &mut Frame, inner: Rect, focus: bool) {
-        draw_steps_sequence_bar(self, frame, inner, focus);
+        let Some(run) = self.state.clone() else { return };
+
+        frame.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::styled("every step runs on ", theme::muted()),
+                Span::styled(format!("@{}", self.agent), theme::text()),
+            ])),
+            Rect { height: 1, ..inner },
+        );
+        let warnings_height = self.warning_rows(usize::from(inner.width)).len() as u16;
+
+        let detail_height = if self.detail { 8.min(inner.height / 2) } else { 0 };
+
+        let list = Rect {
+            y: inner.y + 2,
+            height: inner.height.saturating_sub(2 + warnings_height + detail_height),
+            ..inner
+        };
+
+        let rows: Vec<sequence_rail::Row> = self
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, node)| step_row(&run, i, node, self))
+            .collect();
+
+        let arcs = sequence_rail::arcs(&self.nodes, |id| run.round(id));
+
+        draw_rail(frame, self, (list, focus), &rows, &arcs);
+        let y = list.bottom();
+
+        draw_detail_and_warnings(frame, inner, detail_height, y, self);
     }
 }
 
@@ -105,41 +136,6 @@ pub(super) fn step_row(
     }
 
     row
-}
-
-fn draw_steps_sequence_bar(bar: &mut SequenceBar, frame: &mut Frame, inner: Rect, focus: bool) {
-    let Some(run) = bar.state.clone() else { return };
-
-    frame.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled("every step runs on ", theme::muted()),
-            Span::styled(format!("@{}", bar.agent), theme::text()),
-        ])),
-        Rect { height: 1, ..inner },
-    );
-    let warnings_height = bar.warning_rows(usize::from(inner.width)).len() as u16;
-
-    let detail_height = if bar.detail { 8.min(inner.height / 2) } else { 0 };
-
-    let list = Rect {
-        y: inner.y + 2,
-        height: inner.height.saturating_sub(2 + warnings_height + detail_height),
-        ..inner
-    };
-
-    let rows: Vec<sequence_rail::Row> = bar
-        .nodes
-        .iter()
-        .enumerate()
-        .map(|(i, node)| step_row(&run, i, node, bar))
-        .collect();
-
-    let arcs = sequence_rail::arcs(&bar.nodes, |id| run.round(id));
-
-    draw_rail(frame, bar, (list, focus), &rows, &arcs);
-    let y = list.bottom();
-
-    draw_detail_and_warnings(frame, inner, detail_height, y, bar);
 }
 
 /// ROWS and ARCS of BAR's popup in LIST, scrolled to its cursor.

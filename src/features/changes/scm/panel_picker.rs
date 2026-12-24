@@ -33,7 +33,41 @@ impl View {
 
     /// PR mode: the open commit dropdown under the picker row.
     pub(super) fn draw_pick(&mut self, frame: &mut Frame, area: Rect) {
-        draw_pick_view(self, frame, area);
+        self.scm.pick_rows.clear();
+        let Some(cur) = self.scm.pick else { return };
+        let count = self.pr_src.as_ref().map_or(0, |source| source.commits.len()) + 1;
+
+        let rows: Vec<crate::ui::dropdown::Row> = (0..count)
+            .map(|index| {
+                let (text, detail) = self.pick_label(index);
+
+                crate::ui::dropdown::Row {
+                    text,
+                    detail,
+                    now: index == self.pick_index(),
+                    marks: Vec::new(),
+                }
+            })
+            .collect();
+
+        let Some(rect) = pick_area(area, count, frame.area()) else {
+            return;
+        };
+
+        let (_, hits) = crate::ui::dropdown::list(
+            frame,
+            rect,
+            crate::ui::dropdown::List {
+                label: "commits",
+                note: "enter: show · esc: close",
+                rows: &rows,
+                cursor: cur,
+                offset: 0,
+                empty: "0 commits",
+            },
+        );
+
+        self.scm.pick_rows = hits;
     }
 }
 
@@ -60,44 +94,6 @@ fn pick_label_view(view: &View, index: usize) -> (String, String) {
         ),
         None => (String::new(), String::new()),
     }
-}
-
-fn draw_pick_view(view: &mut View, frame: &mut Frame, area: Rect) {
-    view.scm.pick_rows.clear();
-    let Some(cur) = view.scm.pick else { return };
-    let count = view.pr_src.as_ref().map_or(0, |source| source.commits.len()) + 1;
-
-    let rows: Vec<crate::ui::dropdown::Row> = (0..count)
-        .map(|index| {
-            let (text, detail) = view.pick_label(index);
-
-            crate::ui::dropdown::Row {
-                text,
-                detail,
-                now: index == view.pick_index(),
-                marks: Vec::new(),
-            }
-        })
-        .collect();
-
-    let Some(rect) = pick_area(area, count, frame.area()) else {
-        return;
-    };
-
-    let (_, hits) = crate::ui::dropdown::list(
-        frame,
-        rect,
-        crate::ui::dropdown::List {
-            label: "commits",
-            note: "enter: show · esc: close",
-            rows: &rows,
-            cursor: cur,
-            offset: 0,
-            empty: "0 commits",
-        },
-    );
-
-    view.scm.pick_rows = hits;
 }
 
 /// The dropdown's area under the picker row, min. 50 columns; at SCREEN's right edge it is shifted left.

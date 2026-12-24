@@ -25,14 +25,9 @@ do = "draft-pr"
 "#;
 
 fn rows(buf: &Buffer) -> Vec<String> {
-    (0..buf.area.height)
-        .map(|y| {
-            (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-                .trim_end()
-                .to_string()
-        })
+    crate::ui::test_screen::rows(buf)
+        .iter()
+        .map(|row| row.trim_end().to_string())
         .collect()
 }
 

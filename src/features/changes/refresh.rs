@@ -326,25 +326,15 @@ fn refresh_view(view: &mut View, now: bool) {
         return;
     }
 
-    let (tx, rx) = crate::infra::bus::channel();
-
     if let Some(commit) = view.commit_src.clone() {
         let dir = view.dir.clone();
 
-        std::thread::spawn(move || {
-            let _ = tx.send(load_commit(&dir, &commit));
-        });
-
-        view.loading = Some(rx);
+        view.loading = Some(crate::infra::bus::job(move || load_commit(&dir, &commit)));
         return;
     }
 
     if let Some(src) = view.pr_src.clone() {
-        std::thread::spawn(move || {
-            let _ = tx.send(load_pr(&src));
-        });
-
-        view.loading = Some(rx);
+        view.loading = Some(crate::infra::bus::job(move || load_pr(&src)));
         return;
     }
 
@@ -359,7 +349,7 @@ fn refresh_view(view: &mut View, now: bool) {
             .collect(),
     );
 
-    std::thread::spawn(move || {
+    view.loading = Some(crate::infra::bus::job(move || {
         let mut result = load_from(&dir, all);
 
         // open comments on files with 0 uncommitted changes (in their checkouts): resolved
@@ -371,19 +361,15 @@ fn refresh_view(view: &mut View, now: bool) {
             changes.committed = committed(&open, &work);
         }
 
-        let _ = tx.send(result);
-    });
-
-    view.loading = Some(rx);
+        result
+    }));
 }
 
 fn poll_view(view: &mut View) -> bool {
-    let Some(rx) = &view.loading else {
+    let Some(result) = crate::infra::bus::taken(&mut view.loading) else {
         return false;
     };
-    let Ok(result) = rx.try_recv() else { return false };
 
-    view.loading = None;
     view.loaded = Some(Instant::now());
 
     // another process's push ended: the read after it has the commits' state

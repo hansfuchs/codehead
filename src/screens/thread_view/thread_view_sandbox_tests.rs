@@ -1,5 +1,4 @@
 use super::*;
-use ratatui::backend::TestBackend;
 
 /// A view of a saved thread with ada and bob in the OS sandbox, 0 host.
 fn view(name: &str) -> View {
@@ -31,20 +30,8 @@ fn key(view: &mut View, code: KeyCode) {
     view.key(KeyEvent::new(code, KeyModifiers::NONE));
 }
 
-fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(150, 40)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..buf.area.height)
-        .map(|y| {
-            (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+pub(crate) fn screen(view: &mut View) -> String {
+    crate::ui::test_screen::drawn(150, 40, |frame| view.draw(frame)).join("\n")
 }
 
 /// `>sandbox` enter in the prompt: its level open (1 row per agent + all), as drawn.

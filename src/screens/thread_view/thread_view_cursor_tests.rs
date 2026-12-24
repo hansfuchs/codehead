@@ -26,9 +26,7 @@ fn cursor_areas(view: &mut View) -> (Vec<ratatui::layout::Rect>, String) {
 
     term.draw(|frame| view.draw(frame)).unwrap();
     let buffer = term.backend().buffer().clone();
-    let text = (0..50)
-        .map(|y| (0..200).map(|x| buffer[(x, y)].symbol()).collect::<String>() + "\n")
-        .collect();
+    let text = crate::ui::test_screen::rows(&buffer).join("\n");
 
     (crate::ui::theme::cursor_areas(&buffer), text)
 }

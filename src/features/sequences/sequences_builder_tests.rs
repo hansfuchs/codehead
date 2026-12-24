@@ -16,9 +16,7 @@ fn screen(tab: &mut SequencesTab, width: u16) -> (ratatui::Terminal<ratatui::bac
 
     terminal.draw(|frame| tab.draw(frame, frame.area(), true)).unwrap();
     let buffer = terminal.backend().buffer().clone();
-    let rows: Vec<String> = (0..buffer.area.height)
-        .map(|y| (0..buffer.area.width).map(|x| buffer[(x, y)].symbol()).collect())
-        .collect();
+    let rows: Vec<String> = crate::ui::test_screen::rows(&buffer);
 
     (terminal, rows.join("\n"))
 }

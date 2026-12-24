@@ -4,7 +4,36 @@ const PICKER_COL: u16 = 84;
 
 impl Wizard {
     pub(super) fn draw(&self, frame: &mut Frame) {
-        draw_wizard(self, frame);
+        let full = frame.area();
+
+        frame.render_widget(ratatui::widgets::Clear, full);
+        let col = column(full, COL);
+        let Rect { x, width, .. } = col;
+        let mut lines: Vec<Line> = Vec::new();
+
+        lines.push(self.header(width));
+        lines.push(Line::from(""));
+        lines.push(Line::from(""));
+        let (title, concept) = self.title();
+
+        // tests read the screen, motion off: 0 decode
+        let reveal = if cfg!(test) || !crate::domain::motion::on() {
+            1.0
+        } else {
+            (self.entered.elapsed().as_secs_f32() / 0.45).min(1.0)
+        };
+
+        lines.push(Line::from(crate::ui::avatar::decode(
+            vec![Span::styled(format!("  {title}"), theme::accent_bold())],
+            reveal,
+            theme::accent(),
+            theme::muted(),
+        )));
+        lines.push(Line::from(""));
+        lines.push(Line::from(Span::styled(format!("  {concept}"), theme::text())));
+        lines.push(Line::from(""));
+
+        draw_screen_content(self, frame, full, width, x, col, lines);
     }
 
     /// The open avatar picker, over the wizard's column.
@@ -30,39 +59,6 @@ fn column(full: Rect, width: u16) -> Rect {
         width,
         height: full.height.saturating_sub(2),
     }
-}
-
-fn draw_wizard(wizard: &Wizard, frame: &mut Frame) {
-    let full = frame.area();
-
-    frame.render_widget(ratatui::widgets::Clear, full);
-    let col = column(full, COL);
-    let Rect { x, width, .. } = col;
-    let mut lines: Vec<Line> = Vec::new();
-
-    lines.push(wizard.header(width));
-    lines.push(Line::from(""));
-    lines.push(Line::from(""));
-    let (title, concept) = wizard.title();
-
-    // tests read the screen, motion off: 0 decode
-    let reveal = if cfg!(test) || !crate::domain::motion::on() {
-        1.0
-    } else {
-        (wizard.entered.elapsed().as_secs_f32() / 0.45).min(1.0)
-    };
-
-    lines.push(Line::from(crate::ui::avatar::decode(
-        vec![Span::styled(format!("  {title}"), theme::accent_bold())],
-        reveal,
-        theme::accent(),
-        theme::muted(),
-    )));
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(format!("  {concept}"), theme::text())));
-    lines.push(Line::from(""));
-
-    draw_screen_content(wizard, frame, full, width, x, col, lines);
 }
 
 fn draw_screen_content(

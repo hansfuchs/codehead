@@ -29,6 +29,8 @@ pub(crate) mod space_filter;
 pub(crate) mod spinner;
 pub(crate) mod sprites;
 pub(crate) mod tab_group;
+#[cfg(test)]
+pub(crate) mod test_screen;
 pub(crate) mod text_wrap;
 pub(crate) mod textarea;
 pub(crate) mod theme;

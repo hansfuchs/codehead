@@ -50,10 +50,7 @@ pub(super) fn draw(merge: &mut Merge, width: u16, height: u16) -> String {
     term.draw(|frame| merge.draw(frame, frame.area(), true)).unwrap();
     let buf = term.backend().buffer().clone();
 
-    (0..height)
-        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::rows(&buf).join("\n")
 }
 
 pub(super) fn buffer(merge: &mut Merge, width: u16, height: u16) -> ratatui::buffer::Buffer {

@@ -35,10 +35,6 @@ impl Protocol for Fake {
         self.set_up
     }
 
-    fn ended(&self) -> bool {
-        self.ended.is_some()
-    }
-
     fn dead(&mut self) -> &mut bool {
         &mut self.dead
     }

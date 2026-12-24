@@ -304,7 +304,7 @@ fn every_unsaved_file_is_known_however_many() {
 
     types(&mut session, ":o f35.txt");
     session.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-    let shown = drawn(&mut session);
+    let shown = until(&mut session, "behind");
 
     session.stop(true);
 

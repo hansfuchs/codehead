@@ -154,9 +154,7 @@ fn the_focused_form_row_is_highlighted_with_its_choice_on_the_pill() {
 
     press(&mut app, KeyCode::Down);
     let screen = buffer(&mut app, 160, 48);
-    let rows: Vec<String> = (0..screen.area.height)
-        .map(|y| (0..screen.area.width).map(|x| screen[(x, y)].symbol()).collect())
-        .collect();
+    let rows: Vec<String> = crate::ui::test_screen::rows(&screen);
     let y = rows.iter().position(|row| row.contains("space ")).unwrap_or_default();
     let label = rows[y].find("space").unwrap_or_default();
     let any = rows[y].chars().position(|letter| letter == 'y').unwrap_or_default();

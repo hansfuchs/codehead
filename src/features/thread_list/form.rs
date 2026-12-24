@@ -110,7 +110,37 @@ impl Form {
     }
 
     pub(super) fn save(&mut self) -> FormOut {
-        save_form(self)
+        let agents = self.picked_agents();
+
+        if agents.is_empty() {
+            self.error = Some("1 agent at least".into());
+            return FormOut::Stay;
+        }
+
+        if self.title.text().trim().is_empty() {
+            self.error = Some("title required".into());
+            self.row = 0;
+            return FormOut::Stay;
+        }
+
+        let mut edit = crate::domain::threads::Edit {
+            title: self.title.text(),
+            repo: self.repos.get(self.repo_i).cloned().flatten(),
+            checkouts: self
+                .links
+                .iter()
+                .filter(|link| link.1)
+                .map(|link| link.0.clone())
+                .collect(),
+            agents,
+            access: self.access.clone(),
+        };
+
+        if let Some(now) = crate::engine::store::load(&self.id) {
+            keep_changes(&self.opened, &now, &mut edit);
+        }
+
+        FormOut::Save(self.id.clone(), edit)
     }
 }
 
@@ -118,40 +148,6 @@ fn ensure_roster_agent(agents: &mut Vec<(String, bool)>, agent: &String) {
     if !agents.iter().any(|(name, _)| name == agent) {
         agents.push((agent.clone(), false));
     }
-}
-
-fn save_form(form: &mut Form) -> FormOut {
-    let agents = form.picked_agents();
-
-    if agents.is_empty() {
-        form.error = Some("1 agent at least".into());
-        return FormOut::Stay;
-    }
-
-    if form.title.text().trim().is_empty() {
-        form.error = Some("title required".into());
-        form.row = 0;
-        return FormOut::Stay;
-    }
-
-    let mut edit = crate::domain::threads::Edit {
-        title: form.title.text(),
-        repo: form.repos.get(form.repo_i).cloned().flatten(),
-        checkouts: form
-            .links
-            .iter()
-            .filter(|link| link.1)
-            .map(|link| link.0.clone())
-            .collect(),
-        agents,
-        access: form.access.clone(),
-    };
-
-    if let Some(now) = crate::engine::store::load(&form.id) {
-        keep_changes(&form.opened, &now, &mut edit);
-    }
-
-    FormOut::Save(form.id.clone(), edit)
 }
 
 /// What the owner left as it was at the form's open (OPENED) takes its value of NOW: a title, access, agent or

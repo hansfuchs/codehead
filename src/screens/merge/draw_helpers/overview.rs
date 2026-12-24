@@ -60,7 +60,7 @@ pub(super) fn draw_inline_input(merge: &mut Merge, frame: &mut Frame<'_>, focuse
         merge.layout.edit_rect = inside;
     }
 
-    merge.draw_menu(frame, focused);
+    merge.draw_menu(frame);
 }
 
 /// The scroll that keeps the focused stop in view; one taller than the view shows from its 1st row.

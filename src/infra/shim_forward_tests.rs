@@ -89,22 +89,6 @@ fn only_dir_pairs_name_a_dir() {
     assert_eq!(dir_option(&config), None);
 }
 
-/// `git config` reads run in the sandbox (lefthook's `--local core.hooksPath`); writes go to the host.
-#[test]
-fn config_reads_run_here_writes_in_the_host() {
-    let read = |texts: &[&str]| config_read(&words(texts));
-
-    assert!(read(&["config", "--local", "core.hooksPath"]));
-    assert!(read(&["config", "--get", "user.email"]));
-    assert!(read(&["config", "--type", "bool", "core.bare"]));
-    assert!(read(&["config", "get", "--all", "remote.origin.url"]));
-    assert!(read(&["config", "--list"]));
-    assert!(!read(&["config", "core.hooksPath", ".githooks"]));
-    assert!(!read(&["config", "--unset", "core.hooksPath"]));
-    assert!(!read(&["config", "set", "user.name", "x"]));
-    assert!(!read(&["remote", "-v"]));
-}
-
 /// lefthook's remotes dir and its clones: the host clones and checks out there.
 #[test]
 fn lefthook_remote_dirs_are_known() {

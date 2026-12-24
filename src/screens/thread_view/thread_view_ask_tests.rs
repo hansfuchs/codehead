@@ -27,19 +27,8 @@ fn press(view: &mut View, codes: &[KeyCode]) {
     }
 }
 
-fn screen(view: &mut View) -> Vec<String> {
-    let mut term = Terminal::new(TestBackend::new(90, 40)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..buf.area.height)
-        .map(|y| {
-            (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect()
+pub(crate) fn screen(view: &mut View) -> Vec<String> {
+    crate::ui::test_screen::drawn(90, 40, |frame| view.draw(frame))
 }
 
 fn answers(view: &View) -> Vec<Value> {

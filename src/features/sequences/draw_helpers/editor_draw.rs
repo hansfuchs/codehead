@@ -1,8 +1,6 @@
-use std::ops::ControlFlow;
-
 use super::{
-    Ask, Block, BorderType, Borders, Clear, Edit, EditorLayout, Focus, Frame, Library, Line, Modifier, Paragraph,
-    PickRow, Rect, SequencesTab, Span, Style, canvas, list_names, sequences, theme,
+    Ask, Block, BorderType, Borders, Clear, Edit, Focus, Frame, Library, Line, Modifier, Paragraph, PickRow, Rect,
+    SequencesTab, Span, Style, canvas, list_names, sequences, theme,
 };
 use crate::domain::naming::counted;
 
@@ -11,70 +9,6 @@ impl SequencesTab {
         draw_editor_sequences_tab(self, frame, area, active);
     }
 
-    fn draw_field(
-        context: EditorLayout<'_, '_, '_, '_, '_>,
-        i: usize,
-        label: &mut &'static str,
-        input: &mut crate::ui::textarea::TextArea,
-        shared: &mut bool,
-    ) -> ControlFlow<()> {
-        let EditorLayout {
-            frame,
-            active,
-            focus,
-            field_rects,
-            field,
-            inner,
-            y,
-            multi_h,
-            cur_rect,
-        } = context;
-        if *y >= inner.bottom() {
-            return ControlFlow::Break(());
-        }
-
-        let on = i == field;
-        let label_style = if on { theme::accent_bold() } else { theme::muted() };
-
-        let label = if *shared {
-            format!("{label} (shared)")
-        } else {
-            label.to_string()
-        };
-
-        frame.render_widget(
-            Paragraph::new(Line::styled(label, label_style)),
-            Rect {
-                y: *y,
-                height: 1,
-                ..inner
-            },
-        );
-        *y += 1;
-
-        let input_h = if input.is_single() {
-            1
-        } else {
-            multi_h.min(inner.bottom().saturating_sub(*y))
-        };
-
-        let input_area = Rect {
-            y: *y,
-            height: input_h.max(1).min(inner.bottom().saturating_sub(*y).max(1)),
-            ..inner
-        };
-
-        input.render(frame, input_area, active && on && focus == Focus::Editor);
-        field_rects.push((input_area, i));
-
-        if on {
-            *cur_rect = input_area;
-        }
-
-        *y += input_area.height;
-
-        ControlFlow::Continue(())
-    }
     pub(crate) fn step_editor_title(lib: &Library, name: &String) -> (String, Option<String>) {
         let users: Vec<String> = lib
             .users_of(name)
@@ -114,10 +48,97 @@ impl SequencesTab {
         )
     }
     pub(crate) fn draw_ask(&mut self, frame: &mut Frame, right: Rect) {
-        draw_ask_sequences_tab(self, frame, right);
+        let Some((what, input)) = self.ask.as_mut() else {
+            return;
+        };
+
+        let label = match what {
+            Ask::NewSequence => "new sequence: name".to_string(),
+            Ask::DuplicateSequence => "duplicate sequence: name".into(),
+            Ask::RenameSequence => "sequence name".into(),
+            Ask::NewStep => "new step: name".into(),
+            Ask::DuplicateStep => "duplicate step: name".into(),
+            Ask::RenameStep => "rename step (every sequence follows)".into(),
+            Ask::Promote(_) => "save as shared step: name".into(),
+            Ask::LoopUntil(..) => "loop: until (the condition that ends it)".into(),
+            Ask::Outcome(..) => "gate outcome: label".into(),
+        };
+
+        let width = right.width.min(64);
+        let area = Rect {
+            x: right.x,
+            y: right.y + 2,
+            width,
+            height: 4,
+        };
+
+        frame.render_widget(Clear, area);
+        let block = Block::new()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Plain)
+            .border_style(theme::accent())
+            .title(Span::styled(format!(" {label} "), theme::accent_bold()))
+            .title_bottom(theme::frame_hints("enter: ok · esc: cancel", area.width).right_aligned());
+        let inner = block.inner(area);
+
+        frame.render_widget(block, area);
+        let inner = Rect {
+            x: inner.x + 1,
+            width: inner.width.saturating_sub(2),
+            height: 1,
+            ..inner
+        };
+
+        input.render(frame, inner, true);
     }
     pub(crate) fn draw_picker(&mut self, frame: &mut Frame, right: Rect, bounds: Rect) {
-        draw_picker_sequences_tab(self, frame, right, bounds);
+        let Some((input, cur)) = self.picker.as_ref() else {
+            return;
+        };
+
+        let rows = self.pick_rows(&input.text());
+        let cur = *cur;
+        let width = right.width.min(80);
+        let height = (rows.len() as u16 + 4).min(bounds.height.saturating_sub(4)).max(6);
+        let area = Rect {
+            x: right.x,
+            y: right.y + 2,
+            width,
+            height: height.min(right.height.saturating_sub(2)),
+        };
+
+        frame.render_widget(Clear, area);
+        let block = Block::new()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Plain)
+            .border_style(theme::accent())
+            .title(Span::styled(" add step ", theme::accent_bold()))
+            .title_bottom(
+                theme::frame_hints("type: search · ↑↓: move · enter: add · esc: close", area.width).right_aligned(),
+            );
+        let inner = block.inner(area);
+
+        frame.render_widget(block, area);
+        let inner = Rect {
+            x: inner.x + 1,
+            width: inner.width.saturating_sub(2),
+            ..inner
+        };
+
+        if let Some((input, _)) = self.picker.as_mut() {
+            input.render(frame, Rect { height: 1, ..inner }, true);
+        }
+
+        let list = Rect {
+            y: inner.y + 2,
+            height: inner.height.saturating_sub(2),
+            ..inner
+        };
+        let offset = crate::ui::dropdown::fit(0, cur, rows.len(), usize::from(list.height));
+
+        for (index, row) in rows.iter().enumerate().skip(offset).take(usize::from(list.height)) {
+            draw_picker_line(frame, cur, list, offset, index, row, self);
+        }
     }
 }
 pub(crate) fn step_pick_text(name: &String, tab: &mut SequencesTab) -> (String, String) {
@@ -207,133 +228,63 @@ fn draw_editor_sequences_tab(state: &mut SequencesTab, frame: &mut Frame, area: 
         y += 1;
     }
 
-    let field_count = editor.fields.len();
+    let room = Rect {
+        y,
+        height: inner.bottom().saturating_sub(y),
+        ..inner
+    };
+
+    draw_fields(state, frame, room, active && state.focus == Focus::Editor);
+}
+
+/// The fields in AREA, each under its label: 1 row, or an equal share of what is left.
+fn draw_fields(state: &mut SequencesTab, frame: &mut Frame, area: Rect, active: bool) {
+    let Some(editor) = state.editor.as_mut() else { return };
+
     let singles = editor.fields.iter().filter(|(_, input, _)| input.is_single()).count() as u16;
-    let multis = (field_count as u16).saturating_sub(singles).max(1);
-    let room = inner.bottom().saturating_sub(y);
-    let multi_h = (room.saturating_sub(singles * 2) / multis).saturating_sub(1).max(2);
+    let multis = (editor.fields.len() as u16).saturating_sub(singles).max(1);
+    let share = (area.height.saturating_sub(singles * 2) / multis)
+        .saturating_sub(1)
+        .max(2);
     let mut cur_rect = Rect::default();
+    let mut y = area.y;
 
     for (i, (label, input, shared)) in editor.fields.iter_mut().enumerate() {
-        if let ControlFlow::Break(()) = SequencesTab::draw_field(
-            EditorLayout {
-                frame,
-                active,
-                field: editor.field,
-                focus: state.focus,
-                field_rects: &mut state.hit_regions.field_rects,
-                inner,
-                y: &mut y,
-                multi_h,
-                cur_rect: &mut cur_rect,
-            },
-            i,
-            label,
-            input,
-            shared,
-        ) {
+        if y >= area.bottom() {
             break;
         }
+
+        let on = i == editor.field;
+        let label = Line::styled(
+            format!("{label}{}", if *shared { " (shared)" } else { "" }),
+            if on { theme::accent_bold() } else { theme::muted() },
+        );
+
+        frame.render_widget(Paragraph::new(label), Rect { y, height: 1, ..area });
+
+        let input_area = Rect {
+            y: y + 1,
+            height: if input.is_single() {
+                1
+            } else {
+                share.min((area.bottom() - y - 1).max(1))
+            },
+            ..area
+        };
+
+        input.render(frame, input_area, active && on);
+        state.hit_regions.field_rects.push((input_area, i));
+
+        if on {
+            cur_rect = input_area;
+        }
+
+        y = input_area.bottom();
     }
 
     let input = &editor.fields[editor.field].1;
 
     state.shortcuts.render(frame, input, frame.area(), cur_rect);
-}
-
-fn draw_ask_sequences_tab(state: &mut SequencesTab, frame: &mut Frame, right: Rect) {
-    let Some((what, input)) = state.ask.as_mut() else {
-        return;
-    };
-
-    let label = match what {
-        Ask::NewSequence => "new sequence: name".to_string(),
-        Ask::DuplicateSequence => "duplicate sequence: name".into(),
-        Ask::RenameSequence => "sequence name".into(),
-        Ask::NewStep => "new step: name".into(),
-        Ask::DuplicateStep => "duplicate step: name".into(),
-        Ask::RenameStep => "rename step (every sequence follows)".into(),
-        Ask::Promote(_) => "save as shared step: name".into(),
-        Ask::LoopUntil(..) => "loop: until (the condition that ends it)".into(),
-        Ask::Outcome(..) => "gate outcome: label".into(),
-    };
-
-    let width = right.width.min(64);
-    let area = Rect {
-        x: right.x,
-        y: right.y + 2,
-        width,
-        height: 4,
-    };
-
-    frame.render_widget(Clear, area);
-    let block = Block::new()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Plain)
-        .border_style(theme::accent())
-        .title(Span::styled(format!(" {label} "), theme::accent_bold()))
-        .title_bottom(theme::frame_hints("enter: ok · esc: cancel", area.width).right_aligned());
-    let inner = block.inner(area);
-
-    frame.render_widget(block, area);
-    let inner = Rect {
-        x: inner.x + 1,
-        width: inner.width.saturating_sub(2),
-        height: 1,
-        ..inner
-    };
-
-    input.render(frame, inner, true);
-}
-
-fn draw_picker_sequences_tab(state: &mut SequencesTab, frame: &mut Frame, right: Rect, bounds: Rect) {
-    let Some((input, cur)) = state.picker.as_ref() else {
-        return;
-    };
-
-    let rows = state.pick_rows(&input.text());
-    let cur = *cur;
-    let width = right.width.min(80);
-    let height = (rows.len() as u16 + 4).min(bounds.height.saturating_sub(4)).max(6);
-    let area = Rect {
-        x: right.x,
-        y: right.y + 2,
-        width,
-        height: height.min(right.height.saturating_sub(2)),
-    };
-
-    frame.render_widget(Clear, area);
-    let block = Block::new()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Plain)
-        .border_style(theme::accent())
-        .title(Span::styled(" add step ", theme::accent_bold()))
-        .title_bottom(
-            theme::frame_hints("type: search · ↑↓: move · enter: add · esc: close", area.width).right_aligned(),
-        );
-    let inner = block.inner(area);
-
-    frame.render_widget(block, area);
-    let inner = Rect {
-        x: inner.x + 1,
-        width: inner.width.saturating_sub(2),
-        ..inner
-    };
-
-    if let Some((input, _)) = state.picker.as_mut() {
-        input.render(frame, Rect { height: 1, ..inner }, true);
-    }
-
-    let list = Rect {
-        y: inner.y + 2,
-        height: inner.height.saturating_sub(2),
-        ..inner
-    };
-    let offset = crate::ui::dropdown::fit(0, cur, rows.len(), usize::from(list.height));
-
-    for (index, row) in rows.iter().enumerate().skip(offset).take(usize::from(list.height)) {
-        draw_picker_line(frame, cur, list, offset, index, row, state);
-    }
 }
 
 fn draw_editor_frame(frame: &mut Frame, area: Rect, title: String, gate: bool) -> Rect {

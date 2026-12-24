@@ -31,14 +31,7 @@ fn text_of(view: &View, i: usize) -> String {
 
 /// The changes view drawn at WIDTH x HEIGHT: its rows of text.
 fn screen(view: &mut View, width: u16, height: u16) -> Vec<String> {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
-
-    terminal.draw(|frame| view.draw(frame, frame.area())).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..height)
-        .map(|y| (0..width).map(|x| buffer[(x, y)].symbol().to_string()).collect())
-        .collect()
+    crate::ui::test_screen::drawn(width, height, |frame| view.draw(frame, frame.area()))
 }
 
 fn press(view: &mut View, code: KeyCode) -> Act {

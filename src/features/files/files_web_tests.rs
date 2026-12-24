@@ -1,6 +1,4 @@
 use super::*;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::MouseButton;
 
 const MADE: &str = "https://claude.ai/artifact/5fzzoTzRGmh3jFnK72JgBg";
@@ -60,14 +58,7 @@ impl WebThread {
     }
 
     fn rows(&mut self) -> Vec<String> {
-        let mut terminal = Terminal::new(TestBackend::new(120, 16)).unwrap();
-
-        terminal.draw(|frame| self.view.draw(frame, frame.area())).unwrap();
-        let buffer = terminal.backend().buffer().clone();
-
-        (0..16)
-            .map(|y| (0..120).map(|x| buffer[(x, y)].symbol()).collect::<String>())
-            .collect()
+        crate::ui::test_screen::drawn(120, 16, |frame| self.view.draw(frame, frame.area()))
     }
 }
 

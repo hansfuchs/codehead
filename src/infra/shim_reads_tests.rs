@@ -17,6 +17,10 @@ fn config_reads_run_in_the_sandbox() {
         "config --type=bool --get core.bare",
         "config -f .gitmodules --get-regexp path",
         "config --default x --get user.name",
+        "config --local core.hooksPath",
+        "config --type bool core.bare",
+        "config get --all remote.origin.url",
+        "config get --all --show-names --regexp --value x --fixed-value remote",
     ] {
         assert!(local(line), "{line}");
     }
@@ -28,6 +32,7 @@ fn config_writes_and_unknown_options_go_to_the_host() {
         "config user.name x",
         "config set user.name x",
         "config --unset user.name",
+        "config --fixed-value user.name x y",
         "config --add remote.origin.fetch x",
         "config --rename-section a b",
         "config -e",

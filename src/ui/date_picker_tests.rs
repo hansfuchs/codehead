@@ -12,15 +12,9 @@ fn press(picker: &mut DatePicker, code: KeyCode) -> Picked {
 }
 
 fn draw(picker: &mut DatePicker) -> Vec<String> {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 16)).unwrap();
-
-    term.draw(|frame| picker.draw(frame, Rect::new(2, 1, 12, 1), frame.area(), "from"))
-        .unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..16)
-        .map(|y| (0..40).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect()
+    crate::ui::test_screen::drawn(40, 16, |frame| {
+        picker.draw(frame, Rect::new(2, 1, 12, 1), frame.area(), "from");
+    })
 }
 
 fn mouse(picker: &mut DatePicker, kind: MouseEventKind, column: u16, row: u16) -> Picked {

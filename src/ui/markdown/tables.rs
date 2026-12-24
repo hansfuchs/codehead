@@ -30,20 +30,21 @@ pub(super) fn table_rows(rows: &[Vec<Vec<Piece>>], head: usize, width: usize, ma
     }
 
     let sep = Span::styled(" │ ", theme::line());
-    let out = Vec::new();
+    let mut out = Vec::new();
 
-    draw_table_rows(
-        rows,
-        head,
-        out,
-        TableLayout {
-            margin,
-            cols,
-            mw,
-            widths,
-            sep,
-        },
-    )
+    for (ri, row_cells) in rows.iter().enumerate() {
+        draw_table_row(&mut out, row_cells, margin, &widths, &sep);
+
+        if ri + 1 == head {
+            let line: Vec<String> = widths.iter().map(|width| "─".repeat(*width)).collect();
+
+            out.push(Row::plain(Line::from(
+                [margin.to_vec(), vec![Span::styled(line.join("─┼─"), theme::line())]].concat(),
+            )));
+        }
+    }
+
+    out
 }
 
 fn table_rows_left(cols: usize, room: usize, natural: &[usize], widths: &mut [usize]) {
@@ -73,138 +74,65 @@ fn table_rows_left(cols: usize, room: usize, natural: &[usize], widths: &mut [us
     }
 }
 
-fn draw_table_rows(rows: &[Vec<Vec<Piece>>], head: usize, mut out: Vec<Row>, settings: TableLayout<'_>) -> Vec<Row> {
-    let TableLayout {
-        margin,
-        cols,
-        mw,
-        widths,
-        sep,
-    } = settings;
-
-    for (ri, row_cells) in rows.iter().enumerate() {
-        draw_table_row(
-            head,
-            &mut out,
-            ri,
-            row_cells,
-            TableRowLayout {
-                margin,
-                cols,
-                mw,
-                widths: &widths,
-                sep: &sep,
-            },
-        );
-    }
-
-    out
-}
-
-fn draw_table_row(head: usize, out: &mut Vec<Row>, ri: usize, row_cells: &[Vec<Piece>], settings: TableRowLayout<'_>) {
-    let TableRowLayout {
-        margin,
-        cols,
-        mw,
-        widths,
-        sep,
-    } = settings;
-
-    let cells: Vec<Vec<Row>> = (0..cols)
-        .map(|i| {
+fn draw_table_row(
+    out: &mut Vec<Row>,
+    row_cells: &[Vec<Piece>],
+    margin: &[Span<'static>],
+    widths: &[usize],
+    sep: &Span<'static>,
+) {
+    let cells: Vec<Vec<Row>> = widths
+        .iter()
+        .enumerate()
+        .map(|(i, &width)| {
             row_cells
                 .get(i)
-                .map_or_else(Vec::new, |cell| wrap(cell, widths[i], &[], &[]))
+                .map_or_else(Vec::new, |cell| wrap(cell, width, &[], &[]))
         })
         .collect();
 
     let height = cells.iter().map(Vec::len).max().unwrap_or(1).max(1);
 
     for line_index in 0..height {
-        draw_table_cells(
-            out,
-            &cells,
-            line_index,
-            TableCellLayout {
-                margin,
-                cols,
-                mw,
-                widths,
-                sep,
-            },
-        );
-    }
-
-    if ri + 1 == head {
-        let line: Vec<String> = widths.iter().map(|width| "─".repeat(*width)).collect();
-
-        out.push(Row::plain(Line::from(
-            [margin.to_vec(), vec![Span::styled(line.join("─┼─"), theme::line())]].concat(),
-        )));
+        out.push(table_line(&cells, line_index, margin, widths, sep));
     }
 }
 
-fn draw_table_cells(out: &mut Vec<Row>, cells: &[Vec<Row>], line_index: usize, settings: TableCellLayout<'_>) {
-    let TableCellLayout {
-        margin,
-        cols,
-        mw,
-        widths,
-        sep,
-    } = settings;
-
+/// Screen line `line_index` of a table row's wrapped CELLS.
+fn table_line(
+    cells: &[Vec<Row>],
+    line_index: usize,
+    margin: &[Span<'static>],
+    widths: &[usize],
+    sep: &Span<'static>,
+) -> Row {
     let mut spans = margin.to_vec();
     let mut row = Row::default();
-    let mut x = mw;
+    let mut x = margin.iter().map(|span| span.content.width()).sum();
 
-    for i in 0..cols {
+    for (i, (cell, &width)) in cells.iter().zip(widths).enumerate() {
         if i > 0 {
             spans.push(sep.clone());
             x += 3;
         }
 
-        let cell = cells[i].get(line_index);
+        let cell = cell.get(line_index);
         let cw = cell.map_or(0, |cell| cell.line.width());
 
         if let Some(cell) = cell {
             append_cell(&mut row, &mut spans, cell, x);
         }
 
-        if i + 1 < cols {
-            spans.push(Span::raw(" ".repeat(widths[i].saturating_sub(cw))));
+        if i + 1 < widths.len() {
+            spans.push(Span::raw(" ".repeat(width.saturating_sub(cw))));
         }
 
-        x += widths[i];
+        x += width;
     }
 
     row.line = Line::from(spans);
-    out.push(row);
-}
 
-struct TableLayout<'context> {
-    margin: &'context [Span<'static>],
-    cols: usize,
-    mw: usize,
-    widths: Vec<usize>,
-    sep: Span<'static>,
-}
-
-#[derive(Clone, Copy)]
-struct TableRowLayout<'context> {
-    margin: &'context [Span<'static>],
-    cols: usize,
-    mw: usize,
-    widths: &'context [usize],
-    sep: &'context Span<'static>,
-}
-
-#[derive(Clone, Copy)]
-struct TableCellLayout<'context> {
-    margin: &'context [Span<'static>],
-    cols: usize,
-    mw: usize,
-    widths: &'context [usize],
-    sep: &'context Span<'static>,
+    row
 }
 
 fn spread_widths(wide: &[usize], widths: &mut [usize], share: usize, left: usize) {

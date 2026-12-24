@@ -169,6 +169,15 @@ fn text(value: &serde_json::Value) -> String {
     value.as_str().unwrap_or_default().to_string()
 }
 
+/// The issues in OUT, a JSON array of the tool CLI, each read by `issue_of`.
+fn parse_issues(cli: &str, out: &str, issue_of: fn(&serde_json::Value) -> Issue) -> Result<Vec<Issue>, String> {
+    let value: serde_json::Value = serde_json::from_str(out).map_err(|error| format!("{cli}: {error}"))?;
+
+    Ok(value
+        .as_array()
+        .map_or_default(|items| items.iter().map(issue_of).collect()))
+}
+
 #[cfg(test)]
 #[path = "trackers_tests.rs"]
 mod tests;

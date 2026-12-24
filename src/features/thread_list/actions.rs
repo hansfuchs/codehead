@@ -6,7 +6,38 @@ use crate::engine::store::{Mark, MarkState};
 impl ThreadList {
     /// The actions on the targets.
     pub(super) fn acts(&self) -> Vec<Act> {
-        acts_thread_list(self)
+        let targets = self.targets();
+        if targets.is_empty() {
+            return Vec::new();
+        }
+
+        let mut acts = Vec::new();
+
+        if self.current().is_some() {
+            acts.push(Act::Open);
+        }
+
+        if targets.iter().any(|card| !card.archived()) {
+            acts.push(Act::Archive);
+        }
+
+        if targets.iter().any(Card::archived) {
+            acts.push(Act::Unarchive);
+        }
+
+        acts.extend(
+            [Act::MarkOpen, Act::MarkShipped, Act::Unmark]
+                .into_iter()
+                .filter(|act| targets.iter().any(|card| act.marks(card))),
+        );
+
+        if targets.len() == 1 {
+            acts.push(Act::Edit);
+        }
+
+        acts.push(Act::Delete);
+
+        acts
     }
     pub(crate) fn run(&mut self, act: Act) -> Out {
         run_thread_list(self, act)
@@ -30,13 +61,7 @@ impl ThreadList {
             return;
         }
 
-        let (tx, rx) = crate::infra::bus::channel();
-
-        std::thread::spawn(move || {
-            let _ = tx.send(work());
-        });
-
-        self.job_state.jobs.push(rx);
+        self.job_state.jobs.push(crate::infra::bus::job(work));
         self.job_state.status = Some((format!("{status}…"), false, Instant::now()));
     }
     pub(super) fn edit(&mut self, id: String, edit: crate::domain::threads::Edit) {
@@ -287,41 +312,6 @@ fn run_thread_list(state: &mut ThreadList, act: Act) -> Out {
             Out::None
         }
     }
-}
-
-fn acts_thread_list(state: &ThreadList) -> Vec<Act> {
-    let targets = state.targets();
-    if targets.is_empty() {
-        return Vec::new();
-    }
-
-    let mut acts = Vec::new();
-
-    if state.current().is_some() {
-        acts.push(Act::Open);
-    }
-
-    if targets.iter().any(|card| !card.archived()) {
-        acts.push(Act::Archive);
-    }
-
-    if targets.iter().any(Card::archived) {
-        acts.push(Act::Unarchive);
-    }
-
-    acts.extend(
-        [Act::MarkOpen, Act::MarkShipped, Act::Unmark]
-            .into_iter()
-            .filter(|act| targets.iter().any(|card| act.marks(card))),
-    );
-
-    if targets.len() == 1 {
-        acts.push(Act::Edit);
-    }
-
-    acts.push(Act::Delete);
-
-    acts
 }
 
 fn edit_thread_list(state: &mut ThreadList, id: String, edit: crate::domain::threads::Edit) {

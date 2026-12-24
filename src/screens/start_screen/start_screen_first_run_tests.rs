@@ -1,15 +1,7 @@
 use super::start_screen_tests::dump;
 use super::*;
+use crate::screens::start_screen::start_screen_mouse_tests::click;
 use crate::ui::keys::SEND_KEY;
-
-fn click(app: &mut App, area: Rect) {
-    app.mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column: area.x,
-        row: area.y,
-        modifiers: KeyModifiers::NONE,
-    });
-}
 
 /// The first-run form: prompt, repo, the agents, the start row.
 fn simple_app() -> App {

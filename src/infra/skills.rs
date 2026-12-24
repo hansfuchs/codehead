@@ -97,78 +97,39 @@ fn scan(root: &Path, depth: usize, harness: &str, mark: Option<&str>, out: &mut 
     let mut dirs: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
 
     while let Some((dir, level)) = dirs.pop() {
-        scan_path(
-            out,
-            &mut dirs,
-            &(dir),
-            level,
-            ScanSettings {
-                root,
+        out.extend(skill_at(&dir, root, harness, mark));
+
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            queue_directory(
+                entry.path(),
+                &entry.file_name().to_string_lossy(),
+                level,
                 depth,
-                harness,
-                mark,
-            },
-        );
+                &mut dirs,
+            );
+        }
     }
 }
 
-fn scan_path(
-    out: &mut Vec<Skill>,
-    dirs: &mut Vec<(PathBuf, usize)>,
-    dir: &PathBuf,
-    level: usize,
-    settings: ScanSettings<'_>,
-) {
-    let ScanSettings {
-        root,
-        depth,
-        harness,
-        mark,
-    } = settings;
+/// The skill of DIR's own SKILL.md.
+fn skill_at(dir: &Path, root: &Path, harness: &str, mark: Option<&str>) -> Option<Skill> {
+    let text = std::fs::read_to_string(dir.join("SKILL.md")).ok()?;
+    let (declared, description) = front_matter(&text);
 
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
+    let skill = declared
+        .or_else(|| Some(dir.file_name()?.to_string_lossy().into_owned()))
+        .filter(|skill| !skill.is_empty())?;
+
+    let name = match mark.and_then(|mark| plugin_of(dir, root, mark)) {
+        Some(plugin) => format!("{plugin}:{skill}"),
+        None => skill,
     };
 
-    for entry in rd.flatten() {
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().into_owned();
-
-        if path.is_dir() {
-            queue_directory(path, &name, level, depth, dirs);
-
-            continue;
-        }
-
-        if name != "SKILL.md" {
-            continue;
-        }
-
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            continue;
-        };
-
-        let (declared, description) = front_matter(&text);
-
-        let skill = declared.unwrap_or_else(|| {
-            dir.file_name()
-                .map_or_default(|stem| stem.to_string_lossy().into_owned())
-        });
-        if skill.is_empty() {
-            continue;
-        }
-
-        let name = match mark.and_then(|mark| plugin_of(dir, root, mark)) {
-            Some(plugin) => format!("{plugin}:{skill}"),
-            None => skill,
-        };
-
-        out.push(Skill {
-            name,
-            description: description.unwrap_or_default(),
-            harness: harness.to_string(),
-        });
-    }
+    Some(Skill {
+        name,
+        description: description.unwrap_or_default(),
+        harness: harness.to_string(),
+    })
 }
 
 /// Project skill dirs: REL (`.claude/skills`) in CWD and each dir above it, up to the git top / home.
@@ -252,14 +213,6 @@ pub(crate) fn load(harnesses: &[String], cwd: &Path) -> Vec<Skill> {
 #[path = "skills_tests.rs"]
 mod tests;
 
-#[derive(Clone, Copy)]
-struct ScanSettings<'context> {
-    root: &'context Path,
-    depth: usize,
-    harness: &'context str,
-    mark: Option<&'context str>,
-}
-
 fn continue_field(value: Option<&mut String>, line: &str) {
     let Some(value) = value else {
         return;
@@ -272,7 +225,7 @@ fn continue_field(value: Option<&mut String>, line: &str) {
     value.push_str(line.trim());
 }
 fn queue_directory(path: PathBuf, name: &str, level: usize, depth: usize, dirs: &mut Vec<(PathBuf, usize)>) {
-    if level < depth && !matches!(name, "node_modules" | ".git" | "marketplaces") {
+    if level < depth && path.is_dir() && !matches!(name, "node_modules" | ".git" | "marketplaces") {
         dirs.push((path, level + 1));
     }
 }

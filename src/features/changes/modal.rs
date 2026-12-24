@@ -24,7 +24,24 @@ impl View {
     }
 
     pub(super) fn draw_modal(&mut self, frame: &mut Frame, area: Rect) {
-        draw_modal_view(self, frame, area);
+        let modal_state::ModalState {
+            modal,
+            modal_btns,
+            modal_quote,
+            ..
+        } = &mut self.modal_state;
+
+        modal_btns.clear();
+
+        let Some(modal) = modal.as_mut() else { return };
+        let mut draw = modal_draw::ModalDraw {
+            buttons: modal_btns,
+            quote_rect: modal_quote,
+            mention: &mut self.comment_state.cmention,
+            agents: &self.agents,
+        };
+
+        draw.draw(frame, area, modal);
     }
 }
 
@@ -188,27 +205,6 @@ fn modal_mouse_view(view: &mut View, event: MouseEvent) -> Act {
     }
 
     Act::None
-}
-
-fn draw_modal_view(view: &mut View, frame: &mut Frame, area: Rect) {
-    let modal_state::ModalState {
-        modal,
-        modal_btns,
-        modal_quote,
-        ..
-    } = &mut view.modal_state;
-
-    modal_btns.clear();
-
-    let Some(modal) = modal.as_mut() else { return };
-    let mut draw = modal_draw::ModalDraw {
-        buttons: modal_btns,
-        quote_rect: modal_quote,
-        mention: &mut view.comment_state.cmention,
-        agents: &view.agents,
-    };
-
-    draw.draw(frame, area, modal);
 }
 
 fn modal_button(view: &mut View, yes: bool) -> Act {

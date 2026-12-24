@@ -148,7 +148,50 @@ impl HistSearch {
 
     /// The dropdown above INPUT (inside BOUNDS).
     pub(crate) fn render(&mut self, frame: &mut Frame, bounds: Rect, input: Rect) {
-        render_hist_search(self, frame, bounds, input);
+        self.rows.clear();
+
+        if !self.open {
+            return;
+        }
+
+        let width = input.width.max(30);
+        let anchor = Rect {
+            x: input.x,
+            y: input.y,
+            width,
+            height: 1,
+        };
+        let Some(area) = dropdown::place(anchor, width, self.matches.len(), bounds, true) else {
+            return;
+        };
+
+        let rows = history_rows(self);
+
+        let note = format!("{} · {} ", self.matches.len(), if self.fzf { "fzf" } else { "fuzzy" });
+        let count = rows.len();
+        let cursor = count.saturating_sub(1).saturating_sub(self.cursor);
+
+        // a new list: scrolled to its bottom (fit keeps the cursor in view)
+        let offset = if self.cursor == 0 { count } else { self.offset };
+
+        let (off, drawn) = dropdown::list(
+            frame,
+            area,
+            dropdown::List {
+                label: "history · ctrl+r",
+                note: &note,
+                rows: &rows,
+                cursor,
+                offset,
+                empty: "0 matches",
+            },
+        );
+
+        self.offset = off;
+        self.rows = drawn
+            .into_iter()
+            .filter_map(|(rect, row)| Some((rect, count.checked_sub(row + 1)?)))
+            .collect();
     }
 }
 
@@ -366,57 +409,6 @@ fn key_hist_search(history: &mut HistSearch, key: KeyEvent) -> bool {
     }
 
     true
-}
-
-fn render_hist_search(history: &mut HistSearch, frame: &mut Frame, bounds: Rect, input: Rect) {
-    history.rows.clear();
-
-    if !history.open {
-        return;
-    }
-
-    let width = input.width.max(30);
-    let anchor = Rect {
-        x: input.x,
-        y: input.y,
-        width,
-        height: 1,
-    };
-    let Some(area) = dropdown::place(anchor, width, history.matches.len(), bounds, true) else {
-        return;
-    };
-
-    let rows = history_rows(history);
-
-    let note = format!(
-        "{} · {} ",
-        history.matches.len(),
-        if history.fzf { "fzf" } else { "fuzzy" }
-    );
-    let count = rows.len();
-    let cursor = count.saturating_sub(1).saturating_sub(history.cursor);
-
-    // a new list: scrolled to its bottom (fit keeps the cursor in view)
-    let offset = if history.cursor == 0 { count } else { history.offset };
-
-    let (off, drawn) = dropdown::list(
-        frame,
-        area,
-        dropdown::List {
-            label: "history · ctrl+r",
-            note: &note,
-            rows: &rows,
-            cursor,
-            offset,
-            empty: "0 matches",
-        },
-    );
-
-    history.offset = off;
-    history.rows = drawn
-        .into_iter()
-        .filter_map(|(rect, row)| Some((rect, count.checked_sub(row + 1)?)))
-        .collect();
 }
 
 fn history_rows(history: &mut HistSearch) -> Vec<dropdown::Row> {

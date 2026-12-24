@@ -78,7 +78,24 @@ impl Picker {
 
     /// As `sync`; FOCUS false (the owner types in the prompt): the ask waits for shift+tab, so it gets 0 typed key.
     pub(crate) fn sync_with(&mut self, ask: Option<&Ask>, focus: bool) {
-        sync_picker(self, ask, focus);
+        let Some(ask) = ask else {
+            *self = Picker::default();
+            return;
+        };
+        if self.id == ask.id {
+            return;
+        }
+
+        let count = questions(ask).len().max(1);
+
+        *self = Picker {
+            id: ask.id.clone(),
+            focus,
+            picks: vec![BTreeSet::new(); count],
+            others: vec![String::new(); count],
+            answers: vec![None; count],
+            ..Default::default()
+        };
     }
 
     /// Answers so far: (question, answer) of the answered questions before the shown one.
@@ -103,12 +120,58 @@ impl Picker {
 
     /// The rows to draw.
     pub(crate) fn rows(&self, ask: &Ask) -> Vec<Row> {
-        picker_rows(self, ask)
+        let qs = questions(ask);
+        let row = |i: usize, label: String, desc: String, other: bool| Row {
+            label,
+            desc,
+            cursor: i == self.at,
+            picked: self.picks.get(self.question).is_some_and(|picks| picks.contains(&i)),
+            other,
+        };
+
+        if let Some((_, _, opts, _)) = qs.get(self.question) {
+            let mut rows: Vec<Row> = opts
+                .iter()
+                .enumerate()
+                .map(|(i, (label, desc))| row(i, label.clone(), desc.clone(), false))
+                .collect();
+
+            rows.push(row(
+                opts.len(),
+                self.others.get(self.question).cloned().unwrap_or_default(),
+                String::new(),
+                true,
+            ));
+            rows
+        } else {
+            choice_rows(ask, row)
+        }
     }
 
     /// The hint row under the choices.
     pub(crate) fn hint(&self, ask: &Ask) -> String {
-        picker_hint(self, ask)
+        if self.sent {
+            return "answer sent…".into();
+        }
+
+        if !self.focus && ask.tool == crate::engine::sequences::run::WAIT_TOOL {
+            return "shift+tab: answer · ctrl+enter: your message (the wait stays)".into();
+        }
+
+        if !self.focus {
+            return "shift+tab: answer the question".into();
+        }
+
+        let qs = questions(ask);
+        let mut hints: Vec<&str> = vec!["↑↓"];
+
+        if qs.is_empty() {
+            push_choice_hints(ask, &mut hints);
+        } else {
+            push_question_hints(ask, &qs, &mut hints, self);
+        }
+
+        hints.join(" · ")
     }
 
     /// With the focus, the ask takes every plain key but esc, page up / down and F-keys: 0 key edits the prompt.
@@ -348,84 +411,6 @@ fn push_question_hints(ask: &Ask, qs: &[Question], hints: &mut Vec<&str>, picker
     if qs.len() > 1 {
         hints.push("←→: questions");
     }
-}
-
-fn sync_picker(picker: &mut Picker, ask: Option<&Ask>, focus: bool) {
-    let Some(ask) = ask else {
-        *picker = Picker::default();
-        return;
-    };
-    if picker.id == ask.id {
-        return;
-    }
-
-    let count = questions(ask).len().max(1);
-
-    *picker = Picker {
-        id: ask.id.clone(),
-        focus,
-        picks: vec![BTreeSet::new(); count],
-        others: vec![String::new(); count],
-        answers: vec![None; count],
-        ..Default::default()
-    };
-}
-
-fn picker_rows(picker: &Picker, ask: &Ask) -> Vec<Row> {
-    let qs = questions(ask);
-    let row = |i: usize, label: String, desc: String, other: bool| Row {
-        label,
-        desc,
-        cursor: i == picker.at,
-        picked: picker
-            .picks
-            .get(picker.question)
-            .is_some_and(|picks| picks.contains(&i)),
-        other,
-    };
-
-    if let Some((_, _, opts, _)) = qs.get(picker.question) {
-        let mut rows: Vec<Row> = opts
-            .iter()
-            .enumerate()
-            .map(|(i, (label, desc))| row(i, label.clone(), desc.clone(), false))
-            .collect();
-
-        rows.push(row(
-            opts.len(),
-            picker.others.get(picker.question).cloned().unwrap_or_default(),
-            String::new(),
-            true,
-        ));
-        rows
-    } else {
-        choice_rows(ask, row)
-    }
-}
-
-fn picker_hint(picker: &Picker, ask: &Ask) -> String {
-    if picker.sent {
-        return "answer sent…".into();
-    }
-
-    if !picker.focus && ask.tool == crate::engine::sequences::run::WAIT_TOOL {
-        return "shift+tab: answer · ctrl+enter: your message (the wait stays)".into();
-    }
-
-    if !picker.focus {
-        return "shift+tab: answer the question".into();
-    }
-
-    let qs = questions(ask);
-    let mut hints: Vec<&str> = vec!["↑↓"];
-
-    if qs.is_empty() {
-        push_choice_hints(ask, &mut hints);
-    } else {
-        push_question_hints(ask, &qs, &mut hints, picker);
-    }
-
-    hints.join(" · ")
 }
 
 fn picker_key(picker: &mut Picker, ask: &Ask, key: KeyEvent) -> Act {

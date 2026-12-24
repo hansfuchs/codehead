@@ -1,4 +1,5 @@
 use super::super::*;
+use crate::screens::thread_view::sandbox_tests::screen;
 use ratatui::backend::TestBackend;
 
 /// The spaces of the tests: work (1 folder), personal (1 folder, holds claude@home).
@@ -50,22 +51,6 @@ fn view(name: &str, space: Option<&str>, off: bool) -> View {
 
 fn key(view: &mut View, code: KeyCode) {
     view.key(KeyEvent::new(code, KeyModifiers::NONE));
-}
-
-fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(150, 40)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..buf.area.height)
-        .map(|y| {
-            (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn toast(view: &View) -> String {

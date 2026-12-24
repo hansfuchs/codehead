@@ -1,4 +1,5 @@
 use super::*;
+use ratatui::crossterm::event::{MouseButton, MouseEventKind};
 use serde_json::json;
 
 pub(super) fn monitor(id: &str) -> Value {
@@ -245,7 +246,7 @@ fn monitor_bar_click_opens_details_and_escape_closes_without_navigation() {
 
     term.draw(|frame| panel.render(frame, area, 1)).unwrap();
 
-    assert!(!panel.popup.is_empty() && panel.popup.bottom() == 24);
+    assert!(!panel.popup.area.is_empty() && panel.popup.area.bottom() == 24);
 
     let buffer = term.backend().buffer();
     let text = buffer
@@ -258,7 +259,7 @@ fn monitor_bar_click_opens_details_and_escape_closes_without_navigation() {
     assert!(text.contains("tail -f smoke.log"));
     assert!(text.contains("d d: end"));
     assert!(panel.key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
-    assert!(!panel.open);
+    assert!(!panel.popup.open);
     assert_eq!(panel.rows(100, 20), 1);
 }
 
@@ -275,16 +276,10 @@ fn timeouts_count_as_numbers_or_text() {
 }
 
 fn drawn_box(panel: &mut Monitors, height: u16) -> String {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, height)).unwrap();
-
-    term.draw(|frame| panel.render(frame, Rect::new(0, 0, 100, height), 0))
-        .unwrap();
-
-    let buffer = term.backend().buffer();
-
-    (0..height)
-        .map(|y| (0..100).map(|x| buffer[(x, y)].symbol()).collect::<String>() + "\n")
-        .collect()
+    crate::ui::test_screen::drawn(100, height, |frame| {
+        panel.render(frame, Rect::new(0, 0, 100, height), 0);
+    })
+    .join("\n")
 }
 
 /// Ticks of the open box until its output pane read its file (a thread): 5 s at most.
@@ -330,7 +325,10 @@ fn the_open_box_shows_the_live_output_and_tab_shows_the_followed_file() {
 
     let mut panel = Monitors {
         watches,
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
 
@@ -374,7 +372,10 @@ fn a_long_method_is_cut_and_a_watch_without_output_says_so() {
 
     let mut panel = Monitors {
         watches: parse(&[row], 2000),
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let rows = panel.rows(100, 30);
@@ -390,7 +391,7 @@ fn a_long_method_is_cut_and_a_watch_without_output_says_so() {
         assert!(panel.key(KeyEvent::new(code, ratatui::crossterm::event::KeyModifiers::NONE)));
     }
 
-    assert!(panel.open && !panel.output.target);
+    assert!(panel.popup.open && !panel.output.target);
 }
 
 #[test]
@@ -398,7 +399,10 @@ fn a_watch_that_ends_while_selected_stays_until_the_box_closes() {
     let both = parse(&[monitor("watch1"), monitor("watch2")], 2000);
     let mut panel = Monitors {
         watches: both.clone(),
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         selected: 1,
         ..Default::default()
     };
@@ -418,7 +422,7 @@ fn a_watch_that_ends_while_selected_stays_until_the_box_closes() {
     assert!(panel.finished.is_empty());
 
     // a closed box keeps 0 ended watch
-    panel.open = false;
+    panel.popup.open = false;
     replace_watches(&mut panel, Vec::new());
 
     assert!(panel.watches.is_empty());
@@ -454,7 +458,10 @@ fn a_watch_with_empty_output_shows_its_target_until_tab() {
 
     let mut panel = Monitors {
         watches,
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
 
@@ -501,9 +508,12 @@ fn a_persistent_monitor_never_expires() {
 fn a_click_on_another_watch_disarms_d() {
     let mut panel = Monitors {
         watches: parse(&[monitor("watch1"), monitor("watch2")], 2000),
-        open: true,
+        popup: Popup {
+            open: true,
+            area: Rect::new(0, 0, 40, 10),
+            ..Default::default()
+        },
         armed: true,
-        popup: Rect::new(0, 0, 40, 10),
         ..Default::default()
     };
     let click = MouseEvent {

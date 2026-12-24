@@ -2,7 +2,7 @@ use super::checkout_state::CheckoutState;
 use super::*;
 use crate::domain::landed::Land;
 use crate::infra::fixture::sh;
-use ratatui::backend::TestBackend;
+use crate::screens::thread_view::access_tests::screen;
 
 /// Repo `platform`: main + 3 task branches (dirty, unpushed, landed), `feat-a` picked; repo `bonfire`: main only.
 fn platform_and_bonfire() -> CheckoutState {
@@ -89,22 +89,6 @@ fn three_branches(name: &str) -> (View, PathBuf) {
     view.panes.prompt_focus = false;
 
     (view, root)
-}
-
-fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(TestBackend::new(120, 30)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..buf.area.height)
-        .map(|y| {
-            (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn press(view: &mut View, code: KeyCode) {

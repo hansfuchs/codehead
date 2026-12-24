@@ -67,9 +67,7 @@ impl Bench {
         });
 
         let buf = screen.backend().buffer();
-        let rows: Vec<String> = (0..height)
-            .map(|y| (0..width).map(|x| buf[(x, y)].symbol()).collect())
-            .collect();
+        let rows: Vec<String> = crate::ui::test_screen::rows(buf);
 
         rows.join("\n")
     }

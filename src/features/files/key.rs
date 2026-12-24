@@ -139,13 +139,7 @@ fn list_key(view: &mut View, key: KeyEvent, armed: Option<std::time::Instant>, p
                 return Act::Toast(run());
             }
 
-            let (tx, rx) = crate::infra::bus::channel();
-
-            view.share_task.shared = Some(rx);
-
-            std::thread::spawn(move || {
-                let _ = tx.send(run());
-            });
+            view.share_task.shared = Some(crate::infra::bus::job(run));
 
             return Act::Toast("sharing…".into());
         }

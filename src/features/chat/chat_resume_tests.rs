@@ -38,7 +38,7 @@ fn says(text: &str) -> Kind {
     Kind::Text { text: text.into() }
 }
 
-fn thread_of(events: &[Event]) -> Thread {
+pub(crate) fn thread_of(events: &[Event]) -> Thread {
     let mut thread = Thread::default();
 
     for event in events {

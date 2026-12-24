@@ -4,11 +4,45 @@ use super::{HOME_CHOICES, HomeChoice, Line, Modifier, PRESETS, Span, Status, Sty
 
 impl Wizard {
     pub(super) fn draw_harness(&self, lines: &mut Vec<Line<'static>>) {
-        draw_harness_options(self, lines);
+        for (i, harness) in self.harness_rows().iter().enumerate() {
+            draw_harness_option(self, lines, i, harness);
+        }
     }
 
     pub(super) fn draw_home(&self, lines: &mut Vec<Line<'static>>) {
-        draw_home_options(self, lines);
+        for (i, (choice, name, what)) in HOME_CHOICES.iter().enumerate() {
+            draw_home_option(self, lines, i, *choice, name, what);
+        }
+
+        lines.push(Line::from(""));
+        let choice = HOME_CHOICES[self.home_state.home].0;
+
+        if choice == HomeChoice::Skip {
+            lines.push(Line::from(Span::styled(
+                "    agents + settings stay in ~/.config/codehead",
+                theme::muted(),
+            )));
+            return;
+        }
+
+        lines.push(Line::from(Span::styled("    codehead writes:", theme::muted())));
+
+        for (path, what) in [
+            ("codehead/agents/", "your crew"),
+            ("codehead/settings.toml", "every device"),
+            ("codehead/devices/", "1 file per device"),
+            ("notes/", "plans + reports of agents"),
+        ] {
+            lines.push(Line::from(vec![
+                Span::styled(format!("      {path:<24}"), theme::text()),
+                Span::styled(what, theme::muted()),
+            ]));
+        }
+
+        lines.push(Line::from(Span::styled(
+            "    commits + syncs by itself.",
+            theme::muted(),
+        )));
     }
 
     pub(super) fn draw_crew(&self, lines: &mut Vec<Line<'static>>) {
@@ -51,12 +85,6 @@ impl Wizard {
     }
 }
 
-fn draw_harness_options(wizard: &Wizard, lines: &mut Vec<Line<'static>>) {
-    for (i, harness) in wizard.harness_rows().iter().enumerate() {
-        draw_harness_option(wizard, lines, i, harness);
-    }
-}
-
 fn draw_harness_option(wizard: &Wizard, lines: &mut Vec<Line<'static>>, i: usize, harness: &harnesses::Harness) {
     let ok = wizard.harness_state.installed.contains(&harness.name);
     let cur = i == wizard.harness_state.hcursor;
@@ -84,42 +112,6 @@ fn draw_harness_option(wizard: &Wizard, lines: &mut Vec<Line<'static>>, i: usize
     let spans = vec![Span::raw(" "), mark, label, what];
 
     lines.push(if cur { focus_line(spans) } else { Line::from(spans) });
-}
-
-fn draw_home_options(wizard: &Wizard, lines: &mut Vec<Line<'static>>) {
-    for (i, (choice, name, what)) in HOME_CHOICES.iter().enumerate() {
-        draw_home_option(wizard, lines, i, *choice, name, what);
-    }
-
-    lines.push(Line::from(""));
-    let choice = HOME_CHOICES[wizard.home_state.home].0;
-
-    if choice == HomeChoice::Skip {
-        lines.push(Line::from(Span::styled(
-            "    agents + settings stay in ~/.config/codehead",
-            theme::muted(),
-        )));
-        return;
-    }
-
-    lines.push(Line::from(Span::styled("    codehead writes:", theme::muted())));
-
-    for (path, what) in [
-        ("codehead/agents/", "your crew"),
-        ("codehead/settings.toml", "every device"),
-        ("codehead/devices/", "1 file per device"),
-        ("notes/", "plans + reports of agents"),
-    ] {
-        lines.push(Line::from(vec![
-            Span::styled(format!("      {path:<24}"), theme::text()),
-            Span::styled(what, theme::muted()),
-        ]));
-    }
-
-    lines.push(Line::from(Span::styled(
-        "    commits + syncs by itself.",
-        theme::muted(),
-    )));
 }
 
 fn draw_home_option(

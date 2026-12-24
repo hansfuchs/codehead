@@ -1,5 +1,4 @@
 use super::*;
-use ratatui::backend::TestBackend;
 
 fn view(id: &str) -> View {
     let (tx, _rx) = crate::infra::bus::channel();
@@ -36,15 +35,7 @@ fn screen(view: &mut View) -> String {
 }
 
 fn screen_at(view: &mut View, width: u16) -> String {
-    let mut term = Terminal::new(TestBackend::new(width, 40)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..40)
-        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::drawn(width, 40, |frame| view.draw(frame)).join("\n")
 }
 
 #[test]
@@ -214,13 +205,7 @@ fn the_menu_has_the_agents_box_actions_per_agent() {
 
     view.open_menu();
 
-    let mut term = Terminal::new(TestBackend::new(110, 50)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-    let text: String = (0..50)
-        .map(|y| (0..110).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>() + "\n")
-        .collect();
+    let text: String = crate::ui::test_screen::drawn(110, 50, |frame| view.draw(frame)).join("\n");
 
     assert!(
         text.contains("@zed: sequence (no sequence)") && text.contains("@ada: remove"),

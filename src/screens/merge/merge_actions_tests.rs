@@ -58,13 +58,7 @@ fn live_merge_draws_a_real_pr() {
     term.draw(|frame| merge.draw(frame, frame.area(), true)).unwrap();
     let buf = term.backend().buffer().clone();
 
-    println!(
-        "{}",
-        (0..40)
-            .map(|y| (0..140).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
+    println!("{}", crate::ui::test_screen::rows(&buf).join("\n"));
 }
 
 #[test]

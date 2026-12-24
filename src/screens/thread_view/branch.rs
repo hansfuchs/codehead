@@ -51,10 +51,9 @@ impl View {
 
     /// The `>branch` copy is done: true → the view opens it (EXIT).
     pub(super) fn fork_due(&mut self) -> bool {
-        let Some(rx) = &self.forking else { return false };
-        let Ok(result) = rx.try_recv() else { return false };
-
-        self.forking = None;
+        let Some(result) = crate::infra::bus::taken(&mut self.forking) else {
+            return false;
+        };
 
         match result {
             Ok(thread) => {

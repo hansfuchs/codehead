@@ -22,7 +22,26 @@ impl View {
 
     /// Level of each file (by index): the agent's (an older rank too), else path rules.
     pub(super) fn levels(&self) -> Vec<crate::domain::changes::rank::Level> {
-        levels_view(self)
+        let by: HashMap<&str, crate::domain::changes::rank::Level> = self
+            .classifier
+            .rank
+            .iter()
+            .flat_map(|rank| &rank.groups)
+            .flat_map(|group| &group.files)
+            .filter_map(|file| {
+                crate::domain::changes::rank::Level::parse(&file.level).map(|level| (file.path.as_str(), level))
+            })
+            .collect();
+
+        self.changes
+            .files
+            .iter()
+            .map(|file| {
+                by.get(file.path.as_str())
+                    .copied()
+                    .unwrap_or_else(|| crate::domain::changes::rank::guess(file))
+            })
+            .collect()
     }
 
     /// The cursor's file and its row in that file's rows (0: the head).
@@ -119,14 +138,12 @@ fn apply_rank_view(view: &mut View, force: bool) {
         && !view.changes.files.is_empty()
         && let Some(by) = view.classifier.classifier.clone()
     {
-        let (tx, rx) = crate::infra::bus::channel();
         let (id, dir, files) = (view.id.clone(), view.dir.clone(), view.changes.files.clone());
 
-        std::thread::spawn(move || {
-            let _ = tx.send(crate::domain::changes::rank::run(&id, &dir, &files, &by));
-        });
+        view.classifier.ranking = Some(crate::infra::bus::job(move || {
+            crate::domain::changes::rank::run(&id, &dir, &files, &by)
+        }));
 
-        view.classifier.ranking = Some(rx);
         view.classifier.rank_error = None;
     }
 
@@ -156,36 +173,10 @@ fn apply_rank_view(view: &mut View, force: bool) {
     view.layout.built = None;
 }
 
-fn levels_view(view: &View) -> Vec<crate::domain::changes::rank::Level> {
-    let by: HashMap<&str, crate::domain::changes::rank::Level> = view
-        .classifier
-        .rank
-        .iter()
-        .flat_map(|rank| &rank.groups)
-        .flat_map(|group| &group.files)
-        .filter_map(|file| {
-            crate::domain::changes::rank::Level::parse(&file.level).map(|level| (file.path.as_str(), level))
-        })
-        .collect();
-
-    view.changes
-        .files
-        .iter()
-        .map(|file| {
-            by.get(file.path.as_str())
-                .copied()
-                .unwrap_or_else(|| crate::domain::changes::rank::guess(file))
-        })
-        .collect()
-}
-
 fn poll_rank_view(view: &mut View) -> bool {
-    let Some(rx) = &view.classifier.ranking else {
+    let Some(read) = crate::infra::bus::taken(&mut view.classifier.ranking) else {
         return false;
     };
-    let Ok(read) = rx.try_recv() else { return false };
-
-    view.classifier.ranking = None;
 
     match read {
         Ok(rank) => {

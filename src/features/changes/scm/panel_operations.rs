@@ -3,7 +3,20 @@ use super::{Act, KeyCode, KeyEvent, KeyModifiers, Op, Outcome, PRow, View, patch
 impl View {
     /// The review's cursor on file I's head (the filter clears when it hides the file).
     pub(in crate::features::changes) fn jump_file(&mut self, i: usize) {
-        jump_file_view(self, i);
+        // a commit in the review's place: the changes come back
+        self.peek = None;
+
+        if !self.layout.rows.iter().any(|row| row.head && row.file == i) && !self.filter_state.filter.is_empty() {
+            self.filter_state.filter.clear();
+            self.layout.built = None;
+        }
+
+        self.rebuild_here();
+
+        if let Some(head) = self.layout.rows.iter().position(|row| row.head && row.file == i) {
+            self.at = head;
+            self.top = head.saturating_sub(1);
+        }
     }
 
     /// The review's cursor on comment CI (its box opens).
@@ -50,7 +63,32 @@ impl View {
 
     /// p: whole files into the stash.
     pub(super) fn panel_stash(&mut self) -> Act {
-        panel_stash_view(self)
+        let paths = targets(self);
+        if paths.is_empty() {
+            return Act::Toast("0 files · space: pick files".into());
+        }
+
+        let items = paths
+            .into_iter()
+            .map(|path| {
+                (
+                    path,
+                    String::new(),
+                    patch::Pick {
+                        all: true,
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect();
+
+        let (started, act) = self.stash_op(items);
+
+        if started {
+            self.scm.picked.clear();
+        }
+
+        act
     }
 
     /// Restore stash entry ID: its agent gets the patch.
@@ -151,15 +189,15 @@ fn draft(view: &mut View) -> Act {
         return Act::Toast("0 staged files: 0 draft".into());
     }
 
-    let (tx, rx) = crate::infra::bus::channel();
     let (dir, id) = (view.dir.clone(), view.id.clone());
 
-    std::thread::spawn(move || {
+    let drafted = crate::infra::bus::job(move || {
         let why = crate::domain::ship::intent(&id, crate::domain::ship::last_commit_ms(&dir));
-        let _ = tx.send(crate::features::changes::draft_message(&id, &dir, &why));
+
+        crate::features::changes::draft_message(&id, &dir, &why)
     });
 
-    view.scm.drafting = Some((view.scm.msg.text(), rx));
+    view.scm.drafting = Some((view.scm.msg.text(), drafted));
 
     Act::Toast("drafting the commit message…".into())
 }
@@ -171,23 +209,6 @@ fn leave_message(at: usize, view: &mut View) {
     view.scm.at = at.min(view.scm.rows.len().saturating_sub(1));
 }
 
-fn jump_file_view(view: &mut View, i: usize) {
-    // a commit in the review's place: the changes come back
-    view.peek = None;
-
-    if !view.layout.rows.iter().any(|row| row.head && row.file == i) && !view.filter_state.filter.is_empty() {
-        view.filter_state.filter.clear();
-        view.layout.built = None;
-    }
-
-    view.rebuild_here();
-
-    if let Some(head) = view.layout.rows.iter().position(|row| row.head && row.file == i) {
-        view.at = head;
-        view.top = head.saturating_sub(1);
-    }
-}
-
 /// ENTRY is on its way back: the ask for its agent, the agent.
 fn mark_restoring(entry: &mut crate::features::changes::stash::Entry) -> (String, String) {
     entry.restoring = true;
@@ -196,35 +217,6 @@ fn mark_restoring(entry: &mut crate::features::changes::stash::Entry) -> (String
         crate::features::changes::stash::restore_ask(entry),
         entry.agent.clone().unwrap_or_else(|| "the lead".into()),
     )
-}
-
-fn panel_stash_view(view: &mut View) -> Act {
-    let paths = targets(view);
-    if paths.is_empty() {
-        return Act::Toast("0 files · space: pick files".into());
-    }
-
-    let items = paths
-        .into_iter()
-        .map(|path| {
-            (
-                path,
-                String::new(),
-                patch::Pick {
-                    all: true,
-                    ..Default::default()
-                },
-            )
-        })
-        .collect();
-
-    let (started, act) = view.stash_op(items);
-
-    if started {
-        view.scm.picked.clear();
-    }
-
-    act
 }
 
 fn msg_key_view(view: &mut View, key: KeyEvent) -> Act {

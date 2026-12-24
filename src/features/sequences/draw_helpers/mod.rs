@@ -24,11 +24,104 @@ impl SequencesTab {
     }
 
     pub(super) fn draw_sequence(&mut self, frame: &mut Frame, area: Rect, active: bool) {
-        draw_sequence_sequences_tab(self, frame, area, active);
+        let Some(sequence) = self.sequence.clone() else {
+            frame.render_widget(
+                Paragraph::new(Line::styled("n: a new sequence", theme::muted())),
+                Rect { height: 1, ..area },
+            );
+            return;
+        };
+
+        let nodes = sequences::resolve(&sequence, &self.lib);
+
+        let area = draw_sequence_header(frame, area, &sequence, nodes.len());
+
+        let editor_h = if self.editor.is_some() {
+            (area.height / 2).max(10).min(area.height.saturating_sub(6))
+        } else {
+            0
+        };
+
+        let errs = sequence_errors(&nodes);
+
+        let (error_rows, foot_style) = foot_rows(&nodes, &errs, self.node, usize::from(area.width));
+        let errors_h = error_rows.len() as u16;
+
+        // a wide screen: the canvas left, the inspector of the card under the cursor right
+        let (rail_w, detail) = split_rail(area, editor_h);
+        let rail = Rect {
+            y: area.y + 3,
+            width: rail_w,
+            height: area
+                .height
+                .saturating_sub(3 + editor_h + errors_h + u16::from(editor_h > 0)),
+            ..area
+        };
+
+        if let (Some(detail), Some(node)) = (detail, nodes.get(self.node)) {
+            draw_node_details(frame, detail, node, &nodes);
+        }
+
+        draw_canvas(self, frame, rail, (&nodes, &errs), active);
+
+        if let Some(target) = self.target {
+            draw_target_hint(frame, area, target, &nodes);
+        }
+
+        let y = draw_sequence_errors(frame, area, rail.bottom(), (error_rows, foot_style));
+
+        if editor_h > 0 {
+            let editor_area = Rect {
+                y: y + 1,
+                height: editor_h,
+                ..area
+            };
+
+            self.draw_editor(frame, editor_area, active);
+        }
     }
 
     pub(super) fn draw_step(&mut self, frame: &mut Frame, area: Rect, active: bool) {
-        draw_step_sequences_tab(self, frame, area, active);
+        if self.editor.is_some() {
+            self.draw_editor(frame, area, active);
+            return;
+        }
+
+        let Some(step) = self.cur_step().cloned() else {
+            frame.render_widget(
+                Paragraph::new(Line::styled("n: a new step", theme::muted())),
+                Rect { height: 1, ..area },
+            );
+            return;
+        };
+
+        let users: Vec<String> = self
+            .lib
+            .users_of(&step.name)
+            .iter()
+            .map(|sequence| sequence.name.clone())
+            .collect();
+        let lines = vec![
+            Line::from(vec![
+                Span::styled(step.name.clone(), theme::bold()),
+                Span::styled(
+                    format!(
+                        " · {}{}",
+                        if step.edited {
+                            "edited built-in"
+                        } else {
+                            step.layer.label()
+                        },
+                        if step.gate { " · gate" } else { "" }
+                    ),
+                    theme::muted(),
+                ),
+            ]),
+            Line::styled(step.description.clone(), theme::muted()),
+            Line::raw(""),
+        ];
+
+        draw_step_details(frame, area, &step, &users, lines);
     }
 }
 
@@ -127,79 +220,9 @@ fn draw_list_row(
     tab.hit_regions.rows.push((area, row));
 }
 
-struct EditorLayout<'frame, 'buffer, 'rects, 'y, 'cur> {
-    frame: &'frame mut Frame<'buffer>,
-    active: bool,
-    focus: Focus,
-    field_rects: &'rects mut Vec<(Rect, usize)>,
-    field: usize,
-    inner: Rect,
-    y: &'y mut u16,
-    multi_h: u16,
-    cur_rect: &'cur mut Rect,
-}
-
 mod editor_draw;
 mod inspector;
 use inspector::draw_node_details;
-
-fn draw_sequence_sequences_tab(state: &mut SequencesTab, frame: &mut Frame, area: Rect, active: bool) {
-    let Some(sequence) = state.sequence.clone() else {
-        frame.render_widget(
-            Paragraph::new(Line::styled("n: a new sequence", theme::muted())),
-            Rect { height: 1, ..area },
-        );
-        return;
-    };
-
-    let nodes = sequences::resolve(&sequence, &state.lib);
-
-    let area = draw_sequence_header(frame, area, &sequence, nodes.len());
-
-    let editor_h = if state.editor.is_some() {
-        (area.height / 2).max(10).min(area.height.saturating_sub(6))
-    } else {
-        0
-    };
-
-    let errs = sequence_errors(&nodes);
-
-    let (error_rows, foot_style) = foot_rows(&nodes, &errs, state.node, usize::from(area.width));
-    let errors_h = error_rows.len() as u16;
-
-    // a wide screen: the canvas left, the inspector of the card under the cursor right
-    let (rail_w, detail) = split_rail(area, editor_h);
-    let rail = Rect {
-        y: area.y + 3,
-        width: rail_w,
-        height: area
-            .height
-            .saturating_sub(3 + editor_h + errors_h + u16::from(editor_h > 0)),
-        ..area
-    };
-
-    if let (Some(detail), Some(node)) = (detail, nodes.get(state.node)) {
-        draw_node_details(frame, detail, node, &nodes);
-    }
-
-    draw_canvas(state, frame, rail, (&nodes, &errs), active);
-
-    if let Some(target) = state.target {
-        draw_target_hint(frame, area, target, &nodes);
-    }
-
-    let y = draw_sequence_errors(frame, area, rail.bottom(), (error_rows, foot_style));
-
-    if editor_h > 0 {
-        let editor_area = Rect {
-            y: y + 1,
-            height: editor_h,
-            ..area
-        };
-
-        state.draw_editor(frame, editor_area, active);
-    }
-}
 
 /// The cards of NODES in RAIL, the cursor kept in view, ERRS in red.
 fn draw_canvas(
@@ -254,49 +277,6 @@ fn split_rail(area: Rect, editor_h: u16) -> (u16, Option<Rect>) {
     };
 
     (rail_w, Some(detail))
-}
-
-fn draw_step_sequences_tab(state: &mut SequencesTab, frame: &mut Frame, area: Rect, active: bool) {
-    if state.editor.is_some() {
-        state.draw_editor(frame, area, active);
-        return;
-    }
-
-    let Some(step) = state.cur_step().cloned() else {
-        frame.render_widget(
-            Paragraph::new(Line::styled("n: a new step", theme::muted())),
-            Rect { height: 1, ..area },
-        );
-        return;
-    };
-
-    let users: Vec<String> = state
-        .lib
-        .users_of(&step.name)
-        .iter()
-        .map(|sequence| sequence.name.clone())
-        .collect();
-    let lines = vec![
-        Line::from(vec![
-            Span::styled(step.name.clone(), theme::bold()),
-            Span::styled(
-                format!(
-                    " · {}{}",
-                    if step.edited {
-                        "edited built-in"
-                    } else {
-                        step.layer.label()
-                    },
-                    if step.gate { " · gate" } else { "" }
-                ),
-                theme::muted(),
-            ),
-        ]),
-        Line::styled(step.description.clone(), theme::muted()),
-        Line::raw(""),
-    ];
-
-    draw_step_details(frame, area, &step, &users, lines);
 }
 
 /// The sequence's name row and description; returns AREA moved down by the description's 2nd row, if any.

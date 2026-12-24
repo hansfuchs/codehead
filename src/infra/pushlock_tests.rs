@@ -31,7 +31,7 @@ fn one_holder_at_a_time_a_dead_one_frees_the_lock() {
 
     drop(guard);
 
-    assert!(freed(&dir));
+    assert!(held_in(&dir).is_none());
 
     // a holder that crashed: its text stays, its flock went with its process
     std::fs::write(dir.join(FILE), r#"{"pid": 1, "by": "ADA", "at": 0}"#).unwrap();
@@ -53,19 +53,6 @@ fn one_holder_at_a_time_a_dead_one_frees_the_lock() {
     }
 
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// The lock is free within 1 s: a child forked by another test holds a copy of its descriptor until its exec.
-fn freed(dir: &std::path::Path) -> bool {
-    (0..100).any(|_| {
-        let free = held_in(dir).is_none();
-
-        if !free {
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-
-        free
-    })
 }
 
 /// A git that prints its exec path: the git in that dir runs (0 xcrun trampoline); a git without one: itself.
@@ -93,4 +80,17 @@ fn the_git_binary_is_the_one_in_its_exec_path() {
     assert_eq!(plain, dir.join("plain"));
 
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_push_that_ended_is_free_though_a_forked_process_still_has_the_file() {
+    let dir = crate::infra::fixture::temp_dir("pushlock-copy");
+    let guard = acquire_in(&dir, "GIGAS", std::process::id()).unwrap();
+    let copy = guard.0.as_ref().unwrap().try_clone().unwrap();
+
+    drop(guard);
+
+    assert_eq!(held_in(&dir), None);
+
+    drop(copy);
 }

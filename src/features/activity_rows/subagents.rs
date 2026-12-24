@@ -4,12 +4,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
-use ratatui::layout::{Position, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent};
+use ratatui::layout::Rect;
+use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Clear, Paragraph};
 
+use super::popup::{Hit, Popup};
 use crate::domain::chat::Sub;
 use crate::ui::theme;
 
@@ -35,13 +35,10 @@ struct TranscriptReads {
 
 #[derive(Default)]
 pub(crate) struct Subagents {
-    open: bool,
+    popup: Popup,
     /// The selected subagent (its id).
     selected: Option<String>,
     scroll: usize,
-    bar: Rect,
-    popup: Rect,
-    hover: bool,
     reader: TranscriptReads,
     /// Box rows of the last draw: (row in the box text, subagent id).
     rows: Vec<(usize, String)>,
@@ -116,7 +113,14 @@ impl Subagents {
     }
 
     pub(crate) fn mouse(&mut self, event: MouseEvent) -> bool {
-        mouse_subagents(self, event)
+        match self.popup.mouse(event) {
+            Hit::Miss => return false,
+            Hit::Row | Hit::Inside => {}
+            Hit::Scroll(rows) => self.scroll = self.scroll.saturating_add_signed(rows),
+            Hit::Click => select_clicked_subagent(event, self),
+        }
+
+        true
     }
 
     /// The box text at WIDTH: per master a heading and its subagents, a blank row between masters. Fills `rows`.
@@ -130,7 +134,7 @@ impl Subagents {
             return 0;
         }
 
-        if !self.open {
+        if !self.popup.open {
             return 1;
         }
 
@@ -139,7 +143,34 @@ impl Subagents {
 
     /// AREA (`rows`): the open box on top, the subagents row at the bottom.
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, tick: usize, subs: &[Sub]) {
-        render_subagents(self, frame, area, tick, subs);
+        self.popup.clear();
+
+        if !Self::active(subs) || area.is_empty() {
+            return;
+        }
+
+        let list = order(subs);
+        let what = list
+            .iter()
+            .filter(|(_, depth)| *depth == 0)
+            .map(|(sub, _)| format!("{}: {}", sub.master, sub.description))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let text = format!("subagents ({}) · {what}", list.len());
+        let Some(popup_area) = self.popup.draw_row(frame, area, tick, &text) else {
+            return;
+        };
+
+        let hint = if self.armed.is_some() {
+            " d again: stop the subagent · another key: no "
+        } else {
+            " ↑↓: select · d d: stop · esc: close "
+        };
+
+        let inner = super::popup::draw_frame(frame, popup_area, " subagents ", hint);
+        let lines = self.lines(subs, inner.width.max(1) as usize);
+
+        super::popup::draw_lines(frame, inner, lines, &mut self.scroll, theme::text());
     }
 }
 
@@ -158,7 +189,7 @@ mod tests;
 mod key_tests;
 
 fn select_clicked_subagent(event: MouseEvent, subagents: &mut Subagents) {
-    let row = usize::from(event.row.saturating_sub(subagents.popup.y + 1)) + subagents.scroll;
+    let row = usize::from(event.row.saturating_sub(subagents.popup.area.y + 1)) + subagents.scroll;
 
     if let Some((_, id)) = subagents.rows.iter().rev().find(|(start, _)| *start <= row) {
         subagents.selected = Some(id.clone());
@@ -183,32 +214,24 @@ fn tick_subagents(subagents: &mut Subagents, subs: &[Sub]) -> bool {
 
     if !files.is_empty() && subagents.reader.due && subagents.reader.read.is_none() && !cfg!(test) {
         subagents.reader.due = false;
-        let (tx, rx) = crate::infra::bus::channel();
 
-        std::thread::spawn(move || {
-            let _ = tx.send(
-                files
-                    .into_iter()
-                    .filter_map(|(id, transcript)| Some((id, crate::engine::subagents::activity_of(&transcript)?)))
-                    .collect(),
-            );
-
-            crate::infra::bus::wake();
-        });
-
-        subagents.reader.read = Some(rx);
+        subagents.reader.read = Some(crate::infra::bus::job(move || {
+            files
+                .into_iter()
+                .filter_map(|(id, transcript)| Some((id, crate::engine::subagents::activity_of(&transcript)?)))
+                .collect()
+        }));
     }
 
     let mut changed = false;
 
-    if let Some(now) = subagents.reader.read.as_ref().and_then(|read| read.try_recv().ok()) {
-        subagents.reader.read = None;
+    if let Some(now) = crate::infra::bus::taken(&mut subagents.reader.read) {
         changed = now != subagents.reader.now;
         subagents.reader.now = now;
     }
 
-    if !Subagents::active(subs) && subagents.open {
-        subagents.open = false;
+    if !Subagents::active(subs) && subagents.popup.open {
+        subagents.popup.open = false;
         changed = true;
     }
 
@@ -252,12 +275,17 @@ fn reveal_selected(subagents: &mut Subagents) {
 
     if let Some(&(row, _)) = found {
         // with the master's heading above it and its activity below
-        super::popup::reveal(&mut subagents.scroll, subagents.popup, row.saturating_sub(1), row + 2);
+        super::popup::reveal(
+            &mut subagents.scroll,
+            subagents.popup.area,
+            row.saturating_sub(1),
+            row + 2,
+        );
     }
 }
 
 fn key_subagents(subagents: &mut Subagents, key: KeyEvent, subs: &[Sub]) -> Option<Act> {
-    if !subagents.open {
+    if !subagents.popup.open {
         return None;
     }
 
@@ -270,7 +298,7 @@ fn key_subagents(subagents: &mut Subagents, key: KeyEvent, subs: &[Sub]) -> Opti
     let armed = subagents.armed.take();
 
     match key.code {
-        KeyCode::Esc => subagents.open = false,
+        KeyCode::Esc => subagents.popup.open = false,
         KeyCode::Up => {
             subagents.selected = list.get(at.saturating_sub(1)).map(|(sub, _)| sub.id.clone());
             reveal_selected(subagents);
@@ -290,41 +318,12 @@ fn key_subagents(subagents: &mut Subagents, key: KeyEvent, subs: &[Sub]) -> Opti
         KeyCode::Char('d') if key.modifiers.is_empty() => subagents.armed = current,
         // another key: the box closes, the key goes on (0 swallowed key)
         _ => {
-            subagents.open = false;
+            subagents.popup.open = false;
             return None;
         }
     }
 
     Some(Act::None)
-}
-
-fn mouse_subagents(subagents: &mut Subagents, event: MouseEvent) -> bool {
-    let at = Position {
-        x: event.column,
-        y: event.row,
-    };
-
-    subagents.hover = subagents.bar.contains(at);
-
-    if matches!(event.kind, MouseEventKind::Down(MouseButton::Left)) && subagents.bar.contains(at) {
-        subagents.open = !subagents.open;
-        return true;
-    }
-
-    if subagents.open && subagents.popup.contains(at) {
-        match event.kind {
-            MouseEventKind::ScrollDown => subagents.scroll += 1,
-            MouseEventKind::ScrollUp => subagents.scroll = subagents.scroll.saturating_sub(1),
-            MouseEventKind::Down(MouseButton::Left) => {
-                self::select_clicked_subagent(event, subagents);
-            }
-            _ => {}
-        }
-
-        return true;
-    }
-
-    false
 }
 
 fn lines_subagents(subagents: &mut Subagents, subs: &[Sub], width: usize) -> Vec<Line<'static>> {
@@ -397,78 +396,6 @@ fn append_group_gap(out: &mut Vec<Line<'static>>, master: Option<&str>) {
     if master.is_some() {
         out.push(Line::raw(""));
     }
-}
-
-fn render_subagents(subagents: &mut Subagents, frame: &mut Frame, area: Rect, tick: usize, subs: &[Sub]) {
-    subagents.bar = Rect::default();
-    subagents.popup = Rect::default();
-
-    if !Subagents::active(subs) || area.is_empty() {
-        return;
-    }
-
-    let list = order(subs);
-    let anchor = Rect {
-        y: area.bottom() - 1,
-        height: 1,
-        ..area
-    };
-
-    subagents.bar = anchor;
-    frame.render_widget(Clear, anchor);
-    let wave = ["◐", "◓", "◑", "◒"][tick % 4];
-
-    let style = if subagents.hover {
-        theme::accent().bg(theme::pal().surface1)
-    } else {
-        theme::accent()
-    };
-
-    let what = list
-        .iter()
-        .filter(|(_, depth)| *depth == 0)
-        .map(|(sub, _)| format!("{}: {}", sub.master, sub.description))
-        .collect::<Vec<_>>()
-        .join(" · ");
-
-    let hint = if subagents.open {
-        "click: close"
-    } else {
-        "click: details"
-    };
-
-    frame.render_widget(
-        Paragraph::new(format!("{wave} subagents ({}) · {what} · {hint}", list.len())).style(style),
-        anchor,
-    );
-
-    if !subagents.open || area.height < 4 {
-        return;
-    }
-
-    let popup_area = Rect {
-        height: area.height - 1,
-        ..area
-    };
-
-    subagents.popup = popup_area;
-
-    let hint = if subagents.armed.is_some() {
-        " d again: stop the subagent · another key: no "
-    } else {
-        " ↑↓: select · d d: stop · esc: close "
-    };
-
-    let inner = super::popup::draw_frame(frame, popup_area, " subagents ", hint);
-    let lines = subagents.lines(subs, inner.width.max(1) as usize);
-
-    super::popup::draw_lines(
-        frame,
-        inner,
-        lines,
-        &mut subagents.scroll,
-        Style::default().fg(theme::pal().text),
-    );
 }
 
 fn append_subtree<'a>(

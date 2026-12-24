@@ -332,9 +332,7 @@ fn f_filters_by_name_and_content_with_marks_esc_clears_enter_jumps() {
 
     terminal.draw(|frame| view.draw(frame, frame.area())).unwrap();
     let buf = terminal.backend().buffer().clone();
-    let rows: Vec<String> = (0..30)
-        .map(|y| (0..100).map(|x| buf[(x, y)].symbol().to_string()).collect())
-        .collect();
+    let rows: Vec<String> = crate::ui::test_screen::rows(&buf);
     let y = row_of(&rows, "tests/a_test.rs");
     let x0 = rows[y]
         .find("tests/")

@@ -1,4 +1,5 @@
 use super::*;
+use crate::screens::start_screen::start_screen_tests::code_form::press;
 
 fn alt_t(app: &mut App) {
     key(app, KeyCode::Char('t'), KeyModifiers::ALT);
@@ -163,15 +164,6 @@ fn a_click_on_a_row_of_the_claude_view_picks_that_row() {
 
         assert_eq!(app.thread_list.tcursor, [1, 0, 2][i], "{text}");
     }
-}
-
-fn press(app: &mut App, column: u16, row: u16) {
-    app.mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column,
-        row,
-        modifiers: KeyModifiers::NONE,
-    });
 }
 
 /// A click in the threads filter: its keys and its cursor; a click on a card gives them back.

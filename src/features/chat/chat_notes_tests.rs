@@ -1,14 +1,5 @@
 use super::*;
-
-fn thread_of(events: &[Event]) -> Thread {
-    let mut thread = Thread::default();
-
-    for event in events {
-        thread.push(event);
-    }
-
-    thread
-}
+use crate::features::chat::resume_tests::thread_of;
 
 /// THREAD drawn in LOOK at WIDTH on top of PREVIOUS, as a redraw after a resize does.
 fn redrawn(thread: &Thread, (look, width): (Look, u16), previous: Drawn) -> Drawn {

@@ -205,12 +205,8 @@ pub(crate) fn write_codex_config(home: &Path, own: &Path, spaces: &[Space], spac
         return;
     };
 
-    let temp = home.join(format!("config.toml.{}", std::process::id()));
-
-    // a rename replaces a link in TARGET's place, never writes through it into OWN's file
-    if std::fs::write(&temp, config).is_err() || std::fs::rename(&temp, &target).is_err() {
-        let _ = std::fs::remove_file(&temp);
-    }
+    // its rename replaces a link in TARGET's place, never writes through it into OWN's file
+    let _ = crate::engine::write_quick(&target, config.as_bytes());
 }
 
 #[cfg(test)]

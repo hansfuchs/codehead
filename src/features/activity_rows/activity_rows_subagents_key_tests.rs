@@ -5,7 +5,10 @@ use ratatui::crossterm::event::KeyModifiers;
 #[test]
 fn another_key_closes_the_box_and_goes_on_d_asks_first() {
     let mut subagents = Subagents {
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
 
@@ -15,9 +18,9 @@ fn another_key_closes_the_box_and_goes_on_d_asks_first() {
             .is_none(),
         "x: not the box's"
     );
-    assert!(!subagents.open);
+    assert!(!subagents.popup.open);
 
-    subagents.open = true;
+    subagents.popup.open = true;
 
     assert!(matches!(
         subagents.key(
@@ -26,13 +29,16 @@ fn another_key_closes_the_box_and_goes_on_d_asks_first() {
         ),
         Some(Act::None)
     ));
-    assert!(subagents.armed.is_some() && subagents.open);
+    assert!(subagents.armed.is_some() && subagents.popup.open);
 }
 
 #[test]
 fn a_2nd_d_stops_only_the_subagent_of_the_1st() {
     let mut subagents = Subagents {
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let press = KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE);
@@ -51,7 +57,10 @@ fn a_2nd_d_stops_only_the_subagent_of_the_1st() {
 fn the_selected_subagent_scrolls_into_view() {
     let subs: Vec<Sub> = (0..12).map(|i| sub(&format!("s{i:02}"), "ada", None)).collect();
     let mut subagents = Subagents {
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 9)).unwrap();

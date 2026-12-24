@@ -21,19 +21,7 @@ pub(super) fn card(id: &str, edit: impl FnOnce(&mut Card)) -> Card {
 }
 
 pub(super) fn screen(list: &mut ThreadList, width: u16, height: u16) -> String {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
-
-    terminal.draw(|frame| list.draw(frame, frame.area(), 0)).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..height)
-        .map(|y| {
-            (0..width)
-                .map(|x| buffer[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::drawn(width, height, |frame| list.draw(frame, frame.area(), 0)).join("\n")
 }
 
 /// Sections: open, stale (0 code, idle 3 days: a question too), shipped; archived threads only in their view.

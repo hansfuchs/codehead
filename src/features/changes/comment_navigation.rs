@@ -13,7 +13,22 @@ impl View {
 
     /// The wanted comment, its file read: unfolded, the cursor on it.
     pub(super) fn show_wanted(&mut self) {
-        show_wanted_view(self);
+        let Some(id) = self.comment_state.want_comment.clone() else {
+            return;
+        };
+        let Some(ci) = self.comment_state.comments.iter().position(|comment| comment.id == id) else {
+            return;
+        };
+        if self
+            .comment_path(ci)
+            .is_none_or(|path| !self.changes.files.iter().any(|file| file.path == path))
+        {
+            return;
+        }
+
+        self.comment_state.want_comment = None;
+        self.unfold_comment(&id);
+        self.jump_comment(ci);
     }
 
     /// Unfolded comments with unseen agent replies on screen 1 s: seen (their notification goes).
@@ -104,7 +119,26 @@ impl View {
 
     /// Comment CI open → resolved by the owner, resolved → open.
     pub(super) fn toggle_resolved(&mut self, ci: usize) -> Act {
-        toggle_resolved_view(self, ci)
+        let Some(comment) = self.comment_state.comments.get_mut(ci) else {
+            return Act::None;
+        };
+
+        let open = comment.open();
+
+        comment.state = if open { CState::Resolved } else { CState::Open };
+        comment.resolved_by.clear();
+        comment.note.clear();
+
+        if !open {
+            comment.sent = false;
+        }
+
+        let id = comment.id.clone();
+
+        self.save_comments();
+        self.rebuild_here();
+
+        Act::Toast(format!("{id} {}", if open { "resolved" } else { "open again" }))
     }
 
     /// Adds a comment TEXT on SPOTS (1 per file); the selection it was on clears.
@@ -112,25 +146,6 @@ impl View {
     pub(crate) fn add_comment(&mut self, spots: &[Spot], text: &str) {
         self.add_comment_at(spots, text, crate::domain::changes::rank::Level::default());
     }
-}
-
-fn show_wanted_view(view: &mut View) {
-    let Some(id) = view.comment_state.want_comment.clone() else {
-        return;
-    };
-    let Some(ci) = view.comment_state.comments.iter().position(|comment| comment.id == id) else {
-        return;
-    };
-    if view
-        .comment_path(ci)
-        .is_none_or(|path| !view.changes.files.iter().any(|file| file.path == path))
-    {
-        return;
-    }
-
-    view.comment_state.want_comment = None;
-    view.unfold_comment(&id);
-    view.jump_comment(ci);
 }
 
 fn see_replies_view(view: &mut View) {
@@ -160,27 +175,4 @@ fn see_replies_view(view: &mut View) {
         view.comment_state.seen_at.remove(&id);
         view.write_through(|thread_id| threads::mark_seen(thread_id, &id));
     }
-}
-
-fn toggle_resolved_view(view: &mut View, ci: usize) -> Act {
-    let Some(comment) = view.comment_state.comments.get_mut(ci) else {
-        return Act::None;
-    };
-
-    let open = comment.open();
-
-    comment.state = if open { CState::Resolved } else { CState::Open };
-    comment.resolved_by.clear();
-    comment.note.clear();
-
-    if !open {
-        comment.sent = false;
-    }
-
-    let id = comment.id.clone();
-
-    view.save_comments();
-    view.rebuild_here();
-
-    Act::Toast(format!("{id} {}", if open { "resolved" } else { "open again" }))
 }

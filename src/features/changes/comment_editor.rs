@@ -6,7 +6,30 @@ use super::{
 impl View {
     /// `add_comment` with severity LEVEL.
     pub(super) fn add_comment_at(&mut self, spots: &[Spot], text: &str, level: crate::domain::changes::rank::Level) {
-        add_comment_at_view(self, spots, text, level);
+        let text = text.trim();
+        if text.is_empty() {
+            return;
+        }
+
+        for spot in spots {
+            let quote = self.quote(spot);
+            let root = self.dir.to_string_lossy().into_owned();
+
+            self.comment_state.comments.push(Comment {
+                path: spot.path.clone(),
+                line: spot.line,
+                text: text.to_string(),
+                lines: spot.lines.clone(),
+                quote,
+                level,
+                root,
+                ..Default::default()
+            });
+        }
+
+        self.save_comments();
+        self.selection_state.sel.clear();
+        self.rebuild_here();
     }
 
     /// The diff lines of SPOT (`+ let b = 3;`): the selected lines of its file, else its line.
@@ -21,12 +44,29 @@ impl View {
 
     /// The comment modal on comment CI (REPLY: on that reply). Saved with 0 text: it goes.
     pub(crate) fn edit_comment(&mut self, ci: usize, reply: Option<usize>) {
-        edit_comment_view(self, ci, reply);
+        let Some(comment) = self.comment_state.comments.get(ci) else {
+            return;
+        };
+
+        let modal = match reply.and_then(|index| comment.replies.get(index).map(|edited| (index, edited))) {
+            Some((index, edited)) => comment_modal(
+                comment,
+                Target::EditReply(comment.id.clone(), index),
+                comment_area(&edited.text),
+            ),
+            None => comment_modal(comment, Target::Edit(comment.id.clone()), comment_area(&comment.text)),
+        };
+
+        self.modal_state.modal = Some(modal);
     }
 
     /// The reply modal on comment CI: its lines and thread above, the reply's text below.
     pub(crate) fn reply_comment(&mut self, ci: usize) {
-        reply_comment_view(self, ci);
+        let Some(comment) = self.comment_state.comments.get(ci) else {
+            return;
+        };
+
+        self.modal_state.modal = Some(comment_modal(comment, Target::Reply(comment.id.clone()), reply_area()));
     }
 
     /// Saves the view's pending changes, runs WRITE under the lock (on the thread's id), then reads the file again.
@@ -48,7 +88,27 @@ impl View {
 
     /// The modal's save: a new comment, a reply, an edit (0 text: deleted). An `@agent` gets the comment at once.
     pub(super) fn save_comment(&mut self) -> Act {
-        save_comment_view(self)
+        let Some(Modal::Comment {
+            spots,
+            target,
+            text,
+            level,
+            ..
+        }) = self.modal_state.modal.take()
+        else {
+            return Act::None;
+        };
+
+        let message = text.text().trim().to_string();
+
+        match target {
+            Target::Edit(id) => save_edited_comment(self, level, &message, &id),
+            Target::EditReply(id, reply) => save_edited_reply(self, &message, &id, reply),
+            Target::Reply(_) if message.is_empty() => Act::Toast("0 text: 0 reply".into()),
+            Target::Reply(id) => save_reply(self, &message, &id),
+            Target::New if message.is_empty() => Act::Toast("0 text: 0 comment".into()),
+            Target::New => save_new_comment(self, &spots, level, &message),
+        }
     }
 }
 
@@ -202,33 +262,6 @@ fn mention(id: &str, text: &str, old: &str, view: &View) -> Option<Act> {
     })
 }
 
-fn add_comment_at_view(view: &mut View, spots: &[Spot], text: &str, level: crate::domain::changes::rank::Level) {
-    let text = text.trim();
-    if text.is_empty() {
-        return;
-    }
-
-    for spot in spots {
-        let quote = view.quote(spot);
-        let root = view.dir.to_string_lossy().into_owned();
-
-        view.comment_state.comments.push(Comment {
-            path: spot.path.clone(),
-            line: spot.line,
-            text: text.to_string(),
-            lines: spot.lines.clone(),
-            quote,
-            level,
-            root,
-            ..Default::default()
-        });
-    }
-
-    view.save_comments();
-    view.selection_state.sel.clear();
-    view.rebuild_here();
-}
-
 fn quote_view(view: &View, spot: &Spot) -> String {
     let Some(file) = view.changes.files.iter().find(|file| file.path == spot.path) else {
         return String::new();
@@ -327,54 +360,5 @@ fn comment_modal(
         text,
         level: comment.level,
         on_level: false,
-    }
-}
-
-fn edit_comment_view(view: &mut View, ci: usize, reply: Option<usize>) {
-    let Some(comment) = view.comment_state.comments.get(ci) else {
-        return;
-    };
-
-    let modal = match reply.and_then(|index| comment.replies.get(index).map(|edited| (index, edited))) {
-        Some((index, edited)) => comment_modal(
-            comment,
-            Target::EditReply(comment.id.clone(), index),
-            comment_area(&edited.text),
-        ),
-        None => comment_modal(comment, Target::Edit(comment.id.clone()), comment_area(&comment.text)),
-    };
-
-    view.modal_state.modal = Some(modal);
-}
-
-fn reply_comment_view(view: &mut View, ci: usize) {
-    let Some(comment) = view.comment_state.comments.get(ci) else {
-        return;
-    };
-
-    view.modal_state.modal = Some(comment_modal(comment, Target::Reply(comment.id.clone()), reply_area()));
-}
-
-fn save_comment_view(view: &mut View) -> Act {
-    let Some(Modal::Comment {
-        spots,
-        target,
-        text,
-        level,
-        ..
-    }) = view.modal_state.modal.take()
-    else {
-        return Act::None;
-    };
-
-    let message = text.text().trim().to_string();
-
-    match target {
-        Target::Edit(id) => save_edited_comment(view, level, &message, &id),
-        Target::EditReply(id, reply) => save_edited_reply(view, &message, &id, reply),
-        Target::Reply(_) if message.is_empty() => Act::Toast("0 text: 0 reply".into()),
-        Target::Reply(id) => save_reply(view, &message, &id),
-        Target::New if message.is_empty() => Act::Toast("0 text: 0 comment".into()),
-        Target::New => save_new_comment(view, &spots, level, &message),
     }
 }

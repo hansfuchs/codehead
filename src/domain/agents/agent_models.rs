@@ -112,13 +112,6 @@ pub(crate) fn set_effort_in(path: &Path, level: Option<&str>) -> Result<(), Stri
     }
 
     let out = serde_json::to_string_pretty(&value).map_err(|error| error.to_string())? + "\n";
-    let tmp = path.with_extension("json.codehead-tmp");
 
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-
-    std::fs::write(&tmp, out)
-        .and_then(|()| std::fs::rename(&tmp, path))
-        .map_err(|error| format!("{}: {error}", path.display()))
+    crate::engine::write_quick(path, out.as_bytes()).map_err(|error| format!("{}: {error}", path.display()))
 }

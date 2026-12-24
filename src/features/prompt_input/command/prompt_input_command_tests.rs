@@ -38,10 +38,7 @@ fn screen(command: &mut Command, field: &mut TextArea, width: u16, height: u16, 
 
     let buf = term.backend().buffer().clone();
 
-    (0..height)
-        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::rows(&buf).join("\n")
 }
 
 #[test]

@@ -209,19 +209,9 @@ fn live_lists_render() {
 
     mcp_tab.jobs.cli_errors = found.errors;
     mcp_tab.ever = read_ever(&crate::infra::config::home().join(".claude.json"));
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 50)).unwrap();
-
-    term.draw(|frame| mcp_tab.draw(frame, frame.area(), true)).unwrap();
-    let buffer = term.backend().buffer().clone();
-
-    let screen: Vec<String> = (0..50)
-        .map(|y| {
-            (0..120)
-                .map(|x| buffer[(x, y)].symbol())
-                .collect::<String>()
-                .trim_end()
-                .to_string()
-        })
+    let screen: Vec<String> = crate::ui::test_screen::drawn(120, 50, |frame| mcp_tab.draw(frame, frame.area(), true))
+        .iter()
+        .map(|row| row.trim_end().to_string())
         .collect();
 
     println!("{}", screen.join("\n"));
@@ -246,15 +236,7 @@ fn env_references_need_no_keychain() {
 }
 
 fn screen(mcp_tab: &mut McpTab) -> String {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 20)).unwrap();
-
-    term.draw(|frame| mcp_tab.draw(frame, frame.area(), true)).unwrap();
-    let buffer = term.backend().buffer().clone();
-
-    (0..20)
-        .map(|y| (0..120).map(|x| buffer[(x, y)].symbol()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::drawn(120, 20, |frame| mcp_tab.draw(frame, frame.area(), true)).join("\n")
 }
 
 #[test]

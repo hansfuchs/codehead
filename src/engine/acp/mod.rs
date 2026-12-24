@@ -235,30 +235,15 @@ pub(crate) fn start(
     tx: Sender<(String, Out)>,
 ) -> Conn {
     let writer = crate::engine::harness::json_writer(stdin);
-    let conn = Conn(Arc::new(Mutex::new(state(writer, setup, name, tx))));
+    let mut state = state(writer, setup, name, tx);
 
-    {
-        let mut state = conn.0.lock().expect("fresh lock");
+    state.pid = pid;
+    let init = json!({"protocolVersion": 1, "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
+        "clientInfo": {"name": "codehead", "version": crate::infra::update::VERSION}});
+    let sent = state.request("initialize", &init, Pending::Init);
 
-        state.pid = pid;
-        let init = json!({"protocolVersion": 1, "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
-            "clientInfo": {"name": "codehead", "version": crate::infra::update::VERSION}});
-
-        if let Err(error) = state.request("initialize", &init, Pending::Init) {
-            state.out(Out::Event(Kind::Error {
-                message: format!("acp: {error}"),
-            }));
-        }
-    }
-
-    super::rpc_transport::read(&conn.0, stdout, stderr.clone());
-    super::rpc_transport::watch_setup(&conn.0, stderr, SETUP_TIMEOUT);
-
-    conn
+    Conn(super::rpc_transport::start(state, sent, stdout, stderr))
 }
-
-/// Time for `initialize` + `session/new` (or `session/load`) to give a session.
-const SETUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
 impl Conn {
     pub(crate) fn prompt(&self, text: &str) -> Result<(), String> {
@@ -365,10 +350,6 @@ impl super::rpc_transport::Protocol for State {
 
     fn set_up(&self) -> bool {
         self.session.is_some()
-    }
-
-    fn ended(&self) -> bool {
-        self.dead
     }
 
     fn dead(&mut self) -> &mut bool {

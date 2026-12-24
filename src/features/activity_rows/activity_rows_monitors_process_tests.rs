@@ -37,7 +37,10 @@ fn d_ends_the_selected_watch_and_its_process() {
     let mut panel = Monitors {
         watches: parse(&[watch], 2000),
         thread: "abc".into(),
-        open: true,
+        popup: Popup {
+            open: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
 
@@ -48,7 +51,7 @@ fn d_ends_the_selected_watch_and_its_process() {
     assert!(panel.armed && panel.watches.len() == 1);
 
     assert!(panel.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE)));
-    assert!(panel.watches.is_empty() && !panel.open);
+    assert!(panel.watches.is_empty() && !panel.popup.open);
     assert!(panel.take_note().unwrap().starts_with("monitor ended"));
 
     let status = child.wait().unwrap();

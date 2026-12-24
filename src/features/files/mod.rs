@@ -198,14 +198,8 @@ impl View {
 
     /// The S S share ended: its toast.
     pub(crate) fn take_toast(&mut self) -> Option<String> {
-        if let Some(copied) = self.take_copied() {
-            return Some(copied);
-        }
-
-        let toast = self.share_task.shared.as_ref()?.try_recv().ok()?;
-
-        self.share_task.shared = None;
-        Some(toast)
+        self.take_copied()
+            .or_else(|| crate::infra::bus::taken(&mut self.share_task.shared))
     }
 
     pub(crate) fn count(&self) -> usize {

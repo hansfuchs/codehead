@@ -26,11 +26,46 @@ impl View {
 
     /// Select (ON) or unselect the lines of row I.
     pub(super) fn select_row(&mut self, i: usize, on: bool) {
-        select_row_view(self, i, on);
+        let Some(row) = self.layout.rows.get(i) else { return };
+        let keys = self.keys(row);
+
+        let Some(path) = self.changes.files.get(row.file).map(|file| file.path.clone()) else {
+            return;
+        };
+
+        if keys.is_empty() {
+            return;
+        }
+
+        let set = self.selection_state.sel.entry(path.clone()).or_default();
+
+        for key in keys {
+            select_key(set, key, on);
+        }
+
+        if set.is_empty() {
+            self.selection_state.sel.remove(&path);
+        }
     }
 
     pub(super) fn spots(&self) -> Vec<Spot> {
-        spots_view(self)
+        let mut spots = Vec::new();
+
+        for (_, row) in self
+            .layout
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| self.selected(*index))
+        {
+            append_visible_spot(&mut spots, row, self);
+        }
+
+        for (path, selected) in &self.selection_state.sel {
+            append_hidden_spot(&mut spots, path, selected);
+        }
+
+        spots
     }
 
     /// The selected lines per file as (path, lines label, pick); a file with only context lines has 0 entry.
@@ -137,49 +172,6 @@ fn keys_view(view: &View, row: &Row) -> Vec<LKey> {
             .collect(),
         _ => Vec::new(),
     }
-}
-
-fn select_row_view(view: &mut View, i: usize, on: bool) {
-    let Some(row) = view.layout.rows.get(i) else { return };
-    let keys = view.keys(row);
-
-    let Some(path) = view.changes.files.get(row.file).map(|file| file.path.clone()) else {
-        return;
-    };
-
-    if keys.is_empty() {
-        return;
-    }
-
-    let set = view.selection_state.sel.entry(path.clone()).or_default();
-
-    for key in keys {
-        select_key(set, key, on);
-    }
-
-    if set.is_empty() {
-        view.selection_state.sel.remove(&path);
-    }
-}
-
-fn spots_view(view: &View) -> Vec<Spot> {
-    let mut spots = Vec::new();
-
-    for (_, row) in view
-        .layout
-        .rows
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| view.selected(*index))
-    {
-        append_visible_spot(&mut spots, row, view);
-    }
-
-    for (path, selected) in &view.selection_state.sel {
-        append_hidden_spot(&mut spots, path, selected);
-    }
-
-    spots
 }
 
 fn context_view(view: &View) -> Option<String> {

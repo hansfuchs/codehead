@@ -104,11 +104,7 @@ impl Tracker for Github {
 }
 
 pub(super) fn parse_list(out: &str) -> Result<Vec<Issue>, String> {
-    let value: Value = serde_json::from_str(out).map_err(|error| format!("gh: {error}"))?;
-
-    Ok(value
-        .as_array()
-        .map_or_default(|items| items.iter().map(issue_of).collect()))
+    super::parse_issues("gh", out, issue_of)
 }
 
 pub(super) fn issue_of(value: &Value) -> Issue {

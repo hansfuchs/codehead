@@ -6,16 +6,8 @@ fn view() -> View {
     View::new("ctxclick-0000", Path::new("/tmp"), "thread c", tx)
 }
 
-fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..30)
-        .map(|y| (0..100).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
+pub(crate) fn screen(view: &mut View) -> String {
+    crate::ui::test_screen::drawn(100, 30, |frame| view.draw(frame)).join("\n")
 }
 
 fn right_click(view: &mut View, at: Rect) {

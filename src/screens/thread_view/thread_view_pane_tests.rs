@@ -1,4 +1,5 @@
 use super::*;
+use crate::screens::thread_view::context_click_tests::screen;
 
 fn view() -> View {
     view_of("panetest-0000")
@@ -13,18 +14,6 @@ fn view_of(id: &str) -> View {
 
 fn press(view: &mut View, code: KeyCode, modifiers: KeyModifiers) -> bool {
     view.key(KeyEvent::new(code, modifiers))
-}
-
-fn screen(view: &mut View) -> String {
-    let mut term = Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..30)
-        .map(|y| (0..100).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 /// Row 0: the views first, 0 `home` (esc esc: the start screen).

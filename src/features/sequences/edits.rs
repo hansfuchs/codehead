@@ -18,7 +18,41 @@ impl SequencesTab {
     }
     /// The sequence from the user layer to the repo (`.codehead/sequences`) and back.
     pub(super) fn move_layer(&mut self) {
-        move_layer_sequences_tab(self);
+        let Some(mut sequence) = self.sequence.clone() else {
+            return;
+        };
+
+        if self.lib.repo.is_none() {
+            return self.fail("0 repo here: start codehead in a repo for repo sequences");
+        }
+
+        let old = sequence.layer;
+
+        sequence.layer = if old == Layer::Repo { Layer::User } else { Layer::Repo };
+
+        let taken = [sequences::SEQUENCES, sequences::OLD_SEQUENCES]
+            .iter()
+            .filter_map(|kind| sequences::dir_of(sequence.layer, kind, self.lib.repo.as_deref()))
+            .any(|dir| dir.join(format!("{}.toml", sequence.slug)).exists());
+        if taken {
+            return self.fail(format!(
+                "{} sequences have {}.toml already: delete one of the two first",
+                sequence.layer.label(),
+                sequence.slug
+            ));
+        }
+
+        if let Err(error) = self.lib.save_sequence(&sequence) {
+            return self.fail(error);
+        }
+
+        if old != Layer::Builtin {
+            let _ = self.lib.remove_sequence_file(&sequence.slug, old);
+        }
+
+        self.note = Some(format!("{} → {} sequences", sequence.name, sequence.layer.label()));
+        self.sequence = Some(sequence);
+        self.reload();
     }
     pub(super) fn move_node(&mut self, delta: isize) {
         let Some(sequence) = self.sequence.as_mut() else { return };
@@ -183,44 +217,6 @@ fn reset_sequences_tab(state: &mut SequencesTab) {
     }
 
     state.sequence = None;
-    state.reload();
-}
-
-fn move_layer_sequences_tab(state: &mut SequencesTab) {
-    let Some(mut sequence) = state.sequence.clone() else {
-        return;
-    };
-
-    if state.lib.repo.is_none() {
-        return state.fail("0 repo here: start codehead in a repo for repo sequences");
-    }
-
-    let old = sequence.layer;
-
-    sequence.layer = if old == Layer::Repo { Layer::User } else { Layer::Repo };
-
-    let taken = [sequences::SEQUENCES, sequences::OLD_SEQUENCES]
-        .iter()
-        .filter_map(|kind| sequences::dir_of(sequence.layer, kind, state.lib.repo.as_deref()))
-        .any(|dir| dir.join(format!("{}.toml", sequence.slug)).exists());
-    if taken {
-        return state.fail(format!(
-            "{} sequences have {}.toml already: delete one of the two first",
-            sequence.layer.label(),
-            sequence.slug
-        ));
-    }
-
-    if let Err(error) = state.lib.save_sequence(&sequence) {
-        return state.fail(error);
-    }
-
-    if old != Layer::Builtin {
-        let _ = state.lib.remove_sequence_file(&sequence.slug, old);
-    }
-
-    state.note = Some(format!("{} → {} sequences", sequence.name, sequence.layer.label()));
-    state.sequence = Some(sequence);
     state.reload();
 }
 

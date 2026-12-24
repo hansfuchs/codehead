@@ -184,19 +184,7 @@ fn agent_form_harness_and_model_dropdowns_verify_saved(mut app: App) {
 }
 
 fn agent_form_harness_and_model_dropdowns_verify_buffer(mut app: App) {
-    let mut terminal = Terminal::new(TestBackend::new(120, 44)).unwrap();
-
-    terminal.draw(|frame| app.draw(frame)).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-
-    let first = (0..44)
-        .map(|y| {
-            (0..120)
-                .map(|x| buffer[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
+    let first = crate::ui::test_screen::drawn(120, 44, |frame| app.draw(frame)).join("\n");
 
     assert!(first.contains("reading models…"), "{first}");
 

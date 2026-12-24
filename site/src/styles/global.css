@@ -683,10 +683,6 @@ kbd {
     grid-template-columns: 1fr 1fr;
     gap: 24px;
   }
-  .grid.three {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
-  }
 }
 .grid .box p {
   margin: 8px 0 0;
@@ -735,19 +731,6 @@ kbd {
 }
 
 /* ---------- dither (src/lib/fx.ts) ---------- */
-.glow {
-  position: absolute;
-  display: block;
-  pointer-events: none;
-  color: var(--accent);
-  opacity: 0.5;
-}
-.glow canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-}
 [data-dither] {
   --dither-alpha: 0.2;
 }
@@ -883,8 +866,8 @@ h4,
 :not(pre) > code {
   font-size: 15px;
 }
-/* the moai frames are measured on a 1:2 mono cell: keep their font */
-ascii-moai pre, ascii-monolith pre {
+/* the monolith's frames are measured on a 1:2 mono cell: keep their font */
+ascii-monolith pre {
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
 }
 

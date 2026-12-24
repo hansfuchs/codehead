@@ -83,7 +83,27 @@ impl FilterBar {
 
     /// A click at AT picks a choice and gives its line the keys (a date field: its picker opens). True: hit.
     pub(super) fn click(&mut self, at: Position, entries: &[Entry], meta: &Meta) -> bool {
-        click_choice(self, at, entries, meta)
+        let lines = Line::shown(meta);
+        let Some(at_line) = lines.iter().position(|line| self.hit(*line, at)) else {
+            return false;
+        };
+
+        let line = lines[at_line];
+
+        self.line = Some(at_line);
+
+        if line == Line::Updated {
+            self.window.open(&self.picked);
+            return true;
+        }
+
+        let choices = self.picked.choices(line, entries, meta);
+
+        if let Some((_, choice)) = choices.get(self.groups[line as usize].i) {
+            self.picked.set(choice.clone());
+        }
+
+        true
     }
 
     /// The filter lines from the top of AREA. BRIEF: a choice as its 1st word, so every scope fits the sidebar.
@@ -146,28 +166,4 @@ fn short_label(line: Line, label: &str, brief: bool) -> String {
 
 fn index_of(choices: &[(String, Choice)], current: &Choice) -> usize {
     choices.iter().position(|(_, choice)| choice == current).unwrap_or(0)
-}
-
-fn click_choice(bar: &mut FilterBar, at: Position, entries: &[Entry], meta: &Meta) -> bool {
-    let lines = Line::shown(meta);
-    let Some(at_line) = lines.iter().position(|line| bar.hit(*line, at)) else {
-        return false;
-    };
-
-    let line = lines[at_line];
-
-    bar.line = Some(at_line);
-
-    if line == Line::Updated {
-        bar.window.open(&bar.picked);
-        return true;
-    }
-
-    let choices = bar.picked.choices(line, entries, meta);
-
-    if let Some((_, choice)) = choices.get(bar.groups[line as usize].i) {
-        bar.picked.set(choice.clone());
-    }
-
-    true
 }

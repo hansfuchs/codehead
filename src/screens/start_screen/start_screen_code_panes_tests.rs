@@ -1,5 +1,6 @@
 use super::*;
 use crate::screens::code_panes::{Keys, Step};
+use crate::screens::start_screen::start_screen_tests::code_form::press;
 use std::time::{Duration, Instant};
 
 const WIDTH: u16 = 200;
@@ -49,15 +50,6 @@ fn alt(app: &mut App, letter: char) {
 /// ctrl+t.
 fn toggle(app: &mut App) {
     key(app, KeyCode::Char('t'), KeyModifiers::CONTROL);
-}
-
-fn press(app: &mut App, column: u16, row: u16) {
-    app.mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
-        column,
-        row,
-        modifiers: KeyModifiers::NONE,
-    });
 }
 
 /// A click on the first cell of WORDS as they are drawn.

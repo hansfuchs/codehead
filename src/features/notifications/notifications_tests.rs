@@ -81,15 +81,7 @@ fn note_of(kind: Kind, thread: &str) -> Note {
 }
 
 fn drawn(panel: &mut Panel, width: u16) -> String {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 16)).unwrap();
-
-    terminal.draw(|frame| panel.draw(frame, frame.area())).unwrap();
-
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..16)
-        .map(|y| (0..width).map(|x| buffer[(x, y)].symbol()).collect::<String>() + "\n")
-        .collect()
+    crate::ui::test_screen::drawn(width, 16, |frame| panel.draw(frame, frame.area())).join("\n")
 }
 
 #[test]

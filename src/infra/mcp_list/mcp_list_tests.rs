@@ -127,12 +127,32 @@ fn probe_counts_the_tools_of_a_stdio_server() {
     assert_eq!(probe(&bad).state, "failed");
 }
 
+/// A server may ask something itself, with the same id, before it replies.
 #[test]
-fn event_stream_replies_parse() {
-    let body = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{}]}}\n\n";
+fn a_servers_own_request_is_not_its_reply() {
+    let tools = probe::probe_http(|body, _| {
+        let id = &serde_json::from_str::<Value>(body).unwrap()["id"];
+        let ping = json!({"jsonrpc": "2.0", "id": id, "method": "ping"});
+        let reply = json!({"jsonrpc": "2.0", "id": id, "result": {"tools": [{"name": "a"}, {"name": "b"}]}});
 
-    assert_eq!(reply_of(body).unwrap()["result"]["tools"].as_array().unwrap().len(), 1);
-    assert_eq!(reply_of("{\"id\":1,\"result\":{}}").unwrap()["id"], 1);
+        Ok((vec![ping, reply], String::new()))
+    });
+
+    assert_eq!(tools, Ok(2));
+}
+
+/// A line break in a header would add options to curl's config.
+#[test]
+fn a_header_with_a_line_break_is_refused() {
+    let server = Server {
+        url: Some("http://127.0.0.1:1/".into()),
+        headers: [("X-Key".to_string(), "a\nurl = \"file:///etc/hostname\"".to_string())].into(),
+        ..Default::default()
+    };
+
+    let error = post(&server, "{}", None).unwrap_err();
+
+    assert!(error.contains("control character"), "{error}");
 }
 
 #[test]

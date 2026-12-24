@@ -93,19 +93,9 @@ pub(super) fn buffer(app: &mut App, width: u16, height: u16) -> ratatui::buffer:
 }
 
 pub(super) fn drawn(app: &mut App, width: u16, height: u16) -> String {
-    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-
-    terminal.draw(|frame| app.draw(frame)).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..height)
-        .map(|y| {
-            (0..width)
-                .map(|x| buffer[(x, y)].symbol().to_string())
-                .collect::<String>()
-                .trim_end()
-                .to_string()
-        })
+    crate::ui::test_screen::drawn(width, height, |frame| app.draw(frame))
+        .iter()
+        .map(|row| row.trim_end().to_string())
         .collect::<Vec<_>>()
         .join("\n")
 }

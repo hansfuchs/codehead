@@ -13,6 +13,24 @@ impl McpTab {
         self.login.take()
     }
 
+    pub(super) fn login(&mut self, harness: &str, name: String) {
+        let Some(argv) = mcp_list::login_command(harness, &name) else {
+            self.modal = Some(Modal::Info {
+                title: format!("{name} · sign in"),
+                lines: vec![
+                    format!("{} has 0 sign-in command codehead can run.", harness_label(harness)),
+                    format!("Open {} and sign in to {name} there.", harness_label(harness)),
+                ],
+                login: None,
+                edit: None,
+            });
+            return;
+        };
+
+        say(format!("signing in to {name} in the terminal"), false, self);
+        self.login = Some(Login { name, argv });
+    }
+
     /// The sign-in's CLI ended (false: it failed or did not start); the row shows "checking" until the refresh tells.
     pub(crate) fn login_ended(&mut self, login: &Login, result: Result<bool, String>) {
         let name = login.name.as_str();
@@ -38,24 +56,6 @@ impl McpTab {
             Err(error) => say(format!("{name}: {error}"), true, self),
         }
     }
-}
-
-pub(super) fn login_mcp_tab(mcp_tab: &mut McpTab, harness: &str, name: String) {
-    let Some(argv) = mcp_list::login_command(harness, &name) else {
-        mcp_tab.modal = Some(Modal::Info {
-            title: format!("{name} · sign in"),
-            lines: vec![
-                format!("{} has 0 sign-in command codehead can run.", harness_label(harness)),
-                format!("Open {} and sign in to {name} there.", harness_label(harness)),
-            ],
-            login: None,
-            edit: None,
-        });
-        return;
-    };
-
-    say(format!("signing in to {name} in the terminal"), false, mcp_tab);
-    mcp_tab.login = Some(Login { name, argv });
 }
 
 /// The signed-in server's state as the toast; a refresh older than the sign-in lists the old state: 1 more.

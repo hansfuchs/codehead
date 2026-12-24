@@ -12,7 +12,21 @@ impl Merge {
     }
 
     pub(super) fn menu_key(&mut self, key: KeyEvent) -> Act {
-        dispatch_menu_key(self, key)
+        let filter_text = match self.tab_ref().and_then(|tab| tab.input.menu.as_ref()) {
+            Some(Menu::Labels { filter, .. }) => filter.text(),
+            _ => String::new(),
+        };
+
+        let label_opts = self.label_opts(&filter_text);
+        let pr = self.tab_ref().and_then(|tab| tab.pr.clone());
+
+        let Some(tab) = self.tab() else {
+            return Act::None;
+        };
+
+        let pending = update_menu(tab, key, &label_opts, pr.as_ref());
+
+        resolve_pending(self, pending)
     }
 }
 
@@ -156,24 +170,6 @@ pub(super) fn reopen(tab: &mut super::Tab) -> bool {
     tab.input.edit = Some((edit, textarea));
 
     true
-}
-
-fn dispatch_menu_key(merge: &mut Merge, key: KeyEvent) -> Act {
-    let filter_text = match merge.tab_ref().and_then(|tab| tab.input.menu.as_ref()) {
-        Some(Menu::Labels { filter, .. }) => filter.text(),
-        _ => String::new(),
-    };
-
-    let label_opts = merge.label_opts(&filter_text);
-    let pr = merge.tab_ref().and_then(|tab| tab.pr.clone());
-
-    let Some(tab) = merge.tab() else {
-        return Act::None;
-    };
-
-    let pending = update_menu(tab, key, &label_opts, pr.as_ref());
-
-    resolve_pending(merge, pending)
 }
 
 fn update_menu(

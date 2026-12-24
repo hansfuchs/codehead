@@ -2,40 +2,36 @@ use super::{Focus, SequencesTab, Sub, sequences::Kind};
 
 impl SequencesTab {
     pub(crate) fn help(&self) -> &'static [(&'static str, &'static str)] {
-        help_sequences_tab(self)
-    }
-}
+        if self.ask.is_some() {
+            return &[("enter", "ok"), ("esc", "cancel")];
+        }
 
-fn help_sequences_tab(state: &SequencesTab) -> &'static [(&'static str, &'static str)] {
-    if state.ask.is_some() {
-        return &[("enter", "ok"), ("esc", "cancel")];
-    }
+        if self.picker.is_some() {
+            return &[
+                ("type", "a kind, a step, or a one-off"),
+                ("↑↓", "move"),
+                ("enter", "add below"),
+                ("esc", "close"),
+            ];
+        }
 
-    if state.picker.is_some() {
-        return &[
-            ("type", "a kind, a step, or a one-off"),
-            ("↑↓", "move"),
-            ("enter", "add below"),
-            ("esc", "close"),
-        ];
-    }
+        if self.target.is_some() {
+            return &[("↑↓", "pick the target step"), ("enter", "ok"), ("esc", "cancel")];
+        }
 
-    if state.target.is_some() {
-        return &[("↑↓", "pick the target step"), ("enter", "ok"), ("esc", "cancel")];
-    }
+        if self.filtering {
+            return &[("type", "search"), ("enter", "done"), ("esc", "clear")];
+        }
 
-    if state.filtering {
-        return &[("type", "search"), ("enter", "done"), ("esc", "clear")];
-    }
-
-    match state.focus {
-        Focus::List if state.armed => &[("d", "again: delete"), ("any key", "keep")],
-        Focus::List if state.sub == Sub::Sequences => SEQUENCE_LIST_HELP,
-        Focus::List => STEP_LIST_HELP,
-        Focus::Rail if state.armed => &[("d", "again: remove the step"), ("any key", "keep")],
-        Focus::Rail if cursor_kind(state) != Kind::Agent => KIND_RAIL_HELP,
-        Focus::Rail => RAIL_HELP,
-        Focus::Editor => EDITOR_HELP,
+        match self.focus {
+            Focus::List if self.armed => &[("d", "again: delete"), ("any key", "keep")],
+            Focus::List if self.sub == Sub::Sequences => SEQUENCE_LIST_HELP,
+            Focus::List => STEP_LIST_HELP,
+            Focus::Rail if self.armed => &[("d", "again: remove the step"), ("any key", "keep")],
+            Focus::Rail if cursor_kind(self) != Kind::Agent => KIND_RAIL_HELP,
+            Focus::Rail => RAIL_HELP,
+            Focus::Editor => EDITOR_HELP,
+        }
     }
 }
 

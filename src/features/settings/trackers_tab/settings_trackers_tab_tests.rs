@@ -1,7 +1,5 @@
 use std::path::PathBuf;
 
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::*;
@@ -28,20 +26,7 @@ fn file(repo: &std::path::Path) -> String {
 }
 
 fn drawn(tab: &mut TrackersTab) -> String {
-    let mut terminal = Terminal::new(TestBackend::new(90, 14)).unwrap();
-
-    terminal.draw(|frame| tab.draw(frame, frame.area(), true)).unwrap();
-
-    let buffer = terminal.backend().buffer();
-
-    (0..buffer.area.height)
-        .map(|y| {
-            (0..buffer.area.width)
-                .map(|x| buffer[(x, y)].symbol())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::drawn(90, 14, |frame| tab.draw(frame, frame.area(), true)).join("\n")
 }
 
 #[test]

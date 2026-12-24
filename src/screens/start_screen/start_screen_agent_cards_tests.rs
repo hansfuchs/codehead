@@ -134,19 +134,9 @@ fn agents_tab_groups_cards_by_harness_filters_and_moves_in_the_grid() {
 
     // 1 draw, 0 tick: the machine's agents never replace the fixture
     let once = |app: &mut App, width: u16, height: u16| {
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-
-        terminal.draw(|frame| app.draw(frame)).unwrap();
-        let buffer = terminal.backend().buffer().clone();
-
-        (0..height)
-            .map(|y| {
-                (0..width)
-                    .map(|x| buffer[(x, y)].symbol())
-                    .collect::<String>()
-                    .trim_end()
-                    .to_string()
-            })
+        crate::ui::test_screen::drawn(width, height, |frame| app.draw(frame))
+            .iter()
+            .map(|row| row.trim_end().to_string())
             .collect::<Vec<_>>()
             .join("\n")
     };

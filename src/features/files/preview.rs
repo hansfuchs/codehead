@@ -31,7 +31,33 @@ impl View {
 
     /// Pick PATH (a file a message named): in the list, else added.
     pub(crate) fn show(&mut self, path: &Path) {
-        show_view(self, path);
+        if !self.named.iter().any(|named| named == path) && !self.files.iter().any(|entry| entry.path == path) {
+            self.named.push(path.to_path_buf());
+        }
+
+        self.filter_input.filter.set_text("");
+        self.filter_input.filtering = false;
+
+        // the named file at once; the rest of the list from the read
+        if !self.files.iter().any(|entry| entry.path == path) {
+            self.files.insert(
+                0,
+                Entry {
+                    path: path.to_path_buf(),
+                    source: Source::Named,
+                    at: mtime(path),
+                },
+            );
+        }
+
+        self.refresh(true);
+        self.rebuild();
+        self.at = self
+            .visible
+            .iter()
+            .position(|(i, _)| self.files[*i].path == path)
+            .unwrap_or(0);
+        self.text_preview.scroll = 0;
     }
     /// PATH as shown: relative to the work dir, else `~/…`.
     pub(super) fn shown(&self, path: &Path) -> String {
@@ -85,36 +111,6 @@ pub(super) fn render_preview(path: &Path, width: u16) -> Vec<crate::ui::markdown
             .skip(1)
             .collect()
     }
-}
-
-fn show_view(view: &mut View, path: &Path) {
-    if !view.named.iter().any(|named| named == path) && !view.files.iter().any(|entry| entry.path == path) {
-        view.named.push(path.to_path_buf());
-    }
-
-    view.filter_input.filter.set_text("");
-    view.filter_input.filtering = false;
-
-    // the named file at once; the rest of the list from the read
-    if !view.files.iter().any(|entry| entry.path == path) {
-        view.files.insert(
-            0,
-            Entry {
-                path: path.to_path_buf(),
-                source: Source::Named,
-                at: mtime(path),
-            },
-        );
-    }
-
-    view.refresh(true);
-    view.rebuild();
-    view.at = view
-        .visible
-        .iter()
-        .position(|(i, _)| view.files[*i].path == path)
-        .unwrap_or(0);
-    view.text_preview.scroll = 0;
 }
 
 fn restore_cursor(path: &Path, view: &mut View) {

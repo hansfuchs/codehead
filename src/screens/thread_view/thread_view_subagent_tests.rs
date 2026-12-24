@@ -1,21 +1,10 @@
 use super::*;
-use ratatui::backend::TestBackend;
 use std::fmt::Write;
 
 fn screen(view: &mut View) -> Vec<String> {
-    let mut term = Terminal::new(TestBackend::new(150, 40)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..40)
-        .map(|y| {
-            (0..150)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-                .trim_end()
-                .to_string()
-        })
+    crate::ui::test_screen::drawn(150, 40, |frame| view.draw(frame))
+        .iter()
+        .map(|row| row.trim_end().to_string())
         .collect()
 }
 

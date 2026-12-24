@@ -113,15 +113,20 @@ pub(super) fn is_silent(thread: &Thread, fold: &Fold<'_>, item: usize, run: &Run
     run.hidden() || run.class.sort == Sort::Looked && site.beside(run, Sort::Edited).is_some()
 }
 
-/// The item before ITEM that draws rows is a run too: they stand as 1 list.
-pub(super) fn follows_run(thread: &Thread, fold: &Fold<'_>, item: usize) -> bool {
-    let quiet = |i: usize, item: &Item| match item {
-        Item::Run(run) => is_silent(thread, fold, i, run),
+/// ITEM draws 0 rows: only hidden thoughts, a run that another row tells.
+pub(super) fn draws_nothing(thread: &Thread, fold: &Fold<'_>, idx: usize, item: &Item) -> bool {
+    match item {
         Item::Text { text, thoughts, .. } => {
             text.trim().is_empty() && (thoughts.is_empty() || fold.thoughts == Thoughts::Hidden)
         }
+        Item::Run(run) => is_silent(thread, fold, idx, run),
         _ => false,
-    };
+    }
+}
+
+/// The item before ITEM that draws rows is a run too: they stand as 1 list.
+pub(super) fn follows_run(thread: &Thread, fold: &Fold<'_>, item: usize) -> bool {
+    let quiet = |i: usize, item: &Item| draws_nothing(thread, fold, i, item);
 
     let before = (0..item)
         .rev()

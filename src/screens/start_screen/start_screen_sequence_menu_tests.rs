@@ -1,25 +1,12 @@
 use super::start_screen_tests::app_with;
 use super::*;
-use ratatui::backend::TestBackend;
 
 fn press(app: &mut App, code: KeyCode) {
     app.key(KeyEvent::new(code, KeyModifiers::NONE));
 }
 
-fn screen(app: &mut App) -> String {
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(140, 50)).unwrap();
-
-    terminal.draw(|frame| app.draw(frame)).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..50)
-        .map(|y| {
-            (0..140)
-                .map(|x| buffer[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+pub(crate) fn screen(app: &mut App) -> String {
+    crate::ui::test_screen::drawn(140, 50, |frame| app.draw(frame)).join("\n")
 }
 
 /// `f` on an agent card opens its sequences, then their steps; each agent keeps its own sequence.

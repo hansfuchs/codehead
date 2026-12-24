@@ -1,16 +1,34 @@
-use self::messages::{BubbleAgentContext, BubbleAnswerContent, BubbleAnswerLayout};
-use crate::ui::padding;
-
 use super::prefix::{Checkpoint, State};
 use super::{
-    Color, Colors, Drawn, Fold, HashMap, House, Item, Level, Line, Message, Modifier, Open, Picker, Row, Run, Span,
-    Style, Thoughts, Thread, Wave, ask_rows, ask_title, box_style, clock, color_of, draw_note, fill_bg, guard_rows,
-    head_row, kid_rows, kid_tag, markdown, memo, minute_divider, name_row, owner_bubble, sections, shell_rows, theme,
-    thought_rows,
+    Color, Colors, Drawn, Fold, HashMap, Item, Level, Line, Modifier, Open, Picker, Row, Run, Span, Style, Thread,
+    Wave, ask_rows, ask_title, box_style, clock, color_of, draw_note, fill_bg, guard_rows, head_row, kid_rows, kid_tag,
+    memo, name_row, owner_bubble, sections, shell_rows, theme,
 };
+use crate::domain::chat::Ask;
+use crate::ui::padding;
+
+mod messages;
 
 /// Columns of an agent's box at most: lines past it are hard to read on a wide screen.
 pub(super) const AGENT_WIDTH: usize = 120;
+
+/// The thread as boxes: what every item needs, the rows so far, the open box.
+struct Bubbles<'render> {
+    thread: &'render Thread,
+    colors: &'render Colors,
+    roster: &'render [(String, String)],
+    fold: &'render Fold<'render>,
+    /// The stream's columns (the owner's bubbles).
+    full: usize,
+    /// An agent's box: max. `AGENT_WIDTH`.
+    width: usize,
+    /// Its content, right of its 2 columns of padding.
+    inner: usize,
+    /// The last item of each agent at work: its box gets the wave.
+    last_of: HashMap<&'render str, usize>,
+    drawn: Drawn,
+    cur: Option<Open>,
+}
 
 pub(super) fn draw_bubbles(
     thread: &Thread,
@@ -25,11 +43,8 @@ pub(super) fn draw_bubbles(
     let full = usize::from(width.max(12));
     let width = full.min(AGENT_WIDTH);
 
-    // content width right of the box's 2 columns of padding
-    let inner = width - 2;
-
     // the earlier turns' rows of the last frame (`prefix`), else from the 1st item
-    let (mut drawn, mut cur, from) = match start {
+    let (drawn, cur, from) = match start {
         Some((drawn, State::Bubbles(cur), from)) => (drawn, cur, from),
         _ => (Drawn::default(), None, 0),
     };
@@ -38,51 +53,216 @@ pub(super) fn draw_bubbles(
         memo::warm_markdown(bubble_jobs(thread, colors, (full, width)));
     }
 
-    let close = |drawn: &mut Drawn, cur: &mut Option<Open>| close_bubble(width, drawn, cur);
-
-    let gap = |drawn: &mut Drawn| {
-        if !drawn.rows.is_empty() {
-            drawn.rows.push(Row::plain(Line::raw("")));
-        }
-    };
-
-    // last item of each agent at work: its box gets the wave, unless a message or an answer came after it
-    let last_of = last_working_items(thread);
-
-    for (idx, item) in thread.items.iter().enumerate().skip(from) {
-        checkpoint.mark(idx, &mut drawn, || State::Bubbles(cur.clone()));
-
-        // an item outside the open box: the box closes first (its bottom border: its last item's)
-        draw_bubble_item(
-            BubbleRenderContext {
-                thread,
-                colors,
-                roster,
-                fold,
-                full,
-                width,
-                inner,
-                last_of: &last_of,
-            },
-            &mut drawn,
-            &mut cur,
-            close,
-            gap,
-            idx,
-            item,
-        );
-    }
-
-    close(&mut drawn, &mut cur);
-
-    // agents at work with 0 output in this turn yet have 0 box: their header card shows the work
-    finish_draw_bubbles(
+    let mut bubbles = Bubbles {
         thread,
         colors,
-        ask,
-        BubbleFinishLayout { width, inner, drawn },
-        close,
-        gap,
+        roster,
+        fold,
+        full,
+        width,
+        inner: width - 2,
+        last_of: last_working_items(thread),
+        drawn,
+        cur,
+    };
+
+    for (idx, item) in thread.items.iter().enumerate().skip(from) {
+        checkpoint.mark(idx, &mut bubbles.drawn, || State::Bubbles(bubbles.cur.clone()));
+        bubbles.item(idx, item);
+    }
+
+    bubbles.close();
+
+    // agents at work with 0 output in this turn yet have 0 box: their header card shows the work
+    if let Some(open_ask) = thread.asks.first() {
+        bubbles.ask(open_ask, ask);
+    }
+
+    bubbles.drawn
+}
+
+impl<'render> Bubbles<'render> {
+    fn item(&mut self, idx: usize, item: &Item) {
+        let silent = sections::draws_nothing(self.thread, self.fold, idx, item);
+
+        // an item outside the open box: the box closes first (its bottom border: its last item's)
+        if !silent && !joins(self.cur.as_ref(), item) {
+            self.close();
+        }
+
+        self.drawn.starts.push(self.drawn.rows.len());
+
+        if silent {
+            return;
+        }
+
+        match item {
+            Item::Prompt { from, to, text, ts } if from == "owner" => {
+                self.gap();
+                owner_bubble(&mut self.drawn, self.full, text, &to_note(to), *ts);
+            }
+            // the owner's alone is in this form
+            Item::Prompt { .. } => {}
+            Item::Settled { .. } => self.settled(item),
+            Item::Message(message) => {
+                self.gap_unless(sections::follows_message(self.thread, idx));
+                let site = self.site(idx, Span::raw("  "));
+
+                sections::draw_message(&site, &mut self.drawn, message, color_of(self.colors, &message.from));
+            }
+            Item::Text { agent, ts, .. } | Item::Run(Run { agent, start: ts, .. }) | Item::Sub { agent, ts, .. } => {
+                self.agent_item(idx, item, agent, *ts);
+            }
+            Item::Kid { .. } => self.kid(item),
+            Item::Shell {
+                command,
+                output,
+                code,
+                ts,
+                dir,
+            } => self.plain(shell_rows(command, output, *code, *ts, dir.as_deref(), self.width)),
+            Item::Note(note) if note.level == Level::Gone => {}
+            Item::Note(note) => draw_note(&mut self.drawn, note, self.fold, self.width),
+            Item::Guard { agent, refs, later } => self.plain(guard_rows(agent, refs, later, self.width)),
+            Item::House(house) => {
+                sections::draw_house(&self.site(idx, Span::raw("  ")), &mut self.drawn, house);
+            }
+        }
+    }
+
+    /// 1 blank row, 0 on top of the stream.
+    fn gap(&mut self) {
+        self.gap_unless(self.drawn.rows.is_empty());
+    }
+
+    fn gap_unless(&mut self, joined: bool) {
+        if !joined && !self.drawn.rows.is_empty() {
+            self.drawn.rows.push(Row::plain(Line::raw("")));
+        }
+    }
+
+    /// ROWS in 0 box.
+    fn plain(&mut self, rows: Vec<Row>) {
+        self.gap();
+        self.drawn.rows.extend(rows);
+    }
+
+    /// Where item IDX draws, BAR in front of every row.
+    fn site(&self, idx: usize, bar: Span<'static>) -> sections::Site<'render> {
+        sections::Site {
+            thread: self.thread,
+            fold: self.fold,
+            item: idx,
+            width: self.inner,
+            margin: vec![bar],
+        }
+    }
+
+    /// A new box, TOP its 1st row, NAME in its bottom border.
+    fn open(&mut self, border: Style, top: Row, name: Vec<Span<'static>>) {
+        self.gap();
+        self.cur = Some(Open {
+            start: self.drawn.rows.len(),
+            border,
+            agent: None,
+            minute: String::new(),
+            name,
+            wave: None,
+        });
+        self.drawn.rows.push(top);
+    }
+
+    fn close(&mut self) {
+        let Some(open) = self.cur.take() else { return };
+
+        // 1 blank row above the name row and 1 below it (0 below the 1st row)
+        self.drawn.rows.push(Row::plain(Line::raw("")));
+
+        for row in &mut self.drawn.rows[open.start..] {
+            close_row(self.width, open.border, row);
+        }
+
+        if open.name.is_empty() {
+            return;
+        }
+
+        let room = open.wave.map_or(0, |_| super::progress::room(self.width));
+        let (mut bottom, wave_at) = name_row(self.width, open.border, open.name, usize::from(room));
+
+        fill_bg(&mut bottom, open.border.bg, 0);
+
+        let border = open.border;
+
+        if let (Some(color), Some(agent)) = (open.wave, open.agent) {
+            self.drawn.waves.push(Wave {
+                row: self.drawn.rows.len(),
+                col: wave_at,
+                color,
+                agent,
+                room,
+                border: open.border,
+            });
+        }
+
+        self.drawn.rows.push(bottom);
+
+        let mut below = Row::plain(Line::raw(""));
+
+        close_row(self.width, border, &mut below);
+        self.drawn.rows.push(below);
+    }
+
+    /// The end of a subagent's thread: a box of its own (0 merge with the agent's own messages).
+    fn kid(&mut self, item: &Item) {
+        let Item::Kid {
+            agent,
+            title,
+            state,
+            text,
+            ts,
+        } = item
+        else {
+            return;
+        };
+
+        let color = color_of(self.colors, agent);
+        let border = box_style(color);
+        let mut name = vec![agent_name(agent, color)];
+
+        name.extend(kid_tag(agent, state));
+        self.open(border, head_row(self.width, border, Vec::new(), &clock(*ts)), name);
+
+        let bar = [Span::styled("  ", border)];
+
+        self.drawn.rows.extend(kid_rows(title, state, text, self.inner, &bar));
+        self.close();
+    }
+
+    fn ask(&mut self, open_ask: &Ask, picker: &Picker) {
+        let attention = theme::pal().attention();
+        let border = box_style(attention);
+        let title = ask_title(
+            self.thread,
+            color_of(self.colors, &open_ask.agent),
+            theme::fg(attention),
+        );
+
+        self.open(border, head_row(self.width, border, title, ""), Vec::new());
+        ask_rows(
+            &mut self.drawn,
+            open_ask,
+            self.inner,
+            &[Span::styled("  ", border)],
+            picker,
+        );
+        self.close();
+    }
+}
+
+fn agent_name(agent: &str, color: Color) -> Span<'static> {
+    Span::styled(
+        agent.to_owned(),
+        Style::default().fg(color).add_modifier(Modifier::BOLD),
     )
 }
 
@@ -98,83 +278,6 @@ fn close_row(width: usize, border: Style, row: &mut Row) {
     fill_bg(row, border.bg, 0);
 }
 
-/// ITEM draws 0 rows: only hidden thoughts, a run that another row tells.
-fn is_silent(context: &BubbleRenderContext<'_>, idx: usize, item: &Item) -> bool {
-    match item {
-        Item::Text { text, thoughts, .. } => {
-            text.trim().is_empty() && (thoughts.is_empty() || context.fold.thoughts == Thoughts::Hidden)
-        }
-        Item::Run(run) => sections::is_silent(context.thread, context.fold, idx, run),
-        _ => false,
-    }
-}
-
-fn draw_bubble_item(
-    context: BubbleRenderContext<'_>,
-    drawn: &mut Drawn,
-    cur: &mut Option<Open>,
-    close: impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: impl Fn(&mut Drawn),
-    idx: usize,
-    item: &Item,
-) {
-    if is_silent(&context, idx, item) {
-        drawn.starts.push(drawn.rows.len());
-        return;
-    }
-
-    if !joins(cur.as_ref(), item) {
-        close(drawn, cur);
-    }
-
-    drawn.starts.push(drawn.rows.len());
-
-    match item {
-        Item::Prompt { from, to, text, ts } if from == "owner" => {
-            close(drawn, cur);
-            gap(drawn);
-
-            owner_bubble(drawn, context.full, text, &to_note(to), *ts);
-        }
-        Item::Settled { .. } => {
-            render_bubble_settled(&context, drawn, cur, &close, &gap, idx, item);
-        }
-        // the owner's alone is in this form
-        Item::Prompt { .. } => {}
-        Item::Message(message) => {
-            close(drawn, cur);
-
-            if !sections::follows_message(context.thread, idx) {
-                gap(drawn);
-            }
-
-            draw_message_row(&context, drawn, idx, message);
-        }
-        Item::Text { .. } | Item::Run(_) | Item::Sub { .. } => {
-            render_bubble_text_run_sub(&context, drawn, cur, &close, &gap, idx, item);
-        }
-        Item::Kid { .. } => {
-            render_bubble_kid(&context, drawn, cur, &close, &gap, idx, item);
-        }
-        Item::Shell { .. } => {
-            render_bubble_shell(&context, drawn, cur, &close, &gap, idx, item);
-        }
-        Item::Note(note) => {
-            if note.level != Level::Gone {
-                close(drawn, cur);
-                draw_note(drawn, note, context.fold, context.width);
-            }
-        }
-        Item::Guard { .. } => {
-            render_bubble_guard(&context, drawn, cur, &close, &gap, idx, item);
-        }
-        Item::House(house) => {
-            close(drawn, cur);
-            draw_house_row(&context, drawn, idx, house);
-        }
-    }
-}
-
 /// ITEM goes on in the open box CUR: the same agent's text or work.
 fn joins(cur: Option<&Open>, item: &Item) -> bool {
     match item {
@@ -183,109 +286,6 @@ fn joins(cur: Option<&Open>, item: &Item) -> bool {
         }
         _ => false,
     }
-}
-
-fn finish_draw_bubbles(
-    thread: &Thread,
-    colors: &HashMap<String, Color>,
-    ask: &Picker,
-    context: BubbleFinishLayout,
-    close: impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: impl Fn(&mut Drawn),
-) -> Drawn {
-    let BubbleFinishLayout {
-        width,
-        inner,
-        mut drawn,
-    } = context;
-
-    if let Some(open_ask) = thread.asks.first() {
-        gap(&mut drawn);
-        let attention = theme::pal().attention();
-        let border = box_style(attention);
-        let name = ask_title(thread, color_of(colors, &open_ask.agent), theme::fg(attention));
-        let top = head_row(width, border, name, "");
-
-        let mut cur = Some(Open {
-            start: drawn.rows.len(),
-            border,
-            agent: None,
-            minute: String::new(),
-            name: Vec::new(),
-            wave: None,
-        });
-
-        drawn.rows.push(top);
-        let bar = [Span::styled("  ", border)];
-
-        ask_rows(&mut drawn, open_ask, inner, &bar, ask);
-        close(&mut drawn, &mut cur);
-    }
-
-    drawn
-}
-
-mod messages;
-use messages::{draw_agent_bubble, draw_settled_bubble};
-
-#[derive(Clone, Copy)]
-pub(super) struct BubbleRenderContext<'render> {
-    pub(super) thread: &'render Thread,
-    pub(super) colors: &'render HashMap<String, Color>,
-    pub(super) roster: &'render [(String, String)],
-    pub(super) fold: &'render Fold<'render>,
-    /// The stream's columns (the owner's bubbles).
-    pub(super) full: usize,
-    /// An agent's box: max. `AGENT_WIDTH`.
-    pub(super) width: usize,
-    pub(super) inner: usize,
-    pub(super) last_of: &'render HashMap<&'render str, usize>,
-}
-
-pub(super) struct BubbleFinishLayout {
-    pub(super) width: usize,
-    pub(super) inner: usize,
-    pub(super) drawn: Drawn,
-}
-
-fn close_bubble(width: usize, drawn: &mut Drawn, cur: &mut Option<Open>) {
-    let Some(open) = cur.take() else { return };
-
-    // 1 blank row above the name row and 1 below it (0 below the 1st row)
-    drawn.rows.push(Row::plain(Line::raw("")));
-
-    for row in &mut drawn.rows[open.start..] {
-        close_row(width, open.border, row);
-    }
-
-    if open.name.is_empty() {
-        return;
-    }
-
-    let room = open.wave.map_or(0, |_| super::progress::room(width));
-    let (mut bottom, wave_at) = name_row(width, open.border, open.name, usize::from(room));
-
-    fill_bg(&mut bottom, open.border.bg, 0);
-
-    let border = open.border;
-
-    if let (Some(color), Some(agent)) = (open.wave, open.agent) {
-        drawn.waves.push(Wave {
-            row: drawn.rows.len(),
-            col: wave_at,
-            color,
-            agent,
-            room,
-            border: open.border,
-        });
-    }
-
-    drawn.rows.push(bottom);
-
-    let mut below = Row::plain(Line::raw(""));
-
-    close_row(width, border, &mut below);
-    drawn.rows.push(below);
 }
 
 /// The note in an owner bubble's top border: its recipients when more than 1.
@@ -338,9 +338,3 @@ fn last_working_items(thread: &Thread) -> HashMap<&str, usize> {
         .filter(|&(_, last)| turn_at.is_none_or(|turn| last > turn))
         .collect()
 }
-
-mod routes;
-use routes::{
-    draw_house_row, draw_message_row, render_bubble_guard, render_bubble_kid, render_bubble_settled,
-    render_bubble_shell, render_bubble_text_run_sub,
-};

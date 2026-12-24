@@ -6,7 +6,63 @@ use crate::ui::filter_row;
 
 impl SequenceBar {
     pub(crate) fn render(&mut self, frame: &mut Frame, area: Rect, focus: bool) {
-        render_sequence_bar(self, frame, area, focus);
+        self.popup_state.bar = Rect::default();
+        self.popup_state.popup = Rect::default();
+        self.popup_state.rows.clear();
+
+        if area.is_empty() {
+            return;
+        }
+
+        let anchor = Rect {
+            y: area.bottom() - 1,
+            height: 1,
+            ..area
+        };
+
+        self.popup_state.bar = anchor;
+        frame.render_widget(Clear, anchor);
+        let (spans, style) = self.bar_line(anchor.width);
+
+        let style = if self.popup_state.hover {
+            style.bg(theme::pal().surface1)
+        } else {
+            style
+        };
+
+        frame.render_widget(Paragraph::new(Line::from(spans)).style(style), anchor);
+
+        if !self.popup_state.open || area.height < 5 {
+            return;
+        }
+
+        let popup = Rect {
+            height: area.height - 1,
+            ..area
+        };
+
+        self.popup_state.popup = popup;
+        frame.render_widget(Clear, popup);
+        let (title, keys) = self.frame_text();
+        let block = Block::new()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Plain)
+            .border_style(theme::accent())
+            .title(Span::styled(format!(" {title} "), theme::accent_bold()))
+            .title_bottom(theme::frame_hints(keys, popup.width).right_aligned());
+        let inner = block.inner(popup);
+
+        frame.render_widget(block, popup);
+        let inner = Rect {
+            x: inner.x + 1,
+            width: inner.width.saturating_sub(2),
+            ..inner
+        };
+        if inner.height == 0 {
+            return;
+        }
+
+        draw_mode(frame, focus, inner, self);
     }
 }
 
@@ -138,64 +194,4 @@ fn draw_sequence_picker(frame: &mut Frame<'_>, focus: bool, inner: Rect, query: 
 
     bar.list(frame, list, &rows, focus);
     filter_row::mark(frame.buffer_mut(), list, query);
-}
-
-fn render_sequence_bar(state: &mut SequenceBar, frame: &mut Frame, area: Rect, focus: bool) {
-    state.popup_state.bar = Rect::default();
-    state.popup_state.popup = Rect::default();
-    state.popup_state.rows.clear();
-
-    if area.is_empty() {
-        return;
-    }
-
-    let anchor = Rect {
-        y: area.bottom() - 1,
-        height: 1,
-        ..area
-    };
-
-    state.popup_state.bar = anchor;
-    frame.render_widget(Clear, anchor);
-    let (spans, style) = state.bar_line(anchor.width);
-
-    let style = if state.popup_state.hover {
-        style.bg(theme::pal().surface1)
-    } else {
-        style
-    };
-
-    frame.render_widget(Paragraph::new(Line::from(spans)).style(style), anchor);
-
-    if !state.popup_state.open || area.height < 5 {
-        return;
-    }
-
-    let popup = Rect {
-        height: area.height - 1,
-        ..area
-    };
-
-    state.popup_state.popup = popup;
-    frame.render_widget(Clear, popup);
-    let (title, keys) = state.frame_text();
-    let block = Block::new()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Plain)
-        .border_style(theme::accent())
-        .title(Span::styled(format!(" {title} "), theme::accent_bold()))
-        .title_bottom(theme::frame_hints(keys, popup.width).right_aligned());
-    let inner = block.inner(popup);
-
-    frame.render_widget(block, popup);
-    let inner = Rect {
-        x: inner.x + 1,
-        width: inner.width.saturating_sub(2),
-        ..inner
-    };
-    if inner.height == 0 {
-        return;
-    }
-
-    draw_mode(frame, focus, inner, state);
 }

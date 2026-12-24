@@ -1,287 +1,166 @@
 use super::{
-    Color, Drawn, Fold, HashMap, Item, Line, Modifier, Open, Row, Run, Span, Style, Thread, box_style, clock, color_of,
-    head_row, markdown, memo, minute_divider, owner_bubble, sections, theme, thought_rows,
+    Bubbles, Colors, Item, Line, Open, Row, Run, Span, Style, agent_name, box_style, clock, color_of, head_row, memo,
+    owner_bubble, sections, theme,
 };
+use crate::features::chat::{markdown, metadata, minute_divider, thought_rows};
 
-pub(super) fn draw_settled_bubble(
-    layout: BubbleAnswerLayout<'_>,
-    close: impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: impl Fn(&mut Drawn),
-    content: BubbleAnswerContent<'_>,
-) {
-    let BubbleAnswerLayout {
-        colors,
-        width,
-        inner,
-        drawn,
-        cur,
-    } = layout;
+impl Bubbles<'_> {
+    /// An answered ask: the question as the agent's message, the answer as the owner's.
+    pub(super) fn settled(&mut self, item: &Item) {
+        let Item::Settled {
+            agent,
+            question,
+            answer,
+            allow,
+            permission,
+            asked,
+            ts,
+        } = item
+        else {
+            return;
+        };
 
-    let BubbleAnswerContent {
-        agent,
-        question,
-        answer,
-        allow,
-        permission,
-        asked,
-        ts,
-    } = content;
+        let color = color_of(self.colors, agent);
+        let border = box_style(color);
+        let bar = [Span::styled("  ", border)];
 
-    // the question as the agent's message, the answer as the owner's
-    close(drawn, cur);
-    gap(drawn);
-    let border = open_answer_box(drawn, cur, width, colors, agent, permission, asked);
-    let bar = [Span::styled("  ", border)];
+        let (what, refusal) = if *permission {
+            (" asked to run", "denied")
+        } else {
+            (" asked", "declined")
+        };
 
-    drawn.rows.extend(markdown::plain(question, inner, theme::bold(), &bar));
-
-    if !allow {
-        let refusal = if permission { "denied" } else { "declined" };
-
-        drawn.rows.push(Row::plain(Line::from(bar.to_vec())));
-        drawn
-            .rows
-            .extend(markdown::plain(refusal, inner, theme::fg(theme::pal().caution()), &bar));
-    }
-
-    close(drawn, cur);
-
-    if allow {
-        let answer = if permission && answer.is_empty() {
+        // a permission has 0 words of its own
+        let answer = if *permission && answer.is_empty() {
             "allow"
         } else {
             answer
         };
 
-        gap(drawn);
-        owner_bubble(drawn, width, answer, "", ts);
-    }
-}
+        let name = vec![agent_name(agent, color), Span::styled(what, theme::muted())];
 
-pub(super) fn draw_agent_bubble(
-    mut context: BubbleAgentContext<'_>,
-    close: impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: impl Fn(&mut Drawn),
-    item: &Item,
-    agent: &str,
-    ts: u64,
-) {
-    let run = matches!(item, Item::Run(_));
-    let border = prepare_agent_bubble(&mut context, &close, &gap, (agent, run), ts);
+        self.open(border, head_row(self.width, border, Vec::new(), &clock(*asked)), name);
+        self.drawn
+            .rows
+            .extend(markdown::plain(question, self.inner, theme::bold(), &bar));
 
-    draw_agent_content(&mut context, item, agent, border);
-}
+        if !allow {
+            let style = theme::fg(theme::pal().caution());
 
-pub(super) fn draw_message(context: BubbleTextContext<'_>, agent: &str, text: &str, thoughts: &[String], key: usize) {
-    let BubbleTextContext {
-        roster,
-        fold,
-        inner,
-        drawn,
-        bar,
-    } = context;
+            self.drawn.rows.push(Row::plain(Line::from(bar.to_vec())));
+            self.drawn
+                .rows
+                .extend(markdown::plain(refusal, self.inner, style, &bar));
+        }
 
-    // the thoughts before the message: a folded line on its top
-    thought_rows(drawn, thoughts, key, fold, inner, bar);
+        self.close();
 
-    if !text.trim().is_empty() {
-        drawn.rows.extend(memo::markdown(text, inner, bar));
+        if *allow {
+            self.gap();
+            owner_bubble(&mut self.drawn, self.width, answer, "", *ts);
+        }
     }
 
-    let asks = super::super::metadata::needs_harness_rows(text, agent, roster, inner, &bar[..1]);
+    /// ITEM (text, a run, a subagent's end) in AGENT's box.
+    pub(super) fn agent_item(&mut self, idx: usize, item: &Item, agent: &str, ts: u64) {
+        let bar = Span::styled("  ", agent_border(self.colors, agent));
 
-    if !asks.is_empty() {
-        drawn.rows.push(Row::plain(Line::from(bar.to_vec())));
-        drawn.rows.extend(asks);
+        self.start_agent_item(idx, agent, matches!(item, Item::Run(_)), ts);
+        let site = self.site(idx, bar.clone());
+
+        match item {
+            Item::Text {
+                text, thoughts, key, ..
+            } => self.text(agent, text, thoughts, *key, &[bar]),
+            Item::Run(run) => sections::draw(&site, &mut self.drawn, run),
+            Item::Sub { sub, key, .. } => sections::draw_sub(&site, &mut self.drawn, *sub, *key),
+            _ => {}
+        }
     }
-}
-#[derive(Clone, Copy)]
-pub(super) struct BubbleAnswerContent<'render> {
-    pub(super) agent: &'render str,
-    pub(super) question: &'render str,
-    pub(super) answer: &'render str,
-    pub(super) allow: bool,
-    pub(super) permission: bool,
-    pub(super) asked: u64,
-    pub(super) ts: u64,
-}
 
-pub(super) struct BubbleAnswerLayout<'render> {
-    pub(super) colors: &'render HashMap<String, Color>,
-    pub(super) width: usize,
-    pub(super) inner: usize,
-    pub(super) drawn: &'render mut Drawn,
-    pub(super) cur: &'render mut Option<Open>,
-}
+    fn text(&mut self, agent: &str, text: &str, thoughts: &[String], key: usize, bar: &[Span<'static>; 1]) {
+        // the thoughts before the message: a folded line on its top
+        thought_rows(&mut self.drawn, thoughts, key, self.fold, self.inner, bar);
 
-pub(super) struct BubbleAgentContext<'render> {
-    pub(super) thread: &'render Thread,
-    pub(super) colors: &'render HashMap<String, Color>,
-    pub(super) roster: &'render [(String, String)],
-    pub(super) fold: &'render Fold<'render>,
-    pub(super) width: usize,
-    pub(super) inner: usize,
-    pub(super) drawn: &'render mut Drawn,
-    pub(super) cur: &'render mut Option<Open>,
-    pub(super) last_of: &'render HashMap<&'render str, usize>,
-    pub(super) idx: usize,
-}
+        if !text.trim().is_empty() {
+            self.drawn.rows.extend(memo::markdown(text, self.inner, bar));
+        }
 
-pub(super) struct BubbleTextContext<'render> {
-    pub(super) roster: &'render [(String, String)],
-    pub(super) fold: &'render Fold<'render>,
-    pub(super) inner: usize,
-    pub(super) drawn: &'render mut Drawn,
-    pub(super) bar: &'render [Span<'static>; 1],
-}
+        let asks = metadata::needs_harness_rows(text, agent, self.roster, self.inner, bar);
 
-/// The style of AGENT's box: its bg and rules in the agent's color.
-pub(super) fn agent_border(colors: &HashMap<String, Color>, agent: &str) -> Style {
-    box_style(color_of(colors, agent))
-}
+        if !asks.is_empty() {
+            self.drawn.rows.push(Row::plain(Line::from(bar.to_vec())));
+            self.drawn.rows.extend(asks);
+        }
+    }
 
-fn prepare_agent_bubble(
-    context: &mut BubbleAgentContext<'_>,
-    close: &impl Fn(&mut Drawn, &mut Option<Open>),
-    gap: &impl Fn(&mut Drawn),
-    (agent, run): (&str, bool),
-    ts: u64,
-) -> Style {
-    let color = color_of(context.colors, agent);
-    let border = agent_border(context.colors, agent);
-    let bar = [Span::styled("  ", border)];
+    /// What stands between AGENT's last item and item IDX: a new box, a divider with the minute, a blank row.
+    fn start_agent_item(&mut self, idx: usize, agent: &str, run: bool, ts: u64) {
+        let Some(open) = &mut self.cur else {
+            self.open_agent(idx, agent, ts);
+            return;
+        };
 
-    if context.cur.as_ref().and_then(|open| open.agent.as_deref()) != Some(agent) {
-        close(context.drawn, context.cur);
-        gap(context.drawn);
+        let blank = Row::plain(Line::from(Span::styled("  ", open.border)));
+        let minute = clock(ts);
 
-        let busy = at_work_to_the_end(context, agent);
-        let mut name = vec![Span::styled(
-            agent.to_owned(),
-            Style::default().fg(color).add_modifier(Modifier::BOLD),
-        )];
+        if run && sections::follows_run(self.thread, self.fold, idx) {
+            // the rows of 1 stretch of work: 0 between
+            return;
+        }
+
+        self.drawn.rows.push(blank.clone());
+
+        // a new minute in the same box: blank, `──── 13:42`, blank (the item's own)
+        if !run && open.minute != minute {
+            self.drawn.rows.push(minute_divider(self.width, open.border, &minute));
+            self.drawn.rows.push(blank);
+            open.minute = minute;
+        }
+    }
+
+    fn open_agent(&mut self, idx: usize, agent: &str, ts: u64) {
+        let color = color_of(self.colors, agent);
+        let border = agent_border(self.colors, agent);
+        let mut name = vec![agent_name(agent, color)];
 
         // its harness and model: `claude/opus`
-        if let Some((_, harness)) = context.roster.iter().find(|(name, _)| name == agent) {
+        if let Some((_, harness)) = self.roster.iter().find(|(name, _)| name == agent) {
             name.push(Span::raw("  "));
             name.push(Span::styled(harness.clone(), theme::muted()));
         }
 
         // the box's time: its 1st item's (a later minute: a divider with its time)
-        let top = head_row(context.width, border, Vec::new(), &clock(ts));
+        self.open(border, head_row(self.width, border, Vec::new(), &clock(ts)), name);
+        let wave = self.at_work_to_the_end(idx, agent).then_some(color);
 
-        *context.cur = Some(Open {
-            start: context.drawn.rows.len(),
-            border,
+        self.cur = self.cur.take().map(|open| Open {
             agent: Some(agent.to_owned()),
             minute: clock(ts),
-            name,
-            wave: busy.then_some(color),
+            wave,
+            ..open
         });
-        context.drawn.rows.push(top);
-    } else if run && sections::follows_run(context.thread, context.fold, context.idx) {
-        // the rows of 1 stretch of work: 0 between
-    } else if let Some(open) = context.cur.as_mut()
-        && !run
-        && open.minute != clock(ts)
-    {
-        // a new minute in the same box: blank, `──── 13:42`, blank (the item's own)
-        open.minute = clock(ts);
-        context.drawn.rows.push(Row::plain(Line::from(bar.to_vec())));
-        context
-            .drawn
-            .rows
-            .push(minute_divider(context.width, border, &open.minute));
-        context.drawn.rows.push(Row::plain(Line::from(bar.to_vec())));
-    } else {
-        // the next item of the box: 1 blank row between (0 below the top border)
-        context.drawn.rows.push(Row::plain(Line::from(bar.to_vec())));
     }
 
-    border
-}
+    /// AGENT works and every item from IDX on is its own: its box gets the wave.
+    fn at_work_to_the_end(&self, idx: usize, agent: &str) -> bool {
+        let own = |(i, item): (usize, &Item)| match item {
+            Item::Run(run) if sections::is_silent(self.thread, self.fold, idx + i, run) => true,
+            Item::Text { agent: owner, .. } | Item::Run(Run { agent: owner, .. }) | Item::Sub { agent: owner, .. } => {
+                owner == agent
+            }
+            _ => false,
+        };
 
-/// AGENT works and every item from this one on is its own: its box gets the wave.
-fn at_work_to_the_end(context: &BubbleAgentContext<'_>, agent: &str) -> bool {
-    let own = |(i, item): (usize, &Item)| match item {
-        Item::Run(run) if sections::is_silent(context.thread, context.fold, context.idx + i, run) => true,
-        Item::Text { agent: owner, .. } | Item::Run(Run { agent: owner, .. }) | Item::Sub { agent: owner, .. } => {
-            owner == agent
-        }
-        _ => false,
-    };
-
-    context.thread.working(agent)
-        && context.last_of.get(agent).is_some_and(|&last| {
-            last >= context.idx && context.thread.items[context.idx..=last].iter().enumerate().all(own)
-        })
-}
-
-fn draw_agent_content(context: &mut BubbleAgentContext<'_>, item: &Item, agent: &str, border: Style) {
-    let bar = [Span::styled("  ", border)];
-    let site = sections::Site {
-        thread: context.thread,
-        fold: context.fold,
-        item: context.idx,
-        width: context.inner,
-        margin: bar.to_vec(),
-    };
-
-    match item {
-        Item::Text {
-            text, thoughts, key, ..
-        } => {
-            draw_message(
-                BubbleTextContext {
-                    roster: context.roster,
-                    fold: context.fold,
-                    inner: context.inner,
-                    drawn: context.drawn,
-                    bar: &bar,
-                },
-                agent,
-                text,
-                thoughts,
-                *key,
-            );
-        }
-        Item::Run(run) => sections::draw(&site, context.drawn, run),
-        Item::Sub { sub, key, .. } => sections::draw_sub(&site, context.drawn, *sub, *key),
-        _ => {}
+        self.thread.working(agent)
+            && self
+                .last_of
+                .get(agent)
+                .is_some_and(|&last| last >= idx && self.thread.items[idx..=last].iter().enumerate().all(own))
     }
 }
 
-fn open_answer_box(
-    drawn: &mut Drawn,
-    cur: &mut Option<Open>,
-    width: usize,
-    colors: &HashMap<String, Color>,
-    agent: &str,
-    permission: bool,
-    asked: u64,
-) -> Style {
-    let color = color_of(colors, agent);
-    let border = box_style(color);
-    let what = if permission { " asked to run" } else { " asked" };
-    let name = vec![
-        Span::styled(
-            agent.to_owned(),
-            Style::default().fg(color).add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(what, theme::muted()),
-    ];
-
-    let top = head_row(width, border, Vec::new(), &clock(asked));
-
-    *cur = Some(Open {
-        start: drawn.rows.len(),
-        border,
-        agent: None,
-        minute: String::new(),
-        name,
-        wave: None,
-    });
-    drawn.rows.push(top);
-
-    border
+/// The style of AGENT's box: its bg and rules in the agent's color.
+pub(super) fn agent_border(colors: &Colors, agent: &str) -> Style {
+    box_style(color_of(colors, agent))
 }

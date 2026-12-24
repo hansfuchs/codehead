@@ -6,11 +6,6 @@ impl Merge {
     pub(super) fn draw_now(&mut self, frame: &mut Frame, area: Rect, focused: bool) {
         draw_merge(self, frame, area, focused);
     }
-
-    /// The open dropdown (status, own comment, labels) under its stop.
-    pub(super) fn draw_menu(&mut self, frame: &mut Frame, focused: bool) {
-        draw_dropdown(self, frame, focused);
-    }
 }
 
 /// Empty columns between the 2 panes of a wide view.
@@ -117,6 +112,5 @@ fn association_message(merge: &Merge) -> String {
 mod tabs;
 use tabs::{draw_read_state, draw_view_row, push_view_hits};
 mod dropdown;
-use dropdown::draw_dropdown;
 mod overview;
 use overview::draw_overview;

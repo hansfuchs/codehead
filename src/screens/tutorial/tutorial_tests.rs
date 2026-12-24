@@ -256,9 +256,7 @@ pub(super) fn screen(coach: &Coach, width: u16, height: u16) -> Vec<String> {
     terminal.draw(|frame| chrome(frame, coach, false, view, side)).unwrap();
     let buffer = terminal.backend().buffer();
 
-    (0..height)
-        .map(|y| (0..width).map(|x| buffer[(x, y)].symbol().to_string()).collect())
-        .collect()
+    crate::ui::test_screen::rows(buffer)
 }
 
 #[test]

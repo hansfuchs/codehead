@@ -147,7 +147,7 @@ fn read_body(file: &std::ffi::OsStr, stdin: &mut impl std::io::Read) -> Result<S
 
 /// Runs git's host call ARGS in the host, never returns then. A repo whose config the sandbox writes: returns.
 pub(crate) fn git_call(git: &std::path::Path, args: &[OsString], globals: &[OsString]) {
-    if config_read(&args[globals.len()..]) || config_writable(git, globals) {
+    if config_writable(git, globals) {
         return;
     }
 
@@ -202,60 +202,6 @@ fn dir_option(pair: &[OsString]) -> Option<&OsString> {
         [flag, dir] if flag == "-C" => Some(dir),
         _ => None,
     }
-}
-
-/// `git config` options that only read.
-const CONFIG_READS: [&str; 8] = [
-    "--get",
-    "--get-all",
-    "--get-regexp",
-    "--get-urlmatch",
-    "--get-color",
-    "--get-colorbool",
-    "--list",
-    "-l",
-];
-
-/// `git config` options that write.
-const CONFIG_WRITES: [&str; 8] = [
-    "--add",
-    "--replace-all",
-    "--unset",
-    "--unset-all",
-    "--rename-section",
-    "--remove-section",
-    "--edit",
-    "-e",
-];
-
-/// `git config` options whose value is the next arg.
-const CONFIG_VALUES: [&str; 6] = ["--file", "-f", "--blob", "--type", "--default", "--comment"];
-
-/// COMMAND is a `git config` that only reads: 0 host needed. A write runs in the host, which checks it.
-fn config_read(command: &[OsString]) -> bool {
-    let Some((sub, rest)) = command.split_first() else {
-        return false;
-    };
-
-    let words: Vec<std::borrow::Cow<str>> = rest.iter().map(|arg| arg.to_string_lossy()).collect();
-    let option = |names: &[&str]| words.iter().any(|word| names.contains(&word.as_ref()));
-    if sub != "config" || option(&CONFIG_WRITES) {
-        return false;
-    }
-
-    // the plain form: `git config NAME` reads, `git config NAME VALUE` writes
-    let mut positional = Vec::new();
-    let mut values = words.iter();
-
-    while let Some(word) = values.next() {
-        if CONFIG_VALUES.contains(&word.as_ref()) {
-            values.next();
-        } else if !word.starts_with('-') {
-            positional.push(word.as_ref());
-        }
-    }
-
-    option(&CONFIG_READS) || matches!(positional.as_slice(), ["get" | "list", ..] | [_])
 }
 
 /// The repo of GLOBALS has a `.git/config` this process may write: the sandbox's own repo, never a thread's checkout.

@@ -81,7 +81,13 @@ impl Coach {
     }
     /// New events of a task. true: a change.
     pub(crate) fn see(&mut self, events: &[Event]) -> bool {
-        observe_events(self, events)
+        let mut moved = false;
+
+        for event in events {
+            observe_event(self, &mut moved, event);
+        }
+
+        moved
     }
     /// T done (+ the tasks before it) once AFTER is done: an advanced task done out of order.
     pub(super) fn reach_from(&mut self, task: Task, after: Task) -> bool {
@@ -230,16 +236,6 @@ fn reach_task(coach: &mut Coach, task: Task) -> bool {
     }
 
     true
-}
-
-fn observe_events(coach: &mut Coach, events: &[Event]) -> bool {
-    let mut moved = false;
-
-    for event in events {
-        observe_event(coach, &mut moved, event);
-    }
-
-    moved
 }
 
 fn observe_event(coach: &mut Coach, moved: &mut bool, event: &Event) {

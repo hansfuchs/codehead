@@ -1,7 +1,5 @@
 //! The rail of a sequence: 1 row per node, loops and gate outcomes as arcs right of the titles.
 
-use std::ops::ControlFlow;
-
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -29,7 +27,7 @@ pub(crate) fn draw(
     focus: bool,
     offset: usize,
 ) -> Vec<(Rect, usize)> {
-    let hits = Vec::new();
+    let mut hits = Vec::new();
 
     if area.width < 12 || area.height == 0 {
         return hits;
@@ -63,106 +61,44 @@ pub(crate) fn draw(
     let text_w = natural.min(room).max(10).min(area.width);
     let shown = usize::from(area.height);
 
-    draw_rows_and_arcs(
-        buf,
-        RailViewport {
-            area,
-            cursor,
-            focus,
-            offset,
-            arcs_w,
-            text_w,
-        },
-        rows,
-        arcs,
-        hits,
-        &order,
-        shown,
-    )
-}
-
-fn draw_rows_and_arcs(
-    buf: &mut Buffer,
-    rail_viewport: RailViewport,
-    rows: &[Row],
-    arcs: &[Arc],
-    mut hits: Vec<(Rect, usize)>,
-    order: &[usize],
-    shown: usize,
-) -> Vec<(Rect, usize)> {
-    let RailViewport {
-        area,
-        cursor,
-        focus,
-        offset,
-        arcs_w,
-        text_w,
-    } = rail_viewport;
-
     for (index, row) in rows.iter().enumerate().skip(offset).take(shown) {
-        draw_row(
-            buf,
-            RailRowLayout {
-                area,
-                cursor,
-                focus,
-                offset,
-                hits: &mut hits,
-                text_w,
-            },
-            index,
-            row,
-        );
+        let y = area.y + (index - offset) as u16;
+        let row_area = Rect { y, height: 1, ..area };
+
+        draw_row(buf, row_area, text_w, cursor == Some(index), focus, index, row);
+        hits.push((row_area, index));
     }
 
-    // arcs
     let ax = area.x + text_w + 1;
 
+    let row_y = |i: usize| (i >= offset && i < offset + shown).then(|| area.y + (i - offset) as u16);
+
     for (col, &arc_index) in order.iter().enumerate() {
-        if let ControlFlow::Break(()) = draw_arc(
-            buf,
-            ArcLayout {
-                area,
-                offset,
-                arcs_w,
-                shown,
-                ax,
-                col,
-            },
-            arcs,
-            arc_index,
-        ) {
+        let cx = ax + 2 + 3 * col as u16;
+        if cx >= area.right() {
             break;
         }
+
+        draw_arc(buf, area, &arcs[arc_index], ax, cx, arcs_w, row_y);
     }
 
     hits
 }
 
-fn draw_arc(buf: &mut Buffer, context: ArcLayout, arcs: &[Arc], arc_index: usize) -> ControlFlow<()> {
-    let ArcLayout {
-        area,
-        offset,
-        arcs_w,
-        shown,
-        ax,
-        col,
-    } = context;
-
-    let arc = &arcs[arc_index];
-    let cx = ax + 2 + 3 * col as u16;
-    if cx >= area.right() {
-        return ControlFlow::Break(());
-    }
-
+fn draw_arc(
+    buf: &mut Buffer,
+    area: Rect,
+    arc: &Arc,
+    ax: u16,
+    cx: u16,
+    arcs_w: u16,
+    row_y: impl Fn(usize) -> Option<u16>,
+) {
     let style = if arc.loops {
         theme::fg(theme::pal().info())
     } else {
         theme::fg(theme::pal().attention())
     };
-
-    let (top, bottom) = (arc.from.min(arc.to), arc.from.max(arc.to));
-    let row_y = |i: usize| -> Option<u16> { (i >= offset && i < offset + shown).then(|| area.y + (i - offset) as u16) };
 
     let set = |buf: &mut Buffer, x: u16, y: u16, symbol: &str| {
         if x < area.right() {
@@ -175,132 +111,38 @@ fn draw_arc(buf: &mut Buffer, context: ArcLayout, arcs: &[Arc], arc_index: usize
             set(buf, ax, y, "↺");
         }
     } else {
-        draw_arc_span(
-            buf,
-            ArcTargetLayout {
-                ax,
-                arc,
-                cx,
-                top,
-                bottom,
-            },
-            row_y,
-            set,
-        );
+        for (i, y) in (arc.from.min(arc.to)..=arc.from.max(arc.to)).filter_map(|i| Some((i, row_y(i)?))) {
+            draw_arc_row(buf, arc, i, y, ax, cx, set);
+        }
     }
 
     // the label right of every arc column, on the source row
     if let Some(y) = row_y(arc.from) {
         draw_arc_label(buf, area, arc, ax, arcs_w, y, style);
     }
-
-    ControlFlow::Continue(())
 }
 
-fn draw_arc_span(
-    buf: &mut Buffer,
-    context: ArcTargetLayout<'_>,
-    row_y: impl Fn(usize) -> Option<u16>,
-    set: impl Fn(&mut Buffer, u16, u16, &str),
-) {
-    let ArcTargetLayout {
-        ax,
-        arc,
-        cx,
-        top,
-        bottom,
-    } = context;
-
-    for i in top..=bottom {
-        draw_arc_row(
-            buf,
-            ArcRowLayout {
-                ax,
-                arc,
-                cx,
-                top,
-                bottom,
-                i,
-            },
-            &row_y,
-            &set,
-        );
-    }
-}
-
-fn draw_arc_row(
-    buf: &mut Buffer,
-    context: ArcRowLayout<'_>,
-    row_y: &impl Fn(usize) -> Option<u16>,
-    set: &impl Fn(&mut Buffer, u16, u16, &str),
-) {
-    let ArcRowLayout {
-        ax,
-        arc,
-        cx,
-        top,
-        bottom,
-        i,
-    } = context;
-    let Some(y) = row_y(i) else {
-        return;
-    };
-
-    if i == top || i == bottom {
-        // the end rows: a horizontal run to the column, the corner, the arrow at the target
-        let target = i == arc.to;
-
-        set(buf, ax, y, if target { "◀" } else { "─" });
-
-        for x in ax + 1..cx {
-            let cur = buf[(x, y)].symbol().to_string();
-
-            set(buf, x, y, crossing_symbol(&cur));
-        }
-
-        set(buf, cx, y, if i == top { "┐" } else { "┘" });
-    } else {
-        set(buf, cx, y, "│");
-    }
-}
-
-fn draw_row(buf: &mut Buffer, context: RailRowLayout<'_>, index: usize, row: &Row) {
-    let RailRowLayout {
-        area,
-        cursor,
-        focus,
-        offset,
-        hits,
-        text_w,
-    } = context;
-
-    let y = area.y + (index - offset) as u16;
-    let row_area = Rect { y, height: 1, ..area };
-    let on = cursor == Some(index);
-
+fn draw_row(buf: &mut Buffer, row_area: Rect, text_w: u16, on: bool, focus: bool, index: usize, row: &Row) {
     let base = rail_row_style(on, focus);
 
     clear_selected_row(buf, row_area, on, base);
 
-    let mut x = area.x;
+    let mut x = row_area.x;
 
     let put = |buf: &mut Buffer, x: &mut u16, text: &str, style: Style, end: u16| {
-        put_text(
-            RailTextLayout {
-                focus,
-                y,
-                on,
-                base,
-                x,
-                style,
-                end,
-            },
-            buf,
-            text,
-        );
+        let style = if on {
+            base.patch(Style {
+                fg: style.fg.filter(|_| !focus),
+                ..Style::default()
+            })
+        } else {
+            style
+        };
+
+        put_text(buf, x, row_area.y, text, style, end);
     };
 
-    let end = area.x + text_w;
+    let end = row_area.x + text_w;
 
     put(buf, &mut x, &format!("{:>2} ", index + 1), theme::muted(), end);
     put(buf, &mut x, &format!("{} ", row.mark.0), row.mark.1, end);
@@ -325,109 +167,51 @@ fn draw_row(buf: &mut Buffer, context: RailRowLayout<'_>, index: usize, row: &Ro
         put(buf, &mut x, " ", Style::default(), end);
         put(buf, &mut x, tag, *style, end);
     }
-
-    hits.push((row_area, index));
 }
 
-fn put_text(context: RailTextLayout<'_>, buf: &mut Buffer, text: &str) {
-    let RailTextLayout {
-        focus,
-        y,
-        on,
-        base,
-        x,
-        style,
-        end,
-    } = context;
+/// Row I of ARC at Y, from the titles (AX) to its column CX.
+fn draw_arc_row(
+    buf: &mut Buffer,
+    arc: &Arc,
+    i: usize,
+    y: u16,
+    ax: u16,
+    cx: u16,
+    set: impl Fn(&mut Buffer, u16, u16, &str),
+) {
+    if i != arc.from && i != arc.to {
+        set(buf, cx, y, "│");
+        return;
+    }
 
+    // the end rows: a horizontal run to the column, the corner, the arrow at the target
+    set(buf, ax, y, if i == arc.to { "◀" } else { "─" });
+
+    for x in ax + 1..cx {
+        let cur = buf[(x, y)].symbol().to_string();
+
+        set(buf, x, y, crossing_symbol(&cur));
+    }
+
+    set(buf, cx, y, if i == arc.from.min(arc.to) { "┐" } else { "┘" });
+}
+
+/// TEXT at X, Y in STYLE, cut before END; X moves behind it.
+fn put_text(buf: &mut Buffer, x: &mut u16, y: u16, text: &str, style: Style, end: u16) {
     for ch in text.chars() {
-        if let ControlFlow::Break(()) = put_char(buf, RailCellStyle { focus, on, base, style }, y, x, end, ch) {
+        let char_w = ch.width().unwrap_or(0) as u16;
+        if *x + char_w > end {
             break;
         }
+
+        buf[(*x, y)].set_symbol(&printable(ch)).set_style(style);
+        *x += char_w.max(1);
     }
-}
-
-fn put_char(
-    buf: &mut Buffer,
-    rail_cell_style: RailCellStyle,
-    y: u16,
-    x: &mut u16,
-    end: u16,
-    ch: char,
-) -> ControlFlow<()> {
-    let RailCellStyle { focus, on, base, style } = rail_cell_style;
-
-    let char_w = ch.width().unwrap_or(0) as u16;
-    if *x + char_w > end {
-        return ControlFlow::Break(());
-    }
-
-    let style = if on {
-        base.patch(Style {
-            fg: if focus { None } else { style.fg },
-            ..Style::default()
-        })
-    } else {
-        style
-    };
-
-    buf[(*x, y)].set_symbol(&printable(ch)).set_style(style);
-    *x += char_w.max(1);
-
-    ControlFlow::Continue(())
 }
 
 #[cfg(test)]
 #[path = "sequences_rail_tests.rs"]
 mod tests;
-
-#[derive(Clone, Copy)]
-struct ArcLayout {
-    area: Rect,
-    offset: usize,
-    arcs_w: u16,
-    shown: usize,
-    ax: u16,
-    col: usize,
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct ArcTargetLayout<'arc> {
-    pub(super) ax: u16,
-    pub(super) arc: &'arc Arc,
-    pub(super) cx: u16,
-    pub(super) top: usize,
-    pub(super) bottom: usize,
-}
-
-#[derive(Clone, Copy)]
-struct ArcRowLayout<'arc> {
-    ax: u16,
-    arc: &'arc Arc,
-    cx: u16,
-    top: usize,
-    bottom: usize,
-    i: usize,
-}
-
-pub(super) struct RailRowLayout<'hits> {
-    pub(super) area: Rect,
-    pub(super) cursor: Option<usize>,
-    pub(super) focus: bool,
-    pub(super) offset: usize,
-    pub(super) hits: &'hits mut Vec<(Rect, usize)>,
-    pub(super) text_w: u16,
-}
-
-struct RailTextLayout<'x> {
-    focus: bool,
-    y: u16,
-    on: bool,
-    base: Style,
-    x: &'x mut u16,
-    style: Style,
-    end: u16,
-}
 
 fn draw_arc_label(buf: &mut Buffer, area: Rect, arc: &Arc, ax: u16, arcs_w: u16, y: u16, style: Style) {
     let lx = ax + arcs_w;
@@ -470,22 +254,4 @@ fn clear_selected_row(buf: &mut Buffer, row_area: Rect, on: bool, base: Style) {
             buf[(x, row_area.y)].set_symbol(" ").set_style(base);
         }
     }
-}
-
-#[derive(Clone, Copy)]
-struct RailViewport {
-    area: Rect,
-    cursor: Option<usize>,
-    focus: bool,
-    offset: usize,
-    arcs_w: u16,
-    text_w: u16,
-}
-
-#[derive(Clone, Copy)]
-struct RailCellStyle {
-    focus: bool,
-    on: bool,
-    base: Style,
-    style: Style,
 }

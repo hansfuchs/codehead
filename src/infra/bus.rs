@@ -174,6 +174,25 @@ pub(crate) fn channel<T>() -> (Tx<T>, Receiver<T>) {
     (Tx(tx), rx)
 }
 
+/// WORK on a thread, for 1 result: `taken` reads it.
+pub(crate) fn job<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
+    let (tx, rx) = channel();
+
+    std::thread::spawn(move || {
+        let _ = tx.send(work());
+    });
+
+    rx
+}
+
+/// The result of JOB, once: JOB is None from then on. None: 0 job, or still on its way.
+pub(crate) fn taken<T>(job: &mut Option<Receiver<T>>) -> Option<T> {
+    let result = job.as_ref()?.try_recv().ok()?;
+
+    *job = None;
+    Some(result)
+}
+
 /// (read end, write end) of the self-pipe, both non-blocking.
 fn pipe() -> Option<(RawFd, RawFd)> {
     static PIPE: OnceLock<Option<(RawFd, RawFd)>> = OnceLock::new();

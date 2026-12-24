@@ -27,19 +27,12 @@ fn screen(mention: &mut Mention, input: &mut TextArea, agents: &[Agent]) -> Stri
 /// The screen of WIDTH x HEIGHT, the prompt on its 2nd last row.
 fn sized_screen(mention: &mut Mention, input: &mut TextArea, agents: &[Agent], (width, height): (u16, u16)) -> String {
     let prompt = Rect::new(2, height - 2, width - 4, 1);
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
 
-    term.draw(|frame| {
+    let text = crate::ui::test_screen::drawn(width, height, |frame| {
         input.render(frame, prompt, true);
         mention.render(frame, input, agents, frame.area(), prompt);
     })
-    .unwrap();
-
-    let buf = term.backend().buffer().clone();
-    let text = (0..height)
-        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n");
+    .join("\n");
 
     if std::env::var_os("SHOW").is_some() {
         eprintln!("{text}");

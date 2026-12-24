@@ -1,5 +1,6 @@
 use super::{Duration, Frame, Line, Paragraph, Rect, Row, Sec, Source, Span, Style, SystemTime, View, theme};
 use crate::ui::filter_row;
+use ratatui::style::Modifier;
 use std::path::Path;
 
 /// Columns a preview right of the list needs; fewer: the preview below the list.
@@ -18,12 +19,12 @@ impl View {
 
         // the list column on the section bg, as the sidebars
         if !self.files.is_empty() {
-            let (list_width, _, list, _) = file_layout(area, frame.area().width);
+            let (_, list, _) = file_layout(area, frame.area().width);
 
             theme::fill(
                 frame.buffer_mut(),
                 Rect {
-                    width: list_width,
+                    width: list.width,
                     height: list.bottom() - area.y,
                     ..area
                 },
@@ -73,7 +74,7 @@ fn draw_section_heading(frame: &mut Frame<'_>, area: Rect, section: Sec) {
     frame.render_widget(
         Paragraph::new(Span::styled(
             format!(" {}", section.label()),
-            theme::muted().add_modifier(ratatui::style::Modifier::BOLD),
+            theme::muted().add_modifier(Modifier::BOLD),
         )),
         area,
     );
@@ -112,7 +113,7 @@ fn fit_name(name: String, marks: &[usize], room: usize, title: bool) -> (String,
     )
 }
 
-fn draw_file_row(frame: &mut Frame<'_>, lw: u16, now: u64, hit: Style, area: Rect, position: usize, view: &mut View) {
+fn draw_file_row(view: &View, frame: &mut Frame<'_>, now: u64, area: Rect, position: usize) {
     let (i, marks) = &view.visible[position];
     let entry = &view.files[*i];
 
@@ -133,7 +134,7 @@ fn draw_file_row(frame: &mut Frame<'_>, lw: u16, now: u64, hit: Style, area: Rec
     };
 
     let name = view.label(entry);
-    let room = usize::from(lw).saturating_sub(age.chars().count() + 5);
+    let room = usize::from(area.width).saturating_sub(age.chars().count() + 5);
     let sel = position == view.at;
     let state = if sel { theme::pill() } else { Style::default() };
 
@@ -146,40 +147,13 @@ fn draw_file_row(frame: &mut Frame<'_>, lw: u16, now: u64, hit: Style, area: Rec
         marks,
         if sel { state } else { theme::text() },
         if sel {
-            state.add_modifier(ratatui::style::Modifier::UNDERLINED)
+            state.add_modifier(Modifier::UNDERLINED)
         } else {
-            hit
+            theme::accent_bold().add_modifier(Modifier::UNDERLINED)
         },
     ));
     spans.push(Span::styled(format!(" {age}"), theme::muted()));
     frame.render_widget(Paragraph::new(Line::from(spans)).style(state), area);
-}
-
-fn draw_list_row(
-    frame: &mut Frame<'_>,
-    context: FileListLayout,
-    now: u64,
-    hit: Style,
-    index: usize,
-    row: &Row,
-    view: &mut View,
-) {
-    let FileListLayout { lw, list, top } = context;
-
-    let y = list.y + (index - top) as u16;
-    let area = Rect { y, height: 1, ..list };
-
-    view.drawn.push((y, *row));
-
-    match *row {
-        Row::Gap => {}
-        Row::Head(section) => {
-            draw_section_heading(frame, area, section);
-        }
-        Row::File(position) => {
-            draw_file_row(frame, lw, now, hit, area, position, view);
-        }
-    }
 }
 
 fn note_list_topic(hit: &mut bool, topic: &crate::infra::bus::Topic, view: &View) {
@@ -194,13 +168,6 @@ fn note_list_topic(hit: &mut bool, topic: &crate::infra::bus::Topic, view: &View
             .any(|root| root.starts_with(dir) || dir.starts_with(root)),
         _ => false,
     };
-}
-
-#[derive(Clone, Copy)]
-struct FileListLayout {
-    lw: u16,
-    list: Rect,
-    top: usize,
 }
 
 fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
@@ -224,7 +191,7 @@ fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    let (lw, fr, list, preview) = file_layout(area, frame.area().width);
+    let (fr, list, preview) = file_layout(area, frame.area().width);
 
     draw_filter_header(view, frame, fr);
 
@@ -243,48 +210,37 @@ fn draw_view(view: &mut View, frame: &mut Frame, area: Rect) {
 
     view.at = view.at.min(view.visible.len() - 1);
     let rows = view.rows();
-    let height = usize::from(list.height);
+    let top = first_visible_row(&rows, view.at, usize::from(list.height));
 
-    let top = first_visible_row(&rows, view.at, height);
-
-    let now = crate::engine::now_secs();
-
-    draw_rows_and_preview(
-        view,
-        frame,
-        FileRowsLayout {
-            lw,
-            list,
-            preview,
-            rows: &rows,
-            top,
-            now,
-        },
-        height,
-    );
+    draw_rows(view, frame, &rows[top..]);
+    draw_preview(view, frame);
 }
 
-fn draw_rows_and_preview(view: &mut View, frame: &mut Frame<'_>, file_rows_layout: FileRowsLayout<'_>, height: usize) {
-    let FileRowsLayout {
-        lw,
-        list,
-        preview,
-        rows,
-        top,
-        now,
-    } = file_rows_layout;
+/// ROWS from the top of the list on, as many as fit.
+fn draw_rows(view: &mut View, frame: &mut Frame<'_>, rows: &[Row]) {
+    let list = view.list;
+    let now = crate::engine::now_secs();
 
-    let hit = Style::default()
-        .fg(theme::pal().accent)
-        .add_modifier(ratatui::style::Modifier::BOLD | ratatui::style::Modifier::UNDERLINED);
+    for (y, row) in (list.y..list.bottom()).zip(rows) {
+        let area = Rect { y, height: 1, ..list };
 
-    for (index, row) in rows.iter().enumerate().skip(top).take(height) {
-        draw_list_row(frame, FileListLayout { lw, list, top }, now, hit, index, row, view);
+        view.drawn.push((y, *row));
+
+        match *row {
+            Row::Gap => {}
+            Row::Head(section) => draw_section_heading(frame, area, section),
+            Row::File(position) => draw_file_row(view, frame, now, area, position),
+        }
     }
 
     view.source_reads
         .list_fx
         .apply(frame, list, view.source_reads.list_version);
+}
+
+/// The file at the cursor.
+fn draw_preview(view: &mut View, frame: &mut Frame<'_>) {
+    let preview = view.preview;
 
     let Some((path, page)) = view.cur().map(|entry| (entry.path.clone(), entry.page().cloned())) else {
         return;
@@ -310,7 +266,8 @@ fn draw_rows_and_preview(view: &mut View, frame: &mut Frame<'_>, file_rows_layou
     view.draw_text_preview(frame, preview, &path);
 }
 
-fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
+/// The filter row, the list, the preview.
+fn file_layout(area: Rect, screen: u16) -> (Rect, Rect, Rect) {
     // the width of the merge tab's PR list
     let lw = crate::ui::sidebar::width(screen).min(area.width);
 
@@ -332,7 +289,7 @@ fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
             ..area
         };
 
-        return (area.width, fr, list, preview);
+        return (fr, list, preview);
     }
 
     let fr = Rect {
@@ -352,7 +309,7 @@ fn file_layout(area: Rect, screen: u16) -> (u16, Rect, Rect, Rect) {
         ..area
     };
 
-    (lw, fr, list, preview)
+    (fr, list, preview)
 }
 
 fn draw_filter_header(view: &mut View, frame: &mut Frame, fr: Rect) {
@@ -367,16 +324,6 @@ fn draw_filter_header(view: &mut View, frame: &mut Frame, fr: Rect) {
     };
 
     filter_row::draw_input(frame, fr, &mut view.filter_input.filter, &look);
-}
-
-#[derive(Clone, Copy)]
-struct FileRowsLayout<'rows> {
-    lw: u16,
-    list: Rect,
-    preview: Rect,
-    rows: &'rows [Row],
-    top: usize,
-    now: u64,
 }
 
 fn first_visible_row(rows: &[Row], cursor: usize, height: usize) -> usize {

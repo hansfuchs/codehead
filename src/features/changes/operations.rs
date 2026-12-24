@@ -171,10 +171,7 @@ pub(super) fn pr_every(pr: Option<&crate::domain::changes::Pr>) -> Duration {
 fn poll_ship_view(view: &mut View) -> bool {
     let mut changed = false;
 
-    if let Some(rx) = &view.pull_request.pr_read
-        && let Ok(pr) = rx.try_recv()
-    {
-        view.pull_request.pr_read = None;
+    if let Some(pr) = crate::infra::bus::taken(&mut view.pull_request.pr_read) {
         changed = view.pull_request.pr != pr;
         view.pull_request.pr = pr;
     }
@@ -193,21 +190,12 @@ fn poll_ship_view(view: &mut View) -> bool {
             .is_none_or(|read_at| read_at.elapsed() > pr_every(view.pull_request.pr.as_ref()))
     {
         view.pull_request.pr_at = Some(Instant::now());
-        let (tx, rx) = crate::infra::bus::channel();
         let dir = view.dir.clone();
 
-        std::thread::spawn(move || {
-            let _ = tx.send(pr_state(&dir));
-        });
-
-        view.pull_request.pr_read = Some(rx);
+        view.pull_request.pr_read = Some(crate::infra::bus::job(move || pr_state(&dir)));
     }
 
-    if let Some(rx) = &view.operation_state.ci
-        && let Ok(result) = rx.try_recv()
-    {
-        view.operation_state.ci = None;
-
+    if let Some(result) = crate::infra::bus::taken(&mut view.operation_state.ci) {
         match result {
             Ok(message) => view.operation_state.outbox.push(message),
             Err(error) => view.operation_state.note = Some(format!("CI: {error}")),
@@ -220,12 +208,9 @@ fn poll_ship_view(view: &mut View) -> bool {
 }
 
 fn poll_op_view(view: &mut View) -> bool {
-    let Some(rx) = &view.operation_state.op else {
+    let Some(result) = crate::infra::bus::taken(&mut view.operation_state.op) else {
         return false;
     };
-    let Ok(result) = rx.try_recv() else { return false };
-
-    view.operation_state.op = None;
 
     // the push ended: its commits pushed (the read after it agrees), else back to UNPUSHED
     let gone = if std::mem::take(&mut view.operation_state.pushes) {

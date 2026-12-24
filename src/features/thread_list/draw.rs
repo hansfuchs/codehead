@@ -8,7 +8,79 @@ use crate::ui::filter_row;
 impl ThreadList {
     /// Filter, repo tabs, view tabs, the list (the host's views: `list`, the host draws them).
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, tick: usize) {
-        draw_thread_list(self, frame, area, tick);
+        self.poll(true);
+        self.hit_regions.rows.clear();
+        self.hit_regions.act_rows.clear();
+
+        if area.height < 6 {
+            return;
+        }
+
+        // the rows below the search box, from 0 on
+        let row = |i: u16| Rect {
+            y: area.y + filter_row::HEIGHT + i,
+            height: 1,
+            ..area
+        };
+
+        draw_filter_header(
+            self,
+            frame,
+            Rect {
+                height: filter_row::HEIGHT,
+                ..area
+            },
+        );
+
+        draw_tab_rows(self, frame, row);
+        let mut status = if self.has_repos() { 2 } else { 1 };
+
+        if self.has_spaces() {
+            self.draw_space_row(frame, row(status));
+            status += 1;
+        }
+
+        let mut list = Rect {
+            y: row(status + 1).y,
+            height: area.height.saturating_sub(filter_row::HEIGHT + status + 1),
+            ..area
+        };
+
+        // the question / the status: the last rows (a long one wraps)
+        self.ask_later();
+        let foot_line = footer_line(self);
+
+        let foot_h = foot_line.as_ref().map_or(0, |line| foot_height(line, list));
+
+        let foot = Rect {
+            y: list.bottom().saturating_sub(foot_h),
+            height: foot_h,
+            ..list
+        };
+
+        if foot_line.is_some() {
+            list.height = list.height.saturating_sub(foot_h + 1);
+        }
+
+        self.list = list;
+
+        let count_width = if self.view.cards() {
+            self.draw_cards(frame, list, tick)
+        } else {
+            0
+        };
+
+        filter_row::mark(frame.buffer_mut(), list, &self.filter.text());
+
+        // after the cards: the count of hidden cards sits at the row's right end, the tabs left of it
+        draw_status_row(self, frame, row(status), count_width);
+
+        if let Some(line) = foot_line {
+            frame.render_widget(Clear, foot);
+            frame.render_widget(Paragraph::new(line).wrap(ratatui::widgets::Wrap { trim: false }), foot);
+        }
+
+        self.draw_over(frame, area);
     }
 }
 
@@ -40,82 +112,6 @@ fn draw_status_tabs(frame: &mut Frame<'_>, status_row: Rect, thread_list: &mut T
 
         frame.render_widget(Paragraph::new(Span::styled(tab.hint(), theme::muted())), hint_area);
     }
-}
-
-fn draw_thread_list(state: &mut ThreadList, frame: &mut Frame, area: Rect, tick: usize) {
-    state.poll(true);
-    state.hit_regions.rows.clear();
-    state.hit_regions.act_rows.clear();
-
-    if area.height < 6 {
-        return;
-    }
-
-    // the rows below the search box, from 0 on
-    let row = |i: u16| Rect {
-        y: area.y + filter_row::HEIGHT + i,
-        height: 1,
-        ..area
-    };
-
-    draw_filter_header(
-        state,
-        frame,
-        Rect {
-            height: filter_row::HEIGHT,
-            ..area
-        },
-    );
-
-    draw_tab_rows(state, frame, row);
-    let mut status = if state.has_repos() { 2 } else { 1 };
-
-    if state.has_spaces() {
-        state.draw_space_row(frame, row(status));
-        status += 1;
-    }
-
-    let mut list = Rect {
-        y: row(status + 1).y,
-        height: area.height.saturating_sub(filter_row::HEIGHT + status + 1),
-        ..area
-    };
-
-    // the question / the status: the last rows (a long one wraps)
-    state.ask_later();
-    let foot_line = footer_line(state);
-
-    let foot_h = foot_line.as_ref().map_or(0, |line| foot_height(line, list));
-
-    let foot = Rect {
-        y: list.bottom().saturating_sub(foot_h),
-        height: foot_h,
-        ..list
-    };
-
-    if foot_line.is_some() {
-        list.height = list.height.saturating_sub(foot_h + 1);
-    }
-
-    state.list = list;
-
-    let count_width = if state.view.cards() {
-        state.draw_cards(frame, list, tick)
-    } else {
-        0
-    };
-
-    filter_row::mark(frame.buffer_mut(), list, &state.filter.text());
-
-    // after the cards: the count of hidden cards sits at the row's right end, the tabs left of it
-    draw_status_row(state, frame, row(status), count_width);
-
-    if let Some(line) = foot_line {
-        frame.render_widget(Clear, foot);
-        frame.render_widget(Paragraph::new(line).wrap(ratatui::widgets::Wrap { trim: false }), foot);
-    }
-
-    state.draw_over(frame, area);
 }
 
 /// Status tabs or the archived note: a fixed row outside the scroll; `COUNT_WIDTH` columns at its right stay free.

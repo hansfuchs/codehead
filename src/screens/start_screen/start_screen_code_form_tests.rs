@@ -44,7 +44,7 @@ fn plain(app: &mut App, code: KeyCode) {
     key(app, code, KeyModifiers::NONE);
 }
 
-fn press(app: &mut App, column: u16, row: u16) {
+pub(crate) fn press(app: &mut App, column: u16, row: u16) {
     app.mouse(MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column,

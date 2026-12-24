@@ -23,8 +23,6 @@ pub(crate) trait Protocol: Send + 'static {
     fn incoming(&mut self, value: &Value) -> Result<(), String>;
     /// The setup gave its session (or thread).
     fn set_up(&self) -> bool;
-    /// The session ended (`exit` ran).
-    fn ended(&self) -> bool;
     /// The flag `exit` sets: true once the session ended.
     fn dead(&mut self) -> &mut bool;
     /// The harness's process id.
@@ -76,8 +74,32 @@ pub(crate) fn drop_queue<P: Protocol>(state: &mut P, busy: bool) {
     }
 }
 
+/// Time for `initialize` and the request after it to give a session (or thread).
+const SETUP_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Runs the protocol of STATE, its `initialize` request SENT: STDOUT is read here from now on.
+pub(crate) fn start<P: Protocol>(
+    state: P,
+    sent: Result<(), String>,
+    stdout: ChildStdout,
+    stderr: Tail,
+) -> Arc<Mutex<P>> {
+    if let Err(error) = sent {
+        state.out(Out::Event(Kind::Error {
+            message: format!("{}: {error}", P::NAME),
+        }));
+    }
+
+    let state = Arc::new(Mutex::new(state));
+
+    read(&state, stdout, stderr.clone());
+    watch_setup(&state, stderr, SETUP_TIMEOUT);
+
+    state
+}
+
 /// Read STDOUT into STATE until it closes, then end the session (its last stderr lines first).
-pub(crate) fn read<P: Protocol>(state: &Arc<Mutex<P>>, stdout: ChildStdout, stderr: Tail) {
+fn read<P: Protocol>(state: &Arc<Mutex<P>>, stdout: ChildStdout, stderr: Tail) {
     let state = state.clone();
 
     std::thread::spawn(move || {
@@ -93,12 +115,12 @@ pub(crate) fn read<P: Protocol>(state: &Arc<Mutex<P>>, stdout: ChildStdout, stde
 }
 
 /// End STATE's session when it has 0 session after TIMEOUT.
-pub(crate) fn watch_setup<P: Protocol>(state: &Arc<Mutex<P>>, stderr: Tail, timeout: Duration) {
+fn watch_setup<P: Protocol>(state: &Arc<Mutex<P>>, stderr: Tail, timeout: Duration) {
     let state = state.clone();
 
     std::thread::spawn(move || {
         let start = Instant::now();
-        let waiting = || state.lock().is_ok_and(|state| !state.set_up() && !state.ended());
+        let waiting = || state.lock().is_ok_and(|mut state| !state.set_up() && !*state.dead());
 
         while start.elapsed() < timeout && waiting() {
             std::thread::sleep(Duration::from_millis(250));
@@ -106,7 +128,7 @@ pub(crate) fn watch_setup<P: Protocol>(state: &Arc<Mutex<P>>, stderr: Tail, time
 
         if let Ok(mut state) = state.lock()
             && !state.set_up()
-            && !state.ended()
+            && !*state.dead()
         {
             state.exit(
                 &stderr,

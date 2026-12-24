@@ -1,18 +1,6 @@
 use super::*;
 use crate::domain::changes::rank::{Group, RFile};
-
-fn git(dir: &Path, args: &[&str]) {
-    let status = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .unwrap();
-
-    assert!(status.success(), "git {args:?}");
-}
+use crate::engine::bench::discovery::tests::git;
 
 fn bench(paths: &[&str]) -> Bench {
     Bench {

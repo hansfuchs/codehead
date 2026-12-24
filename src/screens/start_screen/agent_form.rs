@@ -55,68 +55,104 @@ pub(super) struct FormPick {
 
 impl AgentForm {
     pub(super) fn new(edit: Option<Agent>, styles: &[OutStyle], default_style: Option<&str>) -> AgentForm {
-        let mut name = TextArea::new(true, "lowercase name, e.g. nova");
-        let mut harness = TextArea::new(
-            true,
-            "claude · claude@work · codex/<model> · codex@work · opencode · goose · cursor · pi …",
-        );
-        let mut voice = TextArea::new(false, "tone + persona, e.g. dry humour, calls the owner boss");
-        let mut prompt = TextArea::new(false, "standing instructions: role, focus, rules (system prompt)");
-        let mut opts: Vec<(Option<String>, String)> = vec![(None, "none".into())];
-
-        opts.extend(styles.iter().map(|style| (Some(style.id.clone()), style.name.clone())));
-        let (mut color, mut mode) = (0, 0);
-        let mut models: Vec<String> = std::iter::once("default".to_string())
-            .chain(crate::infra::models::claude_aliases())
-            .collect();
-        let mut model = 0;
-        let effort = agents::effort()
-            .and_then(|level| agents::EFFORTS.iter().position(|x| *x == level))
-            .unwrap_or(0);
         let profile = agents::parse_profile(edit.as_ref().and_then(|agent| agent.prompt.as_deref()), default_style);
-
-        if let Some(agent) = &edit {
-            apply_existing_agent(
-                &mut name,
-                &mut harness,
-                &mut color,
-                &mut mode,
-                &mut models,
-                &mut model,
-                agent,
-            );
-        } else {
-            harness.set_text("claude");
-        }
-
-        voice.set_text(&profile.voice);
-        prompt.set_text(&profile.prompt);
-        let style = opts.iter().position(|(id, _)| *id == profile.style).unwrap_or(0);
+        let styles: Vec<(Option<String>, String)> = std::iter::once((None, "none".into()))
+            .chain(styles.iter().map(|style| (Some(style.id.clone()), style.name.clone())))
+            .collect();
 
         // saved, else what the agent tab shows (stable pick), else (new agent) a random regi
         let sprite = profile.sprite.clone().unwrap_or_else(|| match &edit {
             Some(agent) => sprites::default_for(&agent.name),
             None => sprites::random(crate::domain::avatar::Cat::Regi),
         });
-        let mut form = initial_form(FormValues {
-            edit,
-            name,
-            harness,
-            voice,
-            prompt,
-            opts,
-            color,
-            mode,
-            models,
-            model,
-            effort,
-            style,
-            sprite,
-        });
 
-        load_form_servers(&mut form);
+        let mut form = AgentForm {
+            name: TextArea::new(true, "lowercase name, e.g. nova"),
+            harness: TextArea::new(
+                true,
+                "claude · claude@work · codex/<model> · codex@work · opencode · goose · cursor · pi …",
+            ),
+            models: std::iter::once("default".to_string())
+                .chain(crate::infra::models::claude_aliases())
+                .collect(),
+            model: 0,
+            effort: agents::effort()
+                .and_then(|level| agents::EFFORTS.iter().position(|x| *x == level))
+                .unwrap_or(0),
+            voice: TextArea::new(false, "tone + persona, e.g. dry humour, calls the owner boss"),
+            prompt: TextArea::new(false, "standing instructions: role, focus, rules (system prompt)"),
+            color: 0,
+            mode: 0,
+            style: styles.iter().position(|(id, _)| *id == profile.style).unwrap_or(0),
+            styles,
+            sprite,
+            picker: None,
+            color_picker: None,
+            field: 0,
+            save: true,
+            error: None,
+            areas: [Rect::default(); FORM_FIELDS - 1],
+            orig: String::new(),
+            harnesses: installed_harnesses(),
+            pick: None,
+            mcp: Vec::new(),
+            mcp_cur: 0,
+            spaces: Vec::new(),
+            space: edit.as_ref().and_then(|agent| agent.space.clone()),
+            edit: None,
+        };
+
+        form.harness.set_text("claude");
+        form.voice.set_text(&profile.voice);
+        form.prompt.set_text(&profile.prompt);
+
+        if let Some(agent) = &edit {
+            form.load_agent(agent);
+        }
+
+        form.edit = edit;
+        form.load_servers();
+        form.orig = form.fingerprint();
 
         form
+    }
+
+    fn load_agent(&mut self, agent: &Agent) {
+        self.name.set_text(&agent.name);
+        self.color = agent.color.as_deref().and_then(agents::color_index).unwrap_or(0);
+        self.mode = agents::MODES.iter().position(|name| *name == agent.mode).unwrap_or(0);
+
+        if agent.harness != "claude" {
+            self.harness.set_text(&agent.harness_model());
+            return;
+        }
+
+        self.harness.set_text(&agent.login());
+
+        if let Some(saved) = agent.model.as_deref().filter(|saved| !saved.is_empty()) {
+            self.model = self.model_at(saved);
+        }
+    }
+
+    fn load_servers(&mut self) {
+        let own: Vec<String> = self
+            .edit
+            .as_ref()
+            .and_then(|agent| crate::engine::roster::get(&agent.name))
+            .map_or_default(|entry| entry.mcp);
+
+        self.mcp = crate::engine::servers::all()
+            .into_iter()
+            .map(|server| (server.name.clone(), own.contains(&server.name)))
+            .collect();
+    }
+
+    /// The index of claude model ID; a new one joins the list.
+    fn model_at(&mut self, id: &str) -> usize {
+        self.models.iter().position(|model| model == id).unwrap_or_else(|| {
+            self.models.push(id.to_string());
+            self.models.len() - 1
+        })
     }
 
     /// The form's values in 1 string: Esc asks before it drops a form that differs from `orig`.
@@ -230,11 +266,7 @@ impl AgentForm {
 
     fn set_claude_model(&mut self, login: &str, id: &str) {
         self.harness.load_text(login);
-
-        self.model = self.models.iter().position(|model| model == id).unwrap_or_else(|| {
-            self.models.push(id.to_string());
-            self.models.len() - 1
-        });
+        self.model = self.model_at(id);
     }
 
     /// `claude`, `claude@work/opus`, or the harness text as typed (other harnesses).
@@ -337,125 +369,16 @@ impl AgentForm {
     }
 }
 
-struct FormValues {
-    edit: Option<Agent>,
-    name: TextArea,
-    harness: TextArea,
-    voice: TextArea,
-    prompt: TextArea,
-    opts: Vec<(Option<String>, String)>,
-    color: usize,
-    mode: usize,
-    models: Vec<String>,
-    model: usize,
-    effort: usize,
-    style: usize,
-    sprite: Sprite,
-}
-
-fn initial_form(values: FormValues) -> AgentForm {
-    let FormValues {
-        edit,
-        name,
-        harness,
-        voice,
-        prompt,
-        opts,
-        color,
-        mode,
-        models,
-        model,
-        effort,
-        style,
-        sprite,
-    } = values;
-    let space = edit.as_ref().and_then(|agent| agent.space.clone());
-
-    AgentForm {
-        edit,
-        name,
-        harness,
-        models,
-        model,
-        effort,
-        voice,
-        prompt,
-        color,
-        mode,
-        style,
-        styles: opts,
-        picker: None,
-        color_picker: None,
-        sprite,
-        field: 0,
-        save: true,
-        error: None,
-        areas: [Rect::default(); FORM_FIELDS - 1],
-        orig: String::new(),
-        harnesses: crate::engine::harnesses::installed()
-            .into_iter()
-            .map(|harness| {
-                (
-                    harness.name.to_string(),
-                    harness.label.to_string(),
-                    harness.bin.to_string(),
-                )
-            })
-            .collect(),
-        pick: None,
-        mcp: Vec::new(),
-        mcp_cur: 0,
-        spaces: Vec::new(),
-        space,
-    }
-}
-
-fn load_form_servers(form: &mut AgentForm) {
-    let own: Vec<String> = form
-        .edit
-        .as_ref()
-        .and_then(|agent| crate::engine::roster::get(&agent.name))
-        .map_or_default(|entry| entry.mcp);
-
-    form.mcp = crate::engine::servers::all()
+/// The installed harnesses: name, label, bin.
+fn installed_harnesses() -> Vec<(String, String, String)> {
+    crate::engine::harnesses::installed()
         .into_iter()
-        .map(|server| (server.name.clone(), own.contains(&server.name)))
-        .collect();
-    form.orig = form.fingerprint();
-}
-
-fn apply_existing_agent(
-    name: &mut TextArea,
-    harness: &mut TextArea,
-    color: &mut usize,
-    mode: &mut usize,
-    models: &mut Vec<String>,
-    model: &mut usize,
-    agent: &Agent,
-) {
-    name.set_text(&agent.name);
-
-    if agent.harness == "claude" {
-        select_existing_model(harness, models, model, agent);
-    } else {
-        harness.set_text(&agent.harness_model());
-    }
-
-    *color = agent.color.as_deref().and_then(agents::color_index).unwrap_or(0);
-    *mode = agents::MODES.iter().position(|name| *name == agent.mode).unwrap_or(0);
-}
-
-fn select_existing_model(harness: &mut TextArea, models: &mut Vec<String>, model: &mut usize, agent: &Agent) {
-    harness.set_text(&agent.login());
-
-    if let Some(saved) = agent
-        .model
-        .as_deref()
-        .filter(|saved| !saved.is_empty() && *saved != "default")
-    {
-        *model = models.iter().position(|x| x == saved).unwrap_or_else(|| {
-            models.push(saved.to_string());
-            models.len() - 1
-        });
-    }
+        .map(|harness| {
+            (
+                harness.name.to_string(),
+                harness.label.to_string(),
+                harness.bin.to_string(),
+            )
+        })
+        .collect()
 }

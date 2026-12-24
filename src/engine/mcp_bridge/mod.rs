@@ -1,6 +1,6 @@
 //! MCP servers whose OAuth sign-in codehead holds: the host forwards the calls, so 0 token enters a sandbox.
 
-mod http;
+pub(crate) mod http;
 mod oauth;
 mod relay;
 mod sign_in;
@@ -141,30 +141,6 @@ pub(crate) fn messages_of(body: &str) -> Vec<Value> {
             serde_json::from_str::<Value>(&data.join("\n")).ok()
         })
         .collect()
-}
-
-/// SERVER asked for its tools with codehead's sign-in: the tool count.
-pub(crate) fn probe(server: &Server) -> Result<usize, String> {
-    let initialize = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-        "protocolVersion": "2025-06-18",
-        "capabilities": {},
-        "clientInfo": {"name": "codehead", "version": env!("CARGO_PKG_VERSION")},
-    }});
-    let (_, session) = exchange(server, &initialize.to_string(), None)?;
-    let session = (!session.is_empty()).then_some(session);
-    let initialized = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
-    let _ = exchange(server, &initialized.to_string(), session.as_deref());
-    let list = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"});
-    let (messages, _) = exchange(server, &list.to_string(), session.as_deref())?;
-    let reply = messages
-        .iter()
-        .find(|message| message["id"] == 2)
-        .ok_or("tools/list: 0 JSON-RPC reply")?;
-    if let Some(error) = reply.get("error") {
-        return Err(format!("tools/list: {}", error["message"].as_str().unwrap_or("error")));
-    }
-
-    Ok(reply["result"]["tools"].as_array().map_or(0, Vec::len))
 }
 
 #[cfg(test)]

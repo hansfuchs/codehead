@@ -1,20 +1,5 @@
 use super::*;
-use ratatui::backend::TestBackend;
-
-fn screen(view: &mut View) -> Vec<String> {
-    let mut term = Terminal::new(TestBackend::new(90, 40)).unwrap();
-
-    term.draw(|frame| view.draw(frame)).unwrap();
-    let buf = term.backend().buffer().clone();
-
-    (0..buf.area.height)
-        .map(|y| {
-            (0..buf.area.width)
-                .map(|x| buf[(x, y)].symbol().to_string())
-                .collect::<String>()
-        })
-        .collect()
-}
+use crate::screens::thread_view::ask_tests::screen;
 
 /// TEXT typed into the prompt.
 fn typed_text(view: &mut View, text: &str) {

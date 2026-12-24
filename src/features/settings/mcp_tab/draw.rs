@@ -3,7 +3,44 @@ use crate::ui::filter_row;
 
 impl McpTab {
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, active: bool) {
-        draw_mcp_tab(self, frame, area, active);
+        self.hits.clear();
+        self.modal_hits.clear();
+        self.filter.hide();
+
+        if area.height < 6 || area.width < 20 {
+            return;
+        }
+
+        let (items, actions) = self.items();
+
+        draw_filter(self, frame, area, active, items.len() - actions);
+
+        if self.cursor >= items.len() {
+            self.cursor = items.len().saturating_sub(1);
+        }
+
+        draw_summary(self, frame, area);
+        let body = Rect {
+            y: area.y + 3,
+            height: area.height.saturating_sub(4),
+            ..area
+        };
+        let label_width = (body.width / 2).min(44) as usize;
+        let y = draw_action_box(self, frame, body, active, &items, actions, label_width);
+        let list = Rect {
+            y,
+            height: body.bottom().saturating_sub(y),
+            ..body
+        };
+        let groups = server_groups(&items, actions);
+
+        if items.len() == actions {
+            draw_empty(self, frame, list);
+        }
+
+        draw_group_list(self, frame, list, active, &items, label_width, &groups);
+        filter_row::mark(frame.buffer_mut(), list, &self.filter.text());
+        draw_footer(self, frame, area);
     }
 }
 
@@ -52,47 +89,6 @@ fn scroll_to_selected_row(at: usize, mcp_tab: &mut McpTab) {
 struct ServerGroups {
     lines: Vec<Option<usize>>,
     heads: Vec<&'static str>,
-}
-
-fn draw_mcp_tab(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: bool) {
-    mcp_tab.hits.clear();
-    mcp_tab.modal_hits.clear();
-    mcp_tab.filter.hide();
-
-    if area.height < 6 || area.width < 20 {
-        return;
-    }
-
-    let (items, actions) = mcp_tab.items();
-
-    draw_filter(mcp_tab, frame, area, active, items.len() - actions);
-
-    if mcp_tab.cursor >= items.len() {
-        mcp_tab.cursor = items.len().saturating_sub(1);
-    }
-
-    draw_summary(mcp_tab, frame, area);
-    let body = Rect {
-        y: area.y + 3,
-        height: area.height.saturating_sub(4),
-        ..area
-    };
-    let label_width = (body.width / 2).min(44) as usize;
-    let y = draw_action_box(mcp_tab, frame, body, active, &items, actions, label_width);
-    let list = Rect {
-        y,
-        height: body.bottom().saturating_sub(y),
-        ..body
-    };
-    let groups = server_groups(&items, actions);
-
-    if items.len() == actions {
-        draw_empty(mcp_tab, frame, list);
-    }
-
-    draw_group_list(mcp_tab, frame, list, active, &items, label_width, &groups);
-    filter_row::mark(frame.buffer_mut(), list, &mcp_tab.filter.text());
-    draw_footer(mcp_tab, frame, area);
 }
 
 fn draw_filter(mcp_tab: &mut McpTab, frame: &mut Frame, area: Rect, active: bool, shown: usize) {

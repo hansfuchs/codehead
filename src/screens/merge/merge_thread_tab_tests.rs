@@ -31,9 +31,7 @@ fn draw(tab: &mut ThreadTab, width: u16) -> Vec<String> {
     term.draw(|frame| tab.draw(frame, frame.area(), true)).unwrap();
     let buf = term.backend().buffer().clone();
 
-    (0..30)
-        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect()
+    crate::ui::test_screen::rows(&buf)
 }
 
 fn key(tab: &mut ThreadTab, code: KeyCode) -> Act {

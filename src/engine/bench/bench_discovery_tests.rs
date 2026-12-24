@@ -10,7 +10,7 @@ fn dir(name: &str) -> std::path::PathBuf {
     dir
 }
 
-fn git(dir: &Path, args: &[&str]) {
+pub(crate) fn git(dir: &Path, args: &[&str]) {
     let status = std::process::Command::new("git")
         .arg("-C")
         .arg(dir)

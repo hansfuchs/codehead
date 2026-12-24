@@ -29,15 +29,7 @@ fn list() -> ThreadList {
 }
 
 fn screen(list: &mut ThreadList) -> String {
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 30)).unwrap();
-
-    terminal.draw(|frame| list.draw(frame, frame.area(), 0)).unwrap();
-    let buffer = terminal.backend().buffer().clone();
-
-    (0..30)
-        .map(|y| (0..60).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
+    crate::ui::test_screen::drawn(60, 30, |frame| list.draw(frame, frame.area(), 0)).join("\n")
 }
 
 fn ids(list: &ThreadList) -> Vec<String> {

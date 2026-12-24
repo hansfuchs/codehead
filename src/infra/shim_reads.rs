@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 
 /// `git config` options that read or shape the output, without a value.
-const CONFIG_PLAIN: [&str; 26] = [
+const CONFIG_PLAIN: [&str; 30] = [
     "--get",
     "--get-all",
     "--get-regexp",
@@ -30,6 +30,10 @@ const CONFIG_PLAIN: [&str; 26] = [
     "--expiry-date",
     "--all",
     "--regexp",
+    "--fixed-value",
+    "--show-names",
+    "--no-show-names",
+    "--no-type",
 ];
 
 /// `git config` options with a value, as `--x=V` or `--x V`.

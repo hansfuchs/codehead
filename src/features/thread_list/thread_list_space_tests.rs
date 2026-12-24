@@ -47,9 +47,7 @@ fn draw(list: &mut ThreadList) -> ratatui::buffer::Buffer {
 }
 
 fn rows(buffer: &ratatui::buffer::Buffer) -> Vec<String> {
-    (0..buffer.area.height)
-        .map(|y| (0..buffer.area.width).map(|x| buffer[(x, y)].symbol()).collect())
-        .collect()
+    crate::ui::test_screen::rows(buffer)
 }
 
 fn press(list: &mut ThreadList, code: KeyCode) {

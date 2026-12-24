@@ -72,9 +72,7 @@ pub(super) fn draw(list: &mut PrList, width: u16, height: u16) -> Vec<String> {
     term.draw(|frame| list.draw(frame, frame.area(), true)).unwrap();
     let buf = term.backend().buffer().clone();
 
-    (0..height)
-        .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
-        .collect()
+    crate::ui::test_screen::rows(&buf)
 }
 
 fn press(list: &mut PrList, code: KeyCode) -> Pick {

@@ -38,8 +38,9 @@ pub(super) fn end_code(state: &mut MarkdownState<'_>) {
     state.out.extend(rows);
 }
 
-pub(super) fn start_image(state: &mut MarkdownState<'_>, dest_url: &str) {
-    let block = state.block.get_or_insert_with(|| {
+/// The open block of STATE, a new one if there is none.
+fn open_block<'state>(state: &'state mut MarkdownState<'_>) -> &'state mut Block {
+    state.block.get_or_insert_with(|| {
         let margin = margin(&state.prefix, state.quote, state.lists.len());
 
         Block {
@@ -47,12 +48,14 @@ pub(super) fn start_image(state: &mut MarkdownState<'_>, dest_url: &str) {
             first: margin.clone(),
             rest: margin,
         }
-    });
+    })
+}
 
+pub(super) fn start_image(state: &mut MarkdownState<'_>, dest_url: &str) {
     // an image in a link: the link, as GitHub does
     let link = state.link.clone().or_else(|| Some(dest_url.to_string()));
 
-    block.pieces.push(Piece {
+    open_block(state).pieces.push(Piece {
         text: "[image: ".into(),
         style: theme::muted(),
         link: link.clone(),
@@ -90,22 +93,12 @@ pub(super) fn text_event(state: &mut MarkdownState<'_>, text: &str, style: Style
         return;
     }
 
-    let block = state.block.get_or_insert_with(|| {
-        let margin = margin(&state.prefix, state.quote, state.lists.len());
-
-        Block {
-            pieces: Vec::new(),
-            first: margin.clone(),
-            rest: margin,
-        }
-    });
-
     let status = if state.heading { theme::accent_bold() } else { style };
 
     // a bare URL in text: clickable too
     for (i, part) in text.split(' ').enumerate() {
         if i > 0 {
-            block.pieces.push(Piece {
+            open_block(state).pieces.push(Piece {
                 text: " ".into(),
                 style: status,
                 ..Default::default()
@@ -126,7 +119,7 @@ pub(super) fn text_event(state: &mut MarkdownState<'_>, text: &str, style: Style
             status
         };
 
-        block.pieces.push(Piece {
+        open_block(state).pieces.push(Piece {
             text: part.to_string(),
             style: status,
             link: url,
@@ -136,16 +129,6 @@ pub(super) fn text_event(state: &mut MarkdownState<'_>, text: &str, style: Style
 }
 
 pub(super) fn inline_code(state: &mut MarkdownState<'_>, code: &str) {
-    let block = state.block.get_or_insert_with(|| {
-        let margin = margin(&state.prefix, state.quote, state.lists.len());
-
-        Block {
-            pieces: Vec::new(),
-            first: margin.clone(),
-            rest: margin,
-        }
-    });
-
     // a panel background: inline code never reads as a link; a path of an existing file is a file link
     let file = state.link.is_none().then(|| file_link(code)).flatten();
     let style = Style::default().fg(code_fg()).bg(theme::pal().surface0);
@@ -157,11 +140,12 @@ pub(super) fn inline_code(state: &mut MarkdownState<'_>, code: &str) {
     };
 
     let copy = file.is_none().then(|| code.to_string());
+    let link = file.or_else(|| state.link.clone());
 
-    block.pieces.push(Piece {
+    open_block(state).pieces.push(Piece {
         text: code.to_string(),
         style,
-        link: file.or_else(|| state.link.clone()),
+        link,
         copy,
     });
 }

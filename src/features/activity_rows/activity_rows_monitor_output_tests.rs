@@ -27,21 +27,9 @@ fn settle(pane: &mut OutputPane, path: &str) {
 }
 
 fn drawn(pane: &mut OutputPane, width: u16, height: u16) -> Vec<String> {
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
-
-    term.draw(|frame| pane.draw(frame, Rect::new(0, 0, width, height)))
-        .unwrap();
-
-    let buffer = term.backend().buffer();
-
-    (0..height)
-        .map(|y| {
-            (0..width)
-                .map(|x| buffer[(x, y)].symbol())
-                .collect::<String>()
-                .trim_end()
-                .to_string()
-        })
+    crate::ui::test_screen::drawn(width, height, |frame| pane.draw(frame, Rect::new(0, 0, width, height)))
+        .iter()
+        .map(|row| row.trim_end().to_string())
         .collect()
 }
 

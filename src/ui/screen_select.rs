@@ -68,7 +68,18 @@ impl ScreenSel {
 
     /// The selection in BUF: accent cells (as the chat's selection).
     pub(crate) fn paint(&self, area: Rect, buf: &mut Buffer) {
-        paint_selection(self, area, buf);
+        let Some((start, end)) = self.range() else {
+            return;
+        };
+        if start == end {
+            return;
+        }
+
+        let style = theme::pill();
+
+        for y in start.y.max(area.y)..=end.y.min(area.bottom().saturating_sub(1)) {
+            paint_row(self, area, buf, style, y);
+        }
     }
 }
 
@@ -118,21 +129,6 @@ fn selection_text(selection: &ScreenSel, area: Rect, buf: &Buffer) -> Option<Str
     let text = out.join("\n").trim_matches('\n').to_string();
 
     (!text.trim().is_empty()).then_some(text)
-}
-
-fn paint_selection(selection: &ScreenSel, area: Rect, buf: &mut Buffer) {
-    let Some((start, end)) = selection.range() else {
-        return;
-    };
-    if start == end {
-        return;
-    }
-
-    let style = theme::pill();
-
-    for y in start.y.max(area.y)..=end.y.min(area.bottom().saturating_sub(1)) {
-        paint_row(selection, area, buf, style, y);
-    }
 }
 
 fn paint_row(selection: &ScreenSel, area: Rect, buf: &mut Buffer, style: ratatui::prelude::Style, y: u16) {

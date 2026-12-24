@@ -187,21 +187,14 @@ fn file(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.json"))
 }
 
-/// Write DRAFT (a temp file, then a rename: a crash mid-write keeps the last full draft).
+/// Write DRAFT; a crash mid-write keeps the last full draft.
 pub(crate) fn save(dir: &Path, draft: &Draft) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let mut value: Value = serde_json::from_str(&draft.content()).map_err(|error| error.to_string())?;
 
     value["saved"] = json!((crate::engine::now_ms() / 1000));
-    let tmp = dir.join(format!(".{}.tmp", draft.id));
+    let text = serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?;
 
-    std::fs::write(
-        &tmp,
-        serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())?;
-
-    std::fs::rename(&tmp, file(dir, &draft.id)).map_err(|error| error.to_string())
+    crate::engine::write_quick(&file(dir, &draft.id), text.as_bytes()).map_err(|error| error.to_string())
 }
 
 pub(crate) fn remove(dir: &Path, id: &str) {

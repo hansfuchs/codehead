@@ -71,9 +71,7 @@ impl Bench {
         });
 
         let buf = screen.backend().buffer();
-        let rows = (0..height)
-            .map(|y| (0..width).map(|x| buf[(x, y)].symbol()).collect())
-            .collect();
+        let rows = crate::ui::test_screen::rows(buf);
 
         (rows, cursor.map(|(at, _)| at))
     }
