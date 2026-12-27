@@ -231,12 +231,16 @@ fn a_tile_without_room_says_what_to_do_instead() {
 fn a_running_command_is_asked_about_and_an_idle_shell_ends_at_once() {
     let mut bench = Bench::new("terminals-end");
 
+    // macOS: the program without its arguments (`infra::pty::running`)
+    let named = if cfg!(target_os = "macos") { "sleep" } else { "sleep 30" };
+
     bench.toggle();
     bench.type_line("sleep 30");
     let started = Instant::now();
 
     while terminals::with(&bench.dir, |all| {
-        all.at(1).is_none_or(|terminal| terminal.running().is_none())
+        all.at(1)
+            .is_none_or(|terminal| terminal.running().as_deref() != Some(named))
     }) {
         assert!(started.elapsed() < Duration::from_secs(10), "sleep never ran");
 
@@ -247,7 +251,7 @@ fn a_running_command_is_asked_about_and_an_idle_shell_ends_at_once() {
     let text = bench.text();
 
     assert!(text.contains("end terminal 1"), "{text}");
-    assert!(text.contains("sleep 30 still runs."), "{text}");
+    assert!(text.contains(&format!("{named} still runs.")), "{text}");
 
     bench.click("esc keep it");
 

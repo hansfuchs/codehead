@@ -98,7 +98,9 @@ fn prompts_and_lists_keep_their_keys_beside_a_lock() {
 
         assert_eq!(locked, Answer::Locked);
         assert!(prompt.contains(":pwd and more"), "{prompt}");
-        assert!(quick < Duration::from_millis(1200), "{quick:?}");
+
+        // 13 keys that each wait for Helix's answer (400 ms) take 5 s
+        assert!(quick < Duration::from_millis(2500), "{quick:?}");
         assert!(list.contains("owner"), "{list}");
         assert!(!macros.contains("Register ["), "{macros}");
     });

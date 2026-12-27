@@ -140,6 +140,9 @@ fn a_shell_works_in_the_checkout_and_exit_ends_it() {
 fn a_command_has_its_name_while_it_runs() {
     let dir = checkout();
 
+    // macOS: the program without its arguments (`infra::pty::running`)
+    let named = if cfg!(target_os = "macos") { "sleep" } else { "sleep 60" };
+
     with(dir.path(), |terminals| terminals.add(false, SIZE)).expect("a shell");
 
     assert_eq!(with(dir.path(), |terminals| terminals.all[0].name().to_string()), "sh");
@@ -147,10 +150,10 @@ fn a_command_has_its_name_while_it_runs() {
     type_in(dir.path(), "sleep 60\r");
 
     wait(dir.path(), "sleep", |terminals| {
-        terminals.all[0].running().as_deref() == Some("sleep 60")
+        terminals.all[0].running().as_deref() == Some(named)
     });
 
-    assert!(commands().contains(&"sleep 60".to_string()));
+    assert!(commands().contains(&named.to_string()));
 
     let started = Instant::now();
 

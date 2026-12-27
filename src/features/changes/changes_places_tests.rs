@@ -14,7 +14,10 @@ fn three_hunks(name: &str) -> std::path::PathBuf {
     let dir = repo(name);
 
     sh(&dir, "seq 1 30 > x.txt && git commit -qam long");
-    sh(&dir, "sed -i -e '2d' -e 's/^15$/fifteen/' -e 's/^28$/last/' x.txt");
+    sh(
+        &dir,
+        "sed -i.bak -e '2d' -e 's/^15$/fifteen/' -e 's/^28$/last/' x.txt && rm x.txt.bak",
+    );
 
     dir
 }
@@ -107,14 +110,14 @@ fn a_commit_above_a_change_moves_its_hunk() {
 
     sh(
         &dir,
-        "seq 1 30 > x.txt && git commit -qam long && sed -i 's/^28$/last/' x.txt",
+        "seq 1 30 > x.txt && git commit -qam long && sed -i.bak 's/^28$/last/' x.txt && rm x.txt.bak",
     );
     let mut view = real_view(&dir, "places-moved");
     let before = view.changes.files[0].hunks[0].new;
 
     sh(
         &dir,
-        "cp x.txt keep && git checkout -q x.txt && sed -i '1i zero' x.txt && git commit -qam above && (echo zero; cat keep) > x.txt && rm keep",
+        "cp x.txt keep && git checkout -q x.txt && (echo zero; cat x.txt) > above && mv above x.txt && git commit -qam above && (echo zero; cat keep) > x.txt && rm keep",
     );
     view.refresh(true);
 

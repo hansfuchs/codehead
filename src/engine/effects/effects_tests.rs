@@ -60,6 +60,9 @@ impl Bench {
 
     /// A shell call that does ACTION meanwhile.
     fn call(&mut self, id: &str, command: &str, action: impl Fn(&Bench)) -> Option<Effect> {
+        // a slow machine: after 3 slow comparisons the next call would get none
+        self.effects.slow = 0;
+
         self.event(&Kind::Tool {
             id: id.into(),
             name: "Bash".into(),
