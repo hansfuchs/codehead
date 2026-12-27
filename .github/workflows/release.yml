@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['site/**', 'docs/**', 'notes/**', '*.md']
+    paths-ignore: ['site/**', 'docs/**', 'notes/**', '*.md', '.github/ISSUE_TEMPLATE/**']
 
 # only the newest main gets published; a cancel mid-publish leaves at most a draft: assets upload first
 concurrency:

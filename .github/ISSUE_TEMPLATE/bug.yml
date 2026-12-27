@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in codehead does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Report a vulnerability [privately](https://github.com/hansfuchs/codehead/security/advisories/new) instead.
+        [Troubleshooting](https://codehead.sh/docs/troubleshooting/) lists known problems and their fixes.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, step by step, what you expected and what you got.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `codehead --version`
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: OS and terminal
+      placeholder: Ubuntu 24.04, Ghostty
+    validations:
+      required: true
+  - type: input
+    id: harness
+    attributes:
+      label: Coding agent
+      description: If an agent was involved, which one and its version.
+      placeholder: Claude Code 2.1
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The last lines of the newest file in `~/.local/share/codehead/logs/`.
+        Read them first and remove private data: they can hold paths and names of your project.
+      render: text
